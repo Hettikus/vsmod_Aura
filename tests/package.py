@@ -19,6 +19,7 @@ with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
         package.write("bin/Release/net10.0/Aura.dll", "Aura.dll")
         package.write("modinfo.json")
         package.write("modicon.png")
+        package.write("LICENSE")
         for asset in sorted(Path("assets/aura").rglob("*.json")):
             package.write(asset, asset.as_posix())
     print("Candidate SHA-256", hashlib.sha256(candidate.read_bytes()).hexdigest(), flush=True)

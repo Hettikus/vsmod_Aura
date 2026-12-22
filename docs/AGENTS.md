@@ -69,6 +69,6 @@ Run from the project root using .NET 10, Python 3 and Bash. The game paths must 
 ./pack.sh .refs/1.22.8/vintagestory .refs/pre4/vintagestory
 ```
 
-Substitute actual game directories if those local references are absent. One baseline build is tested in isolated processes against each supplied game. Verify each check count and the final ZIP path. A stale archive can exist after failure. The runtime ZIP contains Aura.dll, modinfo.json, modicon.png and the shared IMM descriptor and language assets under assets/aura/. Keep sample content separate. Update the version consistently in Aura.csproj, modinfo.json and the developer guide.
+Substitute actual game directories if those local references are absent. One baseline build is tested in isolated processes against each supplied game. Verify each check count and the final ZIP path. A stale archive can exist after failure. The runtime ZIP contains Aura.dll, LICENSE, modinfo.json, modicon.png and the shared IMM descriptor and language assets under assets/aura/. Keep sample content separate. Update the version consistently in Aura.csproj, modinfo.json and the developer guide.
 
 When adding a feature, include a minimal sample and a regression check. Report the game versions actually tested and distinguish automated checks, game startup and in-world testing.

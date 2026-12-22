@@ -2,7 +2,7 @@
 
 **0.5.29 development build** — Aura manages effect instances, timers, storage, stacking and provider registration. Provider mods supply the gameplay specifications. Aura provides twenty-six [built-in operations](EffectTypes.md#built-in-operations), including [effect immunity and resistance](EffectTypes.md#effect-immunity-and-resistance), [one-use character selection](EffectTypes.md#character-selection), [damage resistance and immunity](EffectTypes.md#damage-resistance-and-immunity), [per-stack item modifiers](EffectTypes.md#item-stat-modifiers), [flat and percentage HP changes, periodic healing or damage and maximum HP bonuses](EffectTypes.md#health), percentage changes to temporal stability, water breathing, [oxygen deprivation](EffectTypes.md#oxygen-deprivation), [hot item handling](EffectTypes.md#heat-resistant-hands), freeze protection and [two forms of night vision](EffectTypes.md#night-vision). Damage can [select the least resisted type](EffectTypes.md#choosing-damage-types) on each hit. Prosequor is optional. The [player HUD](#player-status-hud) lists active effects by tag. Players can inspect their own timers with `/aura list`.
 
-[Current effect types and supported JSON](EffectTypes.md) · [Vanilla stat keys](EffectTypes.md#vanilla-stat-keys) · [Sample specifications](../examples/specs) · [Server API](../src/AuraSystem.cs)
+[Current effect types and supported JSON](EffectTypes.md) · [Vanilla stat keys](EffectTypes.md#vanilla-stat-keys) · [Sample specifications](../examples/specs) · [Server API](../src/AuraSystem.cs) · [MIT License](../LICENSE)
 
 ## Installation
 
