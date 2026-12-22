@@ -1,0 +1,9 @@
+{
+  "code": "example:sure-footed",
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:modifyEntityProperty", "property": "knockbackResistance", "operation": "add", "value": 0.25 },
+    { "type": "aura:modifyEntityProperty", "property": "canClimb", "operation": "set", "value": true },
+    { "type": "aura:modifyEntityProperty", "property": "canClimbAnywhere", "operation": "set", "value": true }
+  ]
+}

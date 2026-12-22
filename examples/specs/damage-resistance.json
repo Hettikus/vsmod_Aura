@@ -1,0 +1,8 @@
+{
+  "code": "example:fire-resistance",
+  "tags": ["buff"],
+  "duration": { "type": "time", "value": 60, "unit": "seconds" },
+  "operations": [
+    { "type": "aura:damageResistance", "damageTypes": ["Fire", "Heat", "Lava"], "value": 0.75 }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "code": "example:poison-ward",
+  "tags": ["buff", "ward"],
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:effectImmunity", "tags": ["poison", "disease", "-divine"] }
+  ]
+}

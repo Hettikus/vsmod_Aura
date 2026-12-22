@@ -1,0 +1,10 @@
+{
+  "code": "example:flexibility",
+  "tags": ["buff", "debuff", "armor-oil"],
+  "stacking": { "armor-oil": 0 },
+  "duration": { "type": "durability", "fraction": 0.1 },
+  "operations": [
+    { "type": "aura:modifyItemStat", "stat": "walkSpeed", "operation": "multiply", "value": 0.75 },
+    { "type": "aura:modifyItemStat", "stat": "durabilityLoss", "operation": "multiply", "value": 1.3 }
+  ]
+}

@@ -1,0 +1,6 @@
+{
+  "code": "example:insulation",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "operations": [{ "type": "aura:preventFreezing" }]
+}

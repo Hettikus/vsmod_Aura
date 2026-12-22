@@ -1,0 +1,8 @@
+{
+  "code": "example:quiet-armor",
+  "duration": { "type": "time", "value": 10, "unit": "minutes" },
+  "operations": [
+    { "type": "aura:silentArmor" },
+    { "type": "aura:modifyItemStat", "stat": "rangedWeaponsAcc", "operation": "multiply", "value": 0.5 }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "code": "example:antitoxin",
+  "tags": ["buff", "ward"],
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:effectResistance", "tags": ["poison", "-divine"], "magnitude": 0.5, "duration": 0.5 }
+  ]
+}

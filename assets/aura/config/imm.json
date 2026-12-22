@@ -1,0 +1,25 @@
+{
+  "Configuration": [{
+    "ConfigFile": "aura-hud.json",
+    "ConfigLabel": "aura:hud",
+    "ConfigSource": "ModConfig",
+    "ConfigSide": "Client",
+    "Settings": [
+      { "Type": "Boolean", "Label": "aura:item-tooltips", "Description": "aura:item-tooltips-help", "Map": "ShowItemTooltips" },
+      { "Type": "Boolean", "Label": "aura:game-time", "Description": "aura:game-time-help", "Map": "UseGameTime" },
+      { "Type": "String", "Label": "aura:buff-tags", "Description": "aura:buff-help", "Map": "Filters.Buffs" },
+      { "Type": "String", "Label": "aura:debuff-tags", "Description": "aura:debuff-help", "Map": "Filters.Debuffs" }
+    ]
+  }, {
+    "ConfigFile": "aura-server.json",
+    "ConfigLabel": "aura:server",
+    "ConfigSource": "ModConfig",
+    "ConfigSide": "Server",
+    "Settings": [
+      { "Type": "Boolean", "Label": "aura:polling", "Description": "aura:polling-help", "Map": "EnablePollingEffects" },
+      { "Type": "Boolean", "Label": "aura:properties", "Description": "aura:properties-help", "Map": "EnableEntityPropertyEffects" },
+      { "Type": "Boolean", "Label": "aura:testing", "Description": "aura:testing-help", "Map": "EnableTestingCommands" },
+      { "Type": "Boolean", "Label": "aura:timing", "Description": "aura:timing-help", "Map": "EnableTimingDiagnostics" }
+    ]
+  }]
+}

@@ -1,0 +1,9 @@
+{
+  "code": "example:boots",
+  "tags": ["buff", "speed"],
+  "duration": { "type": "permanent" },
+  "stacking": { "example:footwear": 0 },
+  "operations": [
+    { "type": "aura:modifyStat", "stat": "walkspeed", "value": 0.1 }
+  ]
+}

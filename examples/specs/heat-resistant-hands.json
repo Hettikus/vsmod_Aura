@@ -1,0 +1,8 @@
+{
+  "code": "example:smith-hands",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:heatResistantHands", "allowHolding": true, "allowCrafting": false }
+  ]
+}

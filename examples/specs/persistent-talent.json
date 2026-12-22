@@ -1,0 +1,8 @@
+{
+  "code": "example:training",
+  "persistThroughDeath": true,
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:modifyStat", "stat": "meleeWeaponsDamage", "value": 0.15 }
+  ]
+}

@@ -1,0 +1,10 @@
+{
+  "code": "example:craftsmanship",
+  "duration": { "type": "permanent" },
+  "operations": [
+    {
+      "type": "aura:modifyItemStat", "stat": "attackPower", "operation": "add", "value": 4,
+      "scaling": { "source": "stackAttribute", "key": "craftsmanship", "zeroEffectAt": 0, "fullEffectAt": 100 }
+    }
+  ]
+}

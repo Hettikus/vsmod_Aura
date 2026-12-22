@@ -1,0 +1,17 @@
+{
+  "code": "example:unstable-fury",
+  "duration": { "type": "permanent" },
+  "operations": [
+    {
+      "type": "aura:modifyStat",
+      "stat": "meleeWeaponsDamage",
+      "value": 0.5,
+      "scaling": {
+        "source": "watchedAttribute",
+        "key": "temporalStability",
+        "zeroEffectAt": 1,
+        "fullEffectAt": 0
+      }
+    }
+  ]
+}

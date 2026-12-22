@@ -1,0 +1,6 @@
+{
+  "code": "example:diving",
+  "tags": ["buff"],
+  "duration": { "type": "time", "value": 90, "unit": "seconds" },
+  "operations": [{ "type": "aura:waterBreathing" }]
+}

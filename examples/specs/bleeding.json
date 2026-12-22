@@ -1,0 +1,7 @@
+{
+  "code": "example:bleeding",
+  "tags": ["debuff"],
+  "duration": { "type": "time", "value": 10, "unit": "seconds" },
+  "trigger": { "type": "interval", "value": 3, "unit": "seconds" },
+  "operations": [{ "type": "aura:modifyHealth", "value": -2 }]
+}

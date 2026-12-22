@@ -1,0 +1,6 @@
+{
+  "code": "example:antidote",
+  "operations": [
+    { "type": "aura:cleanse", "tags": ["poison", "-buff"], "count": 3 }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "code": "example:last-stand",
+  "duration": { "type": "permanent" },
+  "conditions": [
+    {
+      "source": "watchedAttribute",
+      "key": "hunger.grainLevel",
+      "relativeTo": "hunger.maxsaturation",
+      "min": 0.5
+    }
+  ],
+  "operations": [
+    {
+      "type": "aura:modifyStat",
+      "stat": "walkspeed",
+      "value": 0.2,
+      "scaling": {
+        "source": "watchedAttribute",
+        "key": "health.currenthealth",
+        "relativeTo": "health.maxhealth",
+        "zeroEffectAt": 1,
+        "fullEffectAt": 0
+      }
+    }
+  ]
+}

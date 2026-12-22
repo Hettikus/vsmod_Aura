@@ -1,0 +1,6 @@
+{
+  "code": "example:mixed-damage",
+  "operations": [
+    { "type": "aura:modifyHealth", "value": -10, "damageTypes": ["Fire", "Poison"] }
+  ]
+}

@@ -1,0 +1,239 @@
+using Aura;
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.GameContent;
+
+internal static class ItemTests
+{
+    private sealed class GearSlot(ItemStack stack) : DummySlot(stack)
+    {
+        public int Refreshes;
+        public override void MarkDirty() => Refreshes++;
+    }
+
+    internal static void Run(Action<bool,string> check)
+    {
+        long now = 100;
+        var catalog = new Catalog();
+        catalog.RegisterBuiltins();
+        var effects = new Effects(catalog, () => now, () => new(30,24,30,360), e => throw e, _ => {}, () => {});
+        var host = new TestHost();
+        EffectSpec Sample(string name) => EffectSpec.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "specs", name+".json")));
+        EffectStorage Store(ItemStack item) => new(effects, item.Attributes, new("item","example:gear"), () => {}, _ => {}, null, item);
+        bool Near(double a, double b) => Math.Abs(a - b) < 0.00001;
+        var sword = new Item { Code = new("example:sword"), Durability = 1000, AttackPower = 5 };
+        var stack = new ItemStack(sword);
+        var slot = new DummySlot(stack);
+        var store = Store(stack);
+        var oil = Sample("flexibility");
+        var craft = Sample("craftsmanship");
+        using var hooks = new ItemHooks(effects, () => now);
+        store.Add("craft", craft);
+        check(sword.GetAttackPower(stack)==5, "missing stack key neutral");
+        stack.Attributes.SetFloat("craftsmanship",75);
+        check(sword.GetAttackPower(stack)==8 && sword.GetAttackPower(new ItemStack(sword))==5, "per stack attack power");
+        check(!store.Apply("craft",host,"wrong") && !store.Link("craft",host,"wrong"),"item operation stays on item");
+        store.Add("oil", oil);
+        check(store.Get("oil")?.RemainingWear == 100,"resolve fractional wear");
+        double Value(string name, double value) => ItemModifiers.Value(stack,name,value,now,0);
+        check(Near(Value("walkSpeed",-.2),-.15) && Near(Value("walkSpeed",.2),.15),"signed walk multiplier");
+        for (int i=0;i<10;i++) sword.DamageItem(null!,host,slot,1,false);
+        check(sword.GetRemainingDurability(stack)==987 && store.Get("oil")?.RemainingWear==87,"fractional carry and actual loss");
+        sword.SetDurability(stack,1000);
+        slot.MarkDirty();
+        check(store.Get("oil")?.RemainingWear==87, "repair preserves wear budget");
+        var other = oil.ToJson();
+        other["code"]="example:alternative";
+        other["duration"]=new JObject { ["type"]="durability",["value"]=5 };
+        other["operations"]![1]!["value"]=1;
+        store.Add("other",new(other));
+        check(Value("durabilityLoss",1)==1,"item tag suppression");
+        sword.DamageItem(null!,host,slot,5,false);
+        check(store.Get("other")==null && store.Get("oil")?.RemainingWear==82 &&
+            Near(Value("durabilityLoss",1),1.3),"independent deadlines, suppressed oil returns");
+        var copy=stack.Clone();
+        check(Store(copy).Get("oil")?.RemainingWear==82,"counter survives stack copy");
+        sword.DamageItem(null!,host,slot,64,false);
+        check(store.Get("oil")==null && !stack.Attributes.GetTreeAttribute(EffectStorage.Key)!.HasAttribute("wear"),"last counter cleaned");
+        var timed = craft.ToJson();
+        timed["duration"] = new JObject { ["type"]="time", ["value"]=1, ["unit"]="seconds" };
+        timed["operations"]![0]!["value"]=8;
+        store.Add("temporary",new(timed));
+        check(sword.GetAttackPower(stack)==11,"timed item takes precedence");
+        var gearSlot = new GearSlot(stack);
+        var inv = SurvivalTests.Stub.Create<IInventory>(name => name switch
+        {
+            "get_Item" => gearSlot, "get_Count" => 1, _ => null
+        });
+        using var timers = new GearTimers(inv, effects);
+        check(effects.Schedule.First == now+1000, "equipped timer scheduled");
+        now+=1000;
+        effects.Schedule.Dispatch(now);
+        check(gearSlot.Refreshes == 1 && effects.Schedule.First == null, "equipment refreshed once at expiry");
+        check(sword.GetAttackPower(stack)==8 && store.Get("temporary")==null,"lazy item expiry");
+        var garment = new Item { Code = new("example:garment") };
+        var clothing = new ItemStack(garment);
+        var clothes = Store(clothing);
+        var worn = new DummySlot(clothing);
+        clothing.Attributes.SetFloat("condition",.4f);
+        clothes.Add("stride", Sample("condition"));
+        bool Speed(double n) => Near(host.Stats.GetBlended("walkspeed"), n);
+        check(clothes.Link("stride",host,"feet") && Speed(1.08),"clothing warmth curve");
+        var wearable = new CollectibleBehaviorWearable(garment);
+        wearable.ChangeCondition(worn, .4f);
+        check(Speed(1.1),"repair automatically updates bonus");
+        wearable.ChangeCondition(worn,-.6f);
+        check(Speed(1.04),"condition loss automatically updates bonus");
+        effects.Unlink(host,"feet");
+        check(Speed(1) && clothes.Apply("stride",host,"sample"),"snapshot application");
+        wearable.ChangeCondition(worn,.6f);
+        check(Speed(1.04),"snapshot independent of source");
+        effects.Remove(host,"sample");
+        store.Add("stride", Sample("condition"));
+        sword.SetDurability(stack,250);
+        check(store.Link("stride",host,"hand") && Speed(1.05),"tool fraction scaling");
+        sword.DamageItem(null!,host,slot,50,false);
+        check(Speed(1.04),"wear refreshes linked bonus");
+        var rage = Sample("rage");
+        bool Damage(double n) => Near(host.Stats.GetBlended("meleeWeaponsDamage"),n);
+        host.Attributes.SetInt("rage",60);
+        check(effects.Apply(host,catalog.Compile(rage),"rage",1,true) && Damage(1.3),"entity attribute scaling");
+        host.Attributes.SetDouble("rage",120);
+        effects.RefreshEntity(host,"rage");
+        check(Damage(1.5),"manual notification and cap");
+        effects.Remove(host,"rage");
+        var watched = rage.ToJson();
+        watched["operations"]![0]!["scaling"]!["source"]="watchedAttribute";
+        effects.Apply(host,catalog.Compile(new(watched)),"watch",1,true);
+        host.WatchedAttributes.SetFloat("rage",50);
+        check(Damage(1.25),"watched updates automatically");
+        effects.Enable(host,"watch",false);
+        host.WatchedAttributes.SetInt("rage",90);
+        check(Damage(1),"watch released on disable");
+        effects.Enable(host,"watch",true);
+        check(Damage(1.45),"watch reconnects");
+        effects.Remove(host,"watch");
+        host.WatchedAttributes.SetFloat("rage",100);
+        check(Damage(1),"watch released on remove");
+        foreach (var bad in new [] { "remainingDurationFraction","remainingChargesFraction","unknown" })
+        {
+            watched["operations"]![0]!["scaling"]!["source"]=bad;
+            try { catalog.Compile(new(watched)); throw new Exception("accepted unsupported scaling"); }
+            catch (ArgumentException) { check(true,"invalid scaling rejected"); }
+        }
+        var inverse = Sample("unstable-fury");
+        check(effects.Apply(host,catalog.Compile(inverse),"inverse",1,true) && Damage(1),"missing input stays neutral when reversed");
+        foreach (var (stability, expected) in new[] { (1.1,1d), (1d,1d), (.5,1.25), (0d,1.5), (-.1,1.5), (.75,1.125) })
+        {
+            host.WatchedAttributes.SetDouble("temporalStability",stability);
+            check(Damage(expected),$"reverse scaling at stability {stability}");
+        }
+        effects.Remove(host,"inverse");
+        var equal = inverse.ToJson();
+        equal["operations"]![0]!["scaling"]!["fullEffectAt"]=1;
+        try { catalog.Compile(new(equal)); throw new Exception("accepted identical endpoints"); }
+        catch (ArgumentException) { check(true,"identical endpoints rejected"); }
+        var adjust = oil.ToJson();
+        adjust["duration"]=new JObject { ["type"]="permanent" };
+        adjust["operations"]![0]!["scaling"]=new JObject { ["source"]="durability" };
+        adjust["operations"]![1]!["scaling"]=new JObject { ["source"]="durability" };
+        sword.SetDurability(stack,500);
+        store.Add("adjust",new(adjust));
+        check(Near(Value("walkSpeed",-.2),-.175) && Near(Value("durabilityLoss",1),1.15), "multipliers scale toward neutral");
+        sword.SetDurability(stack,0);
+        check(Near(Value("walkSpeed",-.2),-.2) && Near(Value("durabilityLoss",1),1),"zero durability neutral");
+        store.Remove("adjust");
+        adjust["operations"]![0]!["scaling"]=new JObject { ["source"]="durability", ["zeroEffectAt"]=.8, ["fullEffectAt"]=.4 };
+        sword.SetDurability(stack,700);
+        store.Add("inverse",new(adjust));
+        check(Near(Value("walkSpeed",-.2),-.1875),"reverse multiplier at quarter strength");
+        store.Remove("inverse");
+        sword.SetDurability(stack,0);
+        var stride = Sample("condition").ToJson();
+        stride["duration"] = new JObject { ["type"]="durability", ["fraction"]=.1 };
+        clothes.Add("coat",new(stride));
+        check(clothes.Link("coat",host,"coat"),"durability-linked clothing");
+        wearable.ChangeCondition(worn,-.15f);
+        check(clothes.Get("coat")==null && !effects.List(host,true).Any(s=>s.Source=="coat"), "condition wear removes live link");
+        var add=craft.ToJson();
+        var operation=(JObject)add["operations"]![0]!;
+        operation.Remove("scaling");
+        operation["stat"]="walkSpeed";
+        operation["value"]=.15;
+        clothes.Add("walk",new(add));
+        check(Near(wearable.GetStatModifiers(worn).walkSpeed,.15) &&
+            (wearable.GetStatModifiers(new DummySlot(new ItemStack(garment)))?.walkSpeed ?? 0)==0,
+            "wearable hook isolates stack");
+        var armor = new Item { Code = new("example:armor"), Durability = 100,
+            Attributes = Vintagestory.API.Datastructures.JsonObject.FromJson("""
+            {"clothescategory":"ArmorBody","footStepSound":"example:clank",
+             "statModifiers":{"walkSpeed":-0.2,"rangedWeaponsSpeed":-0.2,"rangedWeaponsAcc":-0.2,
+             "healingeffectivness":-0.2,"hungerrate":0.2}}
+            """) };
+        var plate = new CollectibleBehaviorWearable(armor);
+        var api = SurvivalTests.Stub.Create<ICoreAPI>(_ => null);
+        plate.OnLoaded(api);
+        var coated = new DummySlot(new ItemStack(armor));
+        var plain = new DummySlot(new ItemStack(armor));
+        var coatings = Store(coated.Itemstack!);
+        coatings.Add("quiet", Sample("quiet-armor"));
+        check(plate.GetFootStepSounds(coated).Length == 0 && plate.GetFootStepSounds(plain).Length == 1 &&
+            Near(plate.GetStatModifiers(coated).rangedWeaponsAcc, -.1) &&
+            Near(plate.GetStatModifiers(plain).rangedWeaponsAcc, -.2), "quiet armor modifies only the treated stack");
+        now += 600000;
+        check(plate.GetFootStepSounds(coated).Length == 1 && Near(plate.GetStatModifiers(coated).rangedWeaponsAcc, -.2),
+            "expiry restores armor sounds and accuracy");
+        var silence = Sample("quiet-armor").ToJson();
+        silence["operations"]![1]!.Remove();
+        var mute = new StoredEffect("mute", new(silence));
+        coatings.Set(mute);
+        check(plate.GetFootStepSounds(coated).Length == 0 && !coatings.Apply("mute",host,"mute"),
+            "standalone silence stays on the armor");
+        coatings.Set(mute with { Enabled=false });
+        check(plate.GetFootStepSounds(coated).Length == 1, "disabling silence restores sounds");
+        var updates = new JArray();
+        foreach (var stat in new[]{"walkSpeed","rangedWeaponsSpeed","rangedWeaponsAcc","healingeffectivness","hungerrate","warmth"})
+        {
+            updates.Add(new JObject { ["type"]="aura:modifyItemStat", ["stat"]=stat, ["operation"]="add", ["value"]=.1 });
+            updates.Add(new JObject { ["type"]="aura:modifyItemStat", ["stat"]=stat, ["operation"]="multiply", ["value"]=.5 });
+        }
+        var set = new EffectSpec(new JObject { ["code"]="example:lining", ["operations"]=updates,
+            ["duration"]=new JObject { ["type"]="permanent" } });
+        coatings.Add("lining",set);
+        var mods = plate.GetStatModifiers(coated);
+        check(Near(mods.walkSpeed,-.05) && Near(mods.rangedWeaponsAcc,-.05) && Near(mods.rangedWeaponsSpeed,-.05)
+            && Near(mods.healingeffectivness,-.05) && Near(mods.hungerrate,.15) && plate.GetMaxWarmth(coated)==0,
+            "signed addition and multiplication on finished armor without warmth");
+        armor.SetDurability(coated.Itemstack,0);
+        check(Near(plate.GetStatModifiers(coated).hungerrate,.2) && Near(plate.GetStatModifiers(coated).walkSpeed,-.2),
+            "broken armor retains vanilla penalties");
+        garment.Attributes = Vintagestory.API.Datastructures.JsonObject.FromJson("""
+            {"clothescategory":"Head","warmth":4,"footStepSound":"example:rustle"}
+            """);
+        wearable.OnLoaded(api);
+        clothing.Attributes.SetFloat("condition",.25f);
+        clothes.Add("lining",set);
+        clothes.Add("quiet",Sample("quiet-armor"));
+        check(Near(wearable.GetMaxWarmth(worn),2.05) && Near(wearable.GetWarmth(worn),1.025) &&
+            wearable.GetFootStepSounds(worn).Length==1,"clothing uses native condition once and keeps its sounds");
+        operation["stat"]="maxDurability";
+        operation["value"]=100;
+        add["code"]="example:reinforce";
+        store.Add("max",new(add));
+        check(sword.GetMaxDurability(stack)==1100 && sword.Durability==1000, "stack-only maximum durability");
+        store.Remove("max");
+        foreach (var invalid in new JObject[] {
+            new() { ["type"]="durability", ["fraction"]=0 },
+            new() { ["type"]="durability", ["fraction"]=2 },
+            new() { ["type"]="durability", ["fraction"]=.5, ["value"]=5 },
+            new() { ["type"]="durability", ["value"]=3.2 }
+        })
+        {
+            add["duration"] = invalid;
+            try { catalog.Compile(new(add)); throw new Exception("accepted invalid wear"); }
+            catch (ArgumentException) { check(true,"invalid wear rejected"); }
+        }
+        effects.Uninstall([host]);
+        check(sword.GetAttackPower(stack)==5,"uninstall invalidates item contributions");
+    }
+}

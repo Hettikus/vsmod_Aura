@@ -1,0 +1,10 @@
+{
+  "code": "example:rage",
+  "duration": { "type": "permanent" },
+  "operations": [
+    {
+      "type": "aura:modifyStat", "stat": "meleeWeaponsDamage", "operation": "add", "value": 0.5,
+      "scaling": { "source": "entityAttribute", "key": "rage", "zeroEffectAt": 0, "fullEffectAt": 100 }
+    }
+  ]
+}

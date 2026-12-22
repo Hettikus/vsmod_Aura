@@ -1,0 +1,8 @@
+{
+  "code": "example:vitality",
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:modifyMaxHealth", "value": 4 },
+    { "type": "aura:modifyMaxHealthPercent", "percent": 20 }
+  ]
+}

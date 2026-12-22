@@ -1,0 +1,10 @@
+{
+  "code": "example:tempered-blade",
+  "duration": { "type": "permanent" },
+  "conditions": [
+    { "source": "collectibleAttribute", "key": "example:smithing.material", "oneOf": ["iron", "steel"] },
+    { "source": "stackAttribute", "key": "example:marks", "containsAll": ["forged", "tempered"] },
+    { "source": "stackAttribute", "key": "example:cracked", "exists": false }
+  ],
+  "operations": [{ "type": "aura:modifyItemStat", "stat": "attackPower", "operation": "add", "value": 2 }]
+}

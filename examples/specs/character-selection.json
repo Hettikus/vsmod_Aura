@@ -1,0 +1,4 @@
+{
+  "code": "example:character-selection",
+  "operations": [{ "type": "aura:allowCharacterSelection" }]
+}

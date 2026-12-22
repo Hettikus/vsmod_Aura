@@ -1,0 +1,8 @@
+bin/
+obj/
+.refs/
+dist/
+
+*comparison.md
+pack.sh
+/aura-desc.txt

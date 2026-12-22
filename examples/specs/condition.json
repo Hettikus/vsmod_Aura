@@ -1,0 +1,10 @@
+{
+  "code": "example:stride",
+  "duration": { "type": "permanent" },
+  "operations": [
+    {
+      "type": "aura:modifyStat", "stat": "walkspeed", "value": 0.1,
+      "scaling": { "source": "durability", "zeroEffectAt": 0, "fullEffectAt": 0.5 }
+    }
+  ]
+}

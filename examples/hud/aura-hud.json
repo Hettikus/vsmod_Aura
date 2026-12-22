@@ -1,0 +1,34 @@
+{
+  "ShowItemTooltips": true,
+  "UseGameTime": true,
+  "Filters": {
+    "Buffs": "buff",
+    "Debuffs": "debuff"
+  },
+  "Bars": [
+    {
+      "Filter": "Buffs",
+      "Anchor": "minimap",
+      "StartX": -10,
+      "StartY": 10,
+      "FollowPrevious": false,
+      "Growth": "left",
+      "IconSize": 40,
+      "TextSize": 13,
+      "WrapCount": 10,
+      "Gap": 4
+    },
+    {
+      "Filter": "Debuffs",
+      "Anchor": "minimap",
+      "StartX": -10,
+      "StartY": 4,
+      "FollowPrevious": true,
+      "Growth": "left",
+      "IconSize": 40,
+      "TextSize": 13,
+      "WrapCount": 10,
+      "Gap": 4
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+{
+  "code": "example:health-draught",
+  "operations": [{ "type": "aura:modifyHealthPercent", "percent": 25 }]
+}

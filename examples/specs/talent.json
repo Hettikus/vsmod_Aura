@@ -1,0 +1,7 @@
+{
+  "code": "example:tolerance",
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:modifyStackLimit", "scope": "sameType", "tag": "brew", "valueByTier": { "1": 1, "2": 2 } }
+  ]
+}

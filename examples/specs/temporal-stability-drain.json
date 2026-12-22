@@ -1,0 +1,6 @@
+{
+  "code": "example:steady-mind",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "operations": [{ "type": "aura:temporalStabilityDrain", "value": 0.8 }]
+}

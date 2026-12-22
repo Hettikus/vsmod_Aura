@@ -1,0 +1,6 @@
+{
+  "code": "example:cat-eyes",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "operations": [{ "type": "aura:nightVisionProsequor", "perceptionBonus": 2 }]
+}

@@ -1,0 +1,6 @@
+{
+  "code": "example:airless",
+  "tags": ["debuff"],
+  "duration": { "type": "time", "value": 60, "unit": "seconds" },
+  "operations": [{ "type": "aura:oxygenDeprivation" }]
+}

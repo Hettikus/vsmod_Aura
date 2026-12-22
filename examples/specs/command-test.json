@@ -1,0 +1,6 @@
+{
+  "code": "test:stride",
+  "tags": ["buff", "test"],
+  "duration": { "type": "time", "value": 30, "unit": "seconds" },
+  "operations": [{ "type": "aura:modifyStat", "stat": "walkspeed", "value": 0.1 }]
+}

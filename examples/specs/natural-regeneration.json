@@ -1,0 +1,6 @@
+{
+  "code": "example:fast-recovery",
+  "tags": ["buff"],
+  "duration": { "type": "time", "value": 60, "unit": "seconds" },
+  "operations": [{ "type": "aura:naturalRegenMultiplier", "value": 1.5 }]
+}

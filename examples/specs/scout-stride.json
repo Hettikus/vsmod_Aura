@@ -1,0 +1,10 @@
+{
+  "code": "example:scout-stride",
+  "duration": { "type": "permanent" },
+  "conditions": [
+    { "source": "watchedAttribute", "key": "example:skills.scouting", "equals": true },
+    { "source": "entityAttribute", "key": "example:stance", "oneOf": ["scout", "sneak"] },
+    { "source": "watchedAttribute", "key": "extraTraits", "containsAny": ["fleetfooted", "example:tracker"] }
+  ],
+  "operations": [{ "type": "aura:modifyStat", "stat": "walkspeed", "value": 0.1 }]
+}

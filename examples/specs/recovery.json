@@ -1,0 +1,8 @@
+{
+  "code": "example:recovery",
+  "tags": ["buff"],
+  "duration": { "type": "time", "value": 20, "unit": "seconds" },
+  "trigger": { "type": "interval", "value": 2, "unit": "seconds", "missedExecution": "skip" },
+  "conditions": [{ "source": "healthPercent", "max": 50 }],
+  "operations": [{ "type": "aura:modifyHealthPercent", "percent": 5 }]
+}

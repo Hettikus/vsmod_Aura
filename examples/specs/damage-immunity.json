@@ -1,0 +1,8 @@
+{
+  "code": "example:poison-immunity",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:damageImmunity", "damageTypes": ["Poison"] }
+  ]
+}

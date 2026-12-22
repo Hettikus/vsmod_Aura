@@ -1,0 +1,6 @@
+{
+  "code": "example:night-sight",
+  "tags": ["buff"],
+  "duration": { "type": "time", "value": 90, "unit": "seconds" },
+  "operations": [{ "type": "aura:nightVision", "strength": 0.6 }]
+}

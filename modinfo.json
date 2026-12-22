@@ -1,0 +1,11 @@
+{
+  "type": "code",
+  "modid": "aura",
+  "name": "Aura",
+  "version": "0.5.29",
+  "description": "A configurable effect library with source-aware stacking and dynamic limits.",
+  "side": "Universal",
+  "dependencies": {
+    "game": "1.22.7"
+  }
+}

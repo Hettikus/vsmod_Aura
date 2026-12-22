@@ -1,0 +1,13 @@
+{
+  "code": "example:climbing-reach",
+  "duration": { "type": "time", "value": 30, "unit": "seconds" },
+  "operations": [
+    {
+      "type": "aura:modifyEntityProperty",
+      "property": "climbTouchDistance",
+      "operation": "multiply",
+      "value": 1.5,
+      "scaling": { "source": "durability" }
+    }
+  ]
+}

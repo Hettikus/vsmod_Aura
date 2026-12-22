@@ -1,0 +1,4 @@
+{
+  "code": "example:field-dressing",
+  "operations": [{ "type": "aura:modifyHealth", "value": 7 }]
+}

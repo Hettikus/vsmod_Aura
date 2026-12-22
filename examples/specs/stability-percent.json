@@ -1,0 +1,4 @@
+{
+  "code": "example:stability-cost",
+  "operations": [{ "type": "aura:modifyTemporalStabilityPercent", "percent": -10 }]
+}

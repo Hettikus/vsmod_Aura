@@ -1,0 +1,213 @@
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
+using Vintagestory.API.MathTools;
+using Vintagestory.GameContent;
+
+namespace Aura;
+
+// Per recipient, never on a shared definition. New branches read lazily on first use.
+internal sealed class EnvironmentSample
+{
+    private readonly Dictionary<string, double> numbers = new();
+    private string? liquid;
+    internal void Reset() { numbers.Clear(); liquid = null; }
+    internal double Read(NumericInput input, Entity host) =>
+        numbers.TryGetValue(input.Source, out double n) ? n : numbers[input.Source] = input.Value(host, null);
+
+    internal string? Liquid(Entity host)
+    {
+        if (liquid != null) return liquid;
+        if (host.World?.BlockAccessor is not {} blocks || host.Properties == null) return null;
+        var pos = host.Pos;
+        double y = pos.Y + (host.Swimming ? host.Properties.SwimmingEyeHeight : host.Properties.EyeHeight);
+        var eye = new BlockPos((int)Math.Floor(pos.X + host.LocalEyePos.X), (int)Math.Floor(y),
+            (int)Math.Floor(pos.Z + host.LocalEyePos.Z), pos.Dimension);
+        var block = blocks.GetBlock(eye, BlockLayersAccess.FluidOrSolid);
+        if (block == null) return null;
+        // Match the liquid surface check in BehaviorBreathe, independent of oxygen effects.
+        return liquid = block.IsLiquid() && block.LiquidLevel / 7f > y - Math.Floor(y)
+            ? block.GetLiquidCode(blocks, eye) ?? "" : "";
+    }
+}
+
+internal sealed class Condition
+{
+    private NumericInput? input;
+    private AttributeComparison? comparison;
+    private bool negate;
+    private double min, max;
+    private string source = "";
+    private string[] keys = [];
+    private bool expected, any;
+    private Condition[] children = [];
+    internal Condition[] Children => children;
+    internal bool FromStack { get; private init; }
+    internal bool Polled { get; private init; }
+    internal string[] WatchKeys { get; private init; } = [];
+
+    internal bool DependsOn(string? key)
+    {
+        if (input?.Source == "entityAttribute") return input.DependsOn(key);
+        foreach (var child in children) if (child.DependsOn(key)) return true;
+        return false;
+    }
+
+    internal static Condition[] Read(JToken? token, IAuraOperation[] ops)
+    {
+        if (token == null) return [];
+        if (token is not JArray rows) throw new ArgumentException("Expected a conditions array");
+        return rows.Select(row => Parse(row, ops, 0)).ToArray();
+    }
+
+    private static double Bound(JToken? value, double fallback) => value == null ? fallback :
+        value.Type is JTokenType.Float or JTokenType.Integer && double.IsFinite((double)value)
+        ? (double)value : throw new ArgumentException("Expected a finite condition bound");
+
+    private static string[] Codes(JToken? token)
+    {
+        if (token?.Type == JTokenType.String) token = new JArray(token.DeepClone());
+        if (token is not JArray { Count: > 0 } list ||
+            list.Any(t => t.Type != JTokenType.String || string.IsNullOrWhiteSpace((string?)t)))
+            throw new ArgumentException("Expected a code or a nonempty array of codes");
+        return list.Select(t => (string)t!).Distinct().ToArray();
+    }
+
+    private static Condition Parse(JToken row, IAuraOperation[] ops, int depth)
+    {
+        if (row is not JObject obj || depth > 16) throw new ArgumentException("Invalid or overly nested condition");
+        if (obj["any"] != null || obj["all"] != null)
+        {
+            if (obj.Count != 1 || (obj["any"] ?? obj["all"]) is not JArray { Count: > 0 } items)
+                throw new ArgumentException("Use one nonempty any or all array");
+            var parts = items.Select(t => Parse(t, ops, depth + 1)).ToArray();
+            return new() { children = parts, any = obj["any"] != null, FromStack = parts.Any(c => c.FromStack),
+                Polled = parts.Any(c => c.Polled), WatchKeys = parts.SelectMany(c => c.WatchKeys).Distinct().ToArray() };
+        }
+        if (obj["source"]?.Type != JTokenType.String) throw new ArgumentException("Expected a condition source");
+        string source = (string)obj["source"]!;
+        if (obj["negate"] is { Type: not JTokenType.Boolean }) throw new ArgumentException("Expected boolean negate");
+        bool negate = (bool?)obj["negate"] ?? false;
+        if (source is "underwater" or "trait" or "characterClass")
+        {
+            bool water = source == "underwater";
+            if (ops[0] is IItemOperation || obj["value"]?.Type != JTokenType.Boolean ||
+                obj.Properties().Any(p => p.Name is not ("source" or "value" or "negate") && p.Name != (water ? "liquids" : "key")))
+                throw new ArgumentException("Expected a boolean condition for an entity");
+            return new() { source = source, expected = (bool)obj["value"]! != negate, Polled = water,
+                keys = water ? obj["liquids"] == null ? ["water","saltwater","boilingwater"] : Codes(obj["liquids"]) : Codes(obj["key"]),
+                WatchKeys = water ? [] : source == "trait" ? ["characterClass","extraTraits"] : ["characterClass"] };
+        }
+        AttributeComparison? comparison = null;
+        if (obj["min"] != null || obj["max"] != null)
+        {
+            if (obj.Properties().Any(p => p.Name is not ("source" or "key" or "relativeTo" or "min" or "max" or "negate")))
+                throw new ArgumentException("Cannot combine bounds with another comparison");
+        }
+        else if (source is "watchedAttribute" or "entityAttribute" or "stackAttribute" or "collectibleAttribute")
+            comparison = new AttributeComparison(obj);
+        else throw new ArgumentException("Expected min or max");
+        var input = NumericInput.Read(obj, true);
+        var c = new Condition { input = input, comparison = comparison, negate = negate, FromStack = input.FromStack, Polled = input.Polled,
+            WatchKeys = input.WatchKeys, min = Bound(obj["min"], double.NegativeInfinity),
+            max = Bound(obj["max"], double.PositiveInfinity) };
+        if (c.min > c.max) throw new ArgumentException("Invalid condition range");
+        if (ops[0] is IItemOperation && (!c.FromStack || (input.Source == "durability" &&
+            ops.OfType<ModifyItemStat>().Any(op => op.Stat == "maxDurability"))))
+            throw new ArgumentException("Item conditions require item inputs and cannot depend on their own max durability");
+        return c;
+    }
+
+    // Fold item leaves on consumption. Null means the surviving subtree still depends on the recipient.
+    internal bool? Sample(JToken row, ItemStack stack)
+    {
+        if (!FromStack) return null;
+        if (children.Length == 0) return Test(null, stack);
+        var items = (JArray)row[any ? "any" : "all"]!;
+        for (int i = children.Length - 1; i >= 0; i--)
+        {
+            if (children[i].Sample(items[i], stack) is not bool result) continue;
+            if (result == any) return any;
+            items.RemoveAt(i);
+        }
+        return items.Count == 0 ? !any : null;
+    }
+
+    internal bool Test(Entity? host, ItemStack? stack, EnvironmentSample? sample = null)
+    {
+        if (children.Length != 0)
+        {
+            foreach (var child in children)
+                if (child.Test(host, stack, sample) == any) return any;
+            return !any;
+        }
+        if (Polled && (sample == null || host == null)) return false;
+        if (input != null)
+        {
+            if (comparison != null) return comparison.Test(input, host, stack, negate);
+            double n = Polled ? sample!.Read(input, host!) : input.Value(host, stack);
+            return double.IsFinite(n) && (n >= min && n <= max) != negate;
+        }
+        if (source == "underwater") return sample!.Liquid(host!) is {} liquid && keys.Contains(liquid) == expected;
+        if (host is not EntityPlayer || host.WatchedAttributes.GetString("characterClass") is not { Length: > 0 } code)
+            return false;
+        if (source == "characterClass") return keys.Contains(code) == expected;
+        var extra = host.WatchedAttributes.GetStringArray("extraTraits");
+        if (extra != null && keys.Any(extra.Contains)) return expected;
+        var system = host.Api?.ModLoader?.GetModSystem<CharacterSystem>();
+        if (system == null || !system.characterClassesByCode.TryGetValue(code, out var cls)) return false;
+        return (cls.Traits != null && keys.Any(cls.Traits.Contains)) == expected;
+    }
+}
+
+internal sealed partial class Effects
+{
+    private static bool Passes(Definition def, Entity host, ItemStack? stack, EnvironmentSample? sample)
+    {
+        foreach (var c in def.Conditions)
+            if (!c.Test(host, stack, sample)) return false;
+        return true;
+    }
+
+    private void WatchConditions(Effect effect)
+    {
+        effect.MeetsConditions = propertiesEnabled || !effect.Definition.PropertiesOnly;
+        if (!effect.MeetsConditions) return;
+        if (!effect.Enabled || effect.Definition.Conditions.Length == 0) return;
+        effect.Environment = pollingEnabled && effect.Definition.PollConditions ? new() : null;
+        effect.MeetsConditions = Passes(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment);
+        if (effect.Definition.PollConditions) WatchAltitude(effect);
+        foreach (var key in effect.Definition.Conditions.SelectMany(c => c.WatchKeys).Distinct())
+        {
+            Action listener = () => Recheck(effect);
+            (effect.ConditionListeners ??= new()).Add(listener);
+            effect.Host.WatchedAttributes.RegisterModifiedListener(key, listener);
+        }
+    }
+
+    private void UnwatchConditions(Effect effect)
+    {
+        if (effect.Definition.PollConditions) UnwatchAltitude(effect);
+        if (effect.ConditionListeners == null) return;
+        foreach (var listener in effect.ConditionListeners) effect.Host.WatchedAttributes.UnregisterListener(listener);
+        effect.ConditionListeners = null;
+    }
+
+    private void Recheck(Effect effect, bool refresh = false, EnvironmentSample? sample = null)
+    {
+        if ((!propertiesEnabled && effect.Definition.PropertiesOnly) || !effect.Enabled || !Present(effect) || effect.Expired(clock())) return;
+        if (refresh) effect.Environment = sample;
+        bool pass = Passes(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment);
+        if (pass == effect.MeetsConditions) return;
+        effect.MeetsConditions = pass;
+        // An operation can change its own input during activation (e.g. warming).
+        // Let it finish registering its cleanup before running another balance.
+        if (balancing.Contains(effect.Host))
+        {
+            pendingConditions.Add(effect.Host);
+            return;
+        }
+        Balance(effect.Host);
+        rearm();
+    }
+}

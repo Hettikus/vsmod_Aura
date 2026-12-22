@@ -1,0 +1,21 @@
+{
+  "code": "example:cave-diver",
+  "duration": { "type": "permanent" },
+  "conditions": [
+    {
+      "any": [
+        { "source": "trait", "key": "bowyer", "value": true },
+        { "source": "underwater", "value": true, "liquids": ["water", "saltwater"] },
+        {
+          "all": [
+            { "source": "sunlight", "max": 4 },
+            { "source": "light", "max": 7 }
+          ]
+        }
+      ]
+    }
+  ],
+  "operations": [
+    { "type": "aura:modifyStat", "stat": "walkspeed", "value": 0.1 }
+  ]
+}

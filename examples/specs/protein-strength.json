@@ -1,0 +1,16 @@
+{
+  "code": "example:protein-strength",
+  "duration": { "type": "permanent" },
+  "operations": [
+    {
+      "type": "aura:modifyStat",
+      "stat": "meleeWeaponsDamage",
+      "value": 0.3,
+      "scaling": {
+        "source": "watchedAttribute",
+        "key": "hunger.proteinLevel",
+        "relativeTo": "hunger.maxsaturation"
+      }
+    }
+  ]
+}

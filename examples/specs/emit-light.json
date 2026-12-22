@@ -1,0 +1,6 @@
+{
+  "code": "example:lantern-glow",
+  "tags": ["buff"],
+  "duration": { "type": "time", "value": 90, "unit": "seconds" },
+  "operations": [{ "type": "aura:emitLight", "lightHSV": [7, 7, 10] }]
+}

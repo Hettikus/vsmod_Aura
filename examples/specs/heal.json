@@ -1,0 +1,6 @@
+{
+  "code": "example:heal",
+  "operations": [
+    { "type": "example:restoreHealth", "amount": 7 }
+  ]
+}

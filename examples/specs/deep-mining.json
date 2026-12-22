@@ -1,0 +1,13 @@
+{
+  "code": "example:deep-mining",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "operations": [
+    {
+      "type": "aura:modifyStat",
+      "stat": "miningSpeedMul",
+      "value": 0.5,
+      "scaling": { "source": "altitude", "zeroEffectAt": 0, "fullEffectAt": -0.8 }
+    }
+  ]
+}

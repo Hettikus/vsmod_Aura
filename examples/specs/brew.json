@@ -1,0 +1,9 @@
+{
+  "code": "example:speed-brew",
+  "tags": ["buff", "speed"],
+  "duration": { "type": "time", "value": 60, "unit": "seconds" },
+  "stacking": { "brew": 1, "sameEffect": 0 },
+  "operations": [
+    { "type": "aura:modifyStat", "stat": "walkspeed", "value": 0.2 }
+  ]
+}
