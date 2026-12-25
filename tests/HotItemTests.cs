@@ -55,7 +55,7 @@ internal static class HotItemTests
         }
         catch (TypeLoadException ex) when (ex.Message.Contains("IsInInteractionRangeOf")) { }
         check(HarmonyLib.Harmony.GetPatchInfo(typeof(InventoryBase).GetMethod(nameof(InventoryBase.DropSlotIfHot))!)!
-            .Owners.Contains("aura.itemstats"), "hot item prefix installed");
+            .Owners.Contains("aura.hotitems"), "hot item prefix installed");
         Console.WriteLine(player == null ? "Hot items: permission cache fixture" : "Hot items: vanilla DropSlotIfHot fixture");
         using var language = new LanguageStub();
         var hotbar = new InventoryGeneric(1,"hotbar","1",null) { Api = api };
@@ -70,15 +70,15 @@ internal static class HotItemTests
             if (smith.Burns != drops) throw new Exception("burn and drop disagree");
             return before == drops;
         }
-        var json=JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"specs","heat-resistant-hands.json")));
+        JObject Permission(string name) => JObject.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory,"specs","heat-resist-"+name+".json")));
+        var json=Permission("hold");
         var hold=catalog.Compile(new(json));
+        var craft=catalog.Compile(new(Permission("craft")));
+        check(!effects.Apply(new TestHost(),hold,"hold",1,true) && !effects.Apply(new TestHost(),craft,"craft",1,true),
+            "both hot item permissions require players");
         check(!Kept(hotbar) && !Kept(grid),"no bypass by default");
         check(effects.Apply(smith,hold,"hold",1,true) && Kept(hotbar) && !Kept(grid),"holding alone preserves crafting restriction");
-        var op=(JObject)json["operations"]![0]!;
-        json["code"]="example:hot-craft";
-        op.Remove("allowHolding");
-        op["allowCrafting"]=true;
-        var craft=catalog.Compile(new(json));
         check(effects.Apply(smith,craft,"craft",1,true) && Kept(hotbar) && Kept(grid),"independent permission sources combine");
         effects.Enable(smith,"hold",false);
         check(!Kept(hotbar) && Kept(grid),"crafting alone preserves holding restriction");
@@ -87,16 +87,16 @@ internal static class HotItemTests
         check(Kept(hotbar) && !Kept(grid),"removing one permission leaves the other");
         effects.Detach(smith);
         check(!Kept(hotbar),"detach clears hot item permissions");
-        op["allowHolding"]=true;
+        ((JArray)json["operations"]!).Add(Permission("craft")["operations"]![0]!);
         check(effects.Apply(smith,catalog.Compile(new(json)),"both",1,true) && Kept(hotbar) && Kept(grid),"both permissions in one effect");
         effects.Uninstall([smith]);
         check(!Kept(hotbar) && !Kept(grid),"uninstall restores both vanilla checks");
-        op.Remove("allowHolding");
-        foreach (var value in new JToken[]{false, "true", 1, JValue.CreateNull()})
+        foreach(var operation in new[]{"aura:heatResistHold","aura:heatResistCraft"})
         {
-            op["allowCrafting"]=value;
-            try { catalog.Compile(new(json)); throw new Exception("invalid permission accepted"); }
-            catch (ArgumentException) { check(true,"invalid hot item permissions rejected"); }
+            var pulse=JObject.Parse("{code:'test:hot',duration:{type:'permanent'},trigger:{type:'interval',unit:'seconds',value:1}}");
+            pulse["operations"]=new JArray(new JObject { ["type"]=operation });
+            try { catalog.Compile(new(pulse)); throw new Exception("accepted periodic hot item permission"); }
+            catch (ArgumentException) { check(true,"hot item permission rejects pulses"); }
         }
     }
 }

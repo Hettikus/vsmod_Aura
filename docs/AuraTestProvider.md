@@ -1,0 +1,172 @@
+# Testing Aura with AuraTestProvider
+
+Use this guide for **Aura 0.5.77** and **AuraTestProvider 0.1.2**. Run a separate session on each game version, **Vintage Story 1.22.8** and **1.23.0-pre.5**. Keep the server and clients on the same game version.
+
+**Use a disposable Survival world and test characters.** Tests can kill or teleport a character, change health, nutrition or stability, and grant character selection. Resetting the test session cannot undo those changes.
+
+## Install and run the first check
+
+1. Extract the outer test kit once. Leave `aura_0.5.77.zip` and `auratestprovider_0.1.2.zip` zipped.
+2. With the game and server stopped, copy **both ZIPs** to the server's data directory under `Mods` and to each client's `Mods` directory. Remove duplicate versions. The usual client folders are `%APPDATA%\VintagestoryData\Mods` on Windows and `~/.config/VintagestoryData/Mods` on Linux. A custom `--dataPath` overrides the default.
+3. Start with just Aura and the provider. Look for `[AuraTest] Ready with 43 presets` in the server log. Use the server console for the first check, or run it in chat with the `auraadmin` privilege. Aura's separate `EnableTestingCommands` switch can stay off.
+4. Enter these commands one at a time. Wait for the expiry check to finish before asking for status.
+
+```text
+/auratest list
+/auratest start automatic
+/auratest status
+/auratest report
+```
+
+A fresh session should finish with **11 Passed**. If the server pauses when empty, join the world to let the timer advance. Results accumulate until reset. You can run this group on a dedicated server without a second player.
+
+The checks validate the preset catalog, exercise a custom operation, verify preview isolation, stacking, resistance, immunity, charge spending, coating wear, grant updates, duration edits and expiry. They use isolated objects on the server. Catalog validation checks the specifications and test item and block codes. You'll need the live tests below to check rendering, actual equipment changes and multiplayer behavior.
+
+## Prepare the players
+
+- **Player A** has `auraadmin`, starts each live group from chat and records manual results. **Player B** is an ordinary player. Replace `PlayerB` in commands with B's online name. B follows chat prompts and reports observations to A.
+- Use empty footwear, body armor and offhand slots, an empty selected hotbar slot and several free inventory slots. Keep both players free of other speed modifiers. Both can run `/aura list` to check their own statuses.
+- Enable PvP for combat. Prepare a bow, weak arrows, an empty chest, a two-block ledge, a ladder, rough and smooth walls, an anvil, hammer and workable ingot. Find a small room with a door and a dark area.
+- Leave polling, stepping, climbing and action speed enabled in the server's `ModConfig/aura-server.json`. Enable the HUD, tooltips and active visuals on both clients. Install Integrated Mod Manager (IMM) for the preferences check. Record the server distribution and any extra mods for each run.
+
+## How to advance
+
+One group runs at a time across the world. The server advances after a result and removes the current test effects and issued items it can reach. **Wait for the prompt before taking the next action.** A new case may start immediately.
+
+| Mode | What to do |
+| --- | --- |
+| Automatic | Wait for the server to check the result. |
+| Guided | Follow the chat instructions. The server checks the current state about every 400 ms. Leave items in place until the prompt changes. |
+| Manual | Verify the result yourself, ask B where relevant, then use `/auratest pass` or `/auratest fail <reason>`. |
+
+| Command | Purpose |
+| --- | --- |
+| `/auratest status` | Repeat the current prompt or show totals when idle. |
+| `/auratest repeat` | Record a retry and restart the current case with fresh test items or effects. Instant effects can apply again. |
+| `/auratest fail B saw my screen overlay` | Record what went wrong and advance. Use this if a guided check stalls. |
+| `/auratest next` | Skip the current case. It will be recorded as skipped. |
+| `/auratest start equipment/offhand` | Run just one case while idle. Find case names with `/auratest list`. |
+| `/auratest start combat/armor PlayerB` | Run just one two-player case. |
+| `/auratest report` | Write the current text and JSON reports, including any active prompt. |
+| `/auratest reset` | Cancel the active case, export results and start a fresh journal. |
+
+## Live tests in recommended order
+
+Run each command after the previous group finishes. A complete first pass has **38 results** across ten groups, including the 11 automatic checks. Check the outcomes individually. Retries and skips also create records.
+
+### 1. Equipment
+
+```text
+/auratest start equipment
+```
+
+1. Equip the issued boots. Wait for the +0.20 walking speed check, then remove them.
+2. Select the issued iron falx, wait for +0.10, then switch away. Inspect its +2 attack power separately.
+3. Put the issued stick in the offhand, wait for +0.10, then remove it. Each bonus should appear once and fully clear.
+4. Split four issued sticks into two stacks of two. Wait for confirmation, then merge them. Each stack should retain three charges.
+5. Try to merge the two new sticks. They should stay separate with two and three charges respectively. Record the manual result.
+
+### 2. Transfer between players
+
+```text
+/auratest start transfer PlayerB
+```
+
+A equips the boots and waits for confirmation. A removes them and gives them to B. B waits for the equip prompt, then puts them on. A should return to baseline and B should gain exactly one +0.20 bonus. The test also compares the stored specification.
+
+### 3. Persistence
+
+```text
+/auratest start persistence
+```
+
+1. A disconnects for at least **60 seconds** while the server remains running, then rejoins. Keep B online. Avoid incoming projectiles during both timer checks.
+2. Once the restart prompt appears, save, stop the server cleanly, restart it with the same world and mods, then rejoin. Use `/auratest status` to resume. Both checks expect the same instance and five charges, with the remaining timer within three seconds of its saved value.
+3. Store valuables, die and respawn. Only the effect marked to persist through death should resume.
+4. Put the issued stick in a chest. Wait for the retrieval prompt after ten seconds. Retrieve it and check the deadline and three charges. The server detects absence from inventory and the returned item. You verify that it actually stayed in the chest.
+
+### 4. Synchronization
+
+```text
+/auratest start synchronization PlayerB
+```
+
+Stand together in darkness before starting. The server verifies +0.20 speed on A and +0.10 on B, with separate effect codes. Then record each manual observation.
+
+- Both players should see light around A. Only A should get the light status.
+- Both should see the particle ring around A. Only A should see the golden vignette. B should leave and return within the 30-second effect. Check that the ring resumes without duplicates.
+- Have B nearby **before** passing the halo case. The frost burst starts immediately. Both should see particles, and only A should see frost and blue screen edges. Use `/auratest repeat` if you missed the cast.
+
+### 5. Area emitters
+
+```text
+/auratest start area
+```
+
+For each beacon, A places the supplied block, enters its area, leaves, returns and breaks the beacon while inside. Wait for each prompt. The +0.10 walking speed grant should appear, disappear, return, then disappear on removal. Stay close enough to keep the beacon loaded.
+
+| Beacon | Where to test |
+| --- | --- |
+| Cuboid | Move beyond four blocks horizontally or two vertically from the beacon. |
+| Column | Change elevation while staying inside, then move beyond four blocks horizontally. Height alone should have no effect. |
+| Room | Place it on the floor with air above. Use a small room that vanilla detects. Walk out and close the door, then return. Open rooms within vanilla bounds are allowed. |
+
+The beacons target players and living creatures. The guided check follows A only. B can independently cross the boundary to check that each player loses the bonus at the correct time.
+
+### 6. Movement and smithing
+
+```text
+/auratest start movement
+```
+
+Record each case manually. Compare against an unmodified attempt. Step onto a two-block ledge, climb a ladder and then a rough wall using forward and jump, try an excluded smooth wall, and test a short drop onto level ground. Expect faster stepping, working ladders, no smooth-wall climbing and slower descent. Have B watch for position corrections. For smithing, confirm that both the hammer animation and actual progress accelerate at 1.5×.
+
+### 7. Combat
+
+```text
+/auratest start combat PlayerB
+```
+
+1. B waits for A's signal, then fires **one** weak arrow at A. The server checks that charges fall from five to four, cooldown starts and A has no net HP loss.
+2. A equips the issued body armor. B shoots again, one projectile at a time. Only hits resolved against that piece count. Check wear and the tooltip after each qualifying hit. The coating should disappear after three attempts. Record the result manually.
+3. Compare a controlled fire hit against an equivalent baseline without the effect. The preset reduces Fire, Heat and Lava by 75% for 60 seconds. Record the result manually.
+
+### 8. Permissions and preferences
+
+```text
+/auratest start administration PlayerB
+```
+
+B tries `/auratest status` and `/aura preview held`. Both should be denied. B should still be able to inspect personal effects with `/aura list`. Then choose different HUD preferences on the two clients using IMM. Save, reconnect and verify that each client kept its own choices. Verify any server setting changes separately after restarting.
+
+### 9. Longer play session
+
+```text
+/auratest start stability
+```
+
+Play normally with both clients, reconnect and inspect the server and client logs. Look for exceptions, stale bonuses and duplicate HUD entries. Record the result manually. This case records your observation without measuring performance.
+
+## Try a single preset
+
+Use `/auratest presets` for the names. While idle, run one example, observe it and record a manual result.
+
+```text
+/auratest preset active-halo
+/auratest pass
+```
+
+Try `boots`, `weapon`, `shield`, `armor`, `quiet-armor` or `flexibility` for issued gear. The other presets apply directly to A. The `sure-footed` preset requires `EnableEntityPropertyEffects`, which defaults to false. Use `/aura types` and `/aura patches` to diagnose unavailable operations. Some presets require environmental conditions or another source of damage to observe.
+
+Run `/auratest preset heat-resist-hold` without tongs. A hot ingot should stay in a normal inventory slot and still trigger the vanilla heat check in the crafting grid. Record the result. For `/auratest preset heat-resist-craft`, use tongs to move the ingot into the grid if needed. The grid should allow hot ingredients, and ordinary slots should still enforce their usual restrictions without tongs. Test with an ingot hot enough to trigger the vanilla check.
+
+To test `quiet-armor`, walk on a consistent surface in ordinary iron chain body armor with other armor removed. Confirm that you can hear the chain rattle. Run `/auratest preset quiet-armor`, equip the issued iron chain body armor (`game:armor-body-chain-iron`) and walk the same route. The chain rattle should disappear while ordinary footsteps remain audible. Switch back to the untreated piece to confirm the rattle returns before recording the result. If you cannot hear the untreated armor, use `/auratest next` to skip this check.
+
+Take extra care with `recall-spawn`, `character-selection`, `protein-dose`, `flat-health`, `health-percent`, `stability-percent` and `oxygen-deprivation`. Removing a test effect cannot reverse a teleport, instant write or damage already taken.
+
+## Collect results and clean up
+
+1. Run `/auratest report`. Look under **the server data directory** in `AuraTestReports` for a matching `.txt` and `.json` pair. A completed group exports automatically. Exports update the same pair until reset.
+2. Keep both files together with relevant excerpts from the server log and each affected client's `client-main.log`. Note the OS, test group, player roles, expected result and actual result. Reports contain player names, versions and any failure notes. Review before sharing.
+3. Run `/auratest reset` while the participants are online. Return issued items from chests or the ground first. Cleanup covers participant inventories, provider effects and the tracked loaded beacon. Offline participant cleanup waits for login. Check for dropped items and unloaded beacons yourself.
+4. Stop the server before removing the provider ZIP from server and clients. Discard the test world or restore your clean copy before switching versions. Aura itself can stay installed.

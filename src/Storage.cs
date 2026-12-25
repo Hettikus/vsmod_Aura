@@ -3,12 +3,14 @@ using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
 
+using static Aura.EffectApplicationResult;
+
 namespace Aura;
 
 public sealed record StoredEffect(string Id, EffectSpec Spec, bool Enabled = true,
     double? Charges = null, long? ExpiresAtMs = null, double? RemainingWear = null);
 
-internal sealed record StorageLink(ITreeAttribute Owner, string Id, long? End, ItemStack? Stack = null, Action? Dirty = null);
+internal sealed record StorageLink(ITreeAttribute Owner, string Id, long? End, ItemStack? Stack = null, Action? Dirty = null, bool Wearer = false, int Child = 0, long Application = 0, bool Worn = false);
 
 /// Add the AuraStorage behavior to a block entity to persist passive effects.
 public sealed class AuraStorageBehavior(BlockEntity entity) : BlockEntityBehavior(entity)
@@ -77,33 +79,45 @@ public sealed partial class EffectStorage
     public StoredEffect[] List() => Rows()?.Select(pair => pair.Key).ToArray()
         .Select(Get).OfType<StoredEffect>().ToArray() ?? [];
 
-    public void Set(StoredEffect entry)
+    public void Set(StoredEffect entry) => Write(entry, false, true);
+
+    public EffectApplicationResult TrySet(StoredEffect entry, bool details = false) =>
+        Write(entry, details || runtime.DetailedReports, false);
+
+    private EffectApplicationResult Write(StoredEffect entry, bool details, bool throwing)
     {
-        if (runtime.Disabled) throw new InvalidOperationException("Aura disabled");
+        EffectApplicationResult Invalid(ApplicationFailure reason, string message) =>
+            throwing ? throw new ArgumentException(message) : Reject(reason);
+        if (runtime.Disabled)
+            return throwing ? throw new InvalidOperationException("Aura disabled") : Reject(ApplicationFailure.Disabled);
         if (string.IsNullOrWhiteSpace(entry.Id) || entry.ExpiresAtMs <= runtime.Time ||
             entry.Charges is double c && (!double.IsFinite(c) || c <= 0))
-            throw new ArgumentException("Invalid stored effect");
+            return Invalid(ApplicationFailure.InvalidStorage, "Invalid stored effect");
         var def = runtime.Compile(entry.Spec);
-        if (stack?.Collectible.CollectibleBehaviors?.Any(b => b.GetType().FullName is
-            "Vintagestory.GameContent.CollectibleBehaviorAttachableBit" or
-            "Vintagestory.GameContent.CollectibleBehaviorArmorBitStats") == true)
-            throw new ArgumentException("Apply effects to finished equipment");
-        if (def.HostExclusions.Any(tags.Contains) || (def.IsItem && def.Exclusions.Any(tags.Contains))) throw new ArgumentException("Excluded storage host");
+        if (def.IsItem && def.PatchFailure != null)
+            return Invalid(ApplicationFailure.Unavailable, def.PatchFailure);
+        if (Excluded(def)) return Invalid(ApplicationFailure.HostExcluded, "Excluded storage host or unfinished equipment");
         var existing = Get(entry.Id);
         if ((def.IsItem || def.Wear != null || def.NeedsStack)
-            && stack == null) throw new ArgumentException("Item host required");
-        if (def.IsItem && entry.Charges != null) throw new ArgumentException("Item modifiers do not consume charges");
+            && stack == null) return Invalid(ApplicationFailure.InvalidHost, "Item host required");
+        if (def.IsItem && entry.Charges != null) return Invalid(ApplicationFailure.InvalidStorage, "Item modifiers do not consume charges");
         if (def.IsItem && def.Lifetime is Period period && entry.ExpiresAtMs == null)
             entry = entry with { ExpiresAtMs = existing?.ExpiresAtMs ?? runtime.Deadline(period) };
         if (def.Wear != null)
         {
-            double limit = def.Wear.Resolve(stack!);
+            double limit;
+            try { limit = def.Wear.Resolve(stack!); }
+            catch (ArgumentException) when (!throwing) { return Reject(ApplicationFailure.InvalidHost); }
             entry = entry with { RemainingWear = entry.RemainingWear ?? limit };
             if (entry.RemainingWear <= 0 || !double.IsFinite(entry.RemainingWear.Value))
-                throw new ArgumentException("Invalid remaining wear");
+                return Invalid(ApplicationFailure.InvalidStorage, "Invalid remaining wear");
         }
-        else if (entry.RemainingWear != null) throw new ArgumentException("Unexpected remaining wear");
-        if (existing == entry) return;
+        else if (entry.RemainingWear != null) return Invalid(ApplicationFailure.InvalidStorage, "Unexpected remaining wear");
+        bool toggle = existing != null && existing.Enabled != entry.Enabled && existing.Spec.Code == entry.Spec.Code;
+        bool application = def.IsItem && entry.Enabled && !toggle;
+        if (existing == entry && !application) return Accept(ApplicationOutcome.Unchanged, entry.Id);
+        var plan = application ? Plan(def, entry.Id, details) : null;
+        var displaced = plan?.Replaced ?? Array.Empty<string>();
         var row = new TreeAttribute();
         row.SetString("spec", entry.Spec.Json);
         if (entry.Spec.PersistThroughDeath) row.SetBool("persistThroughDeath", true);
@@ -117,16 +131,52 @@ public sealed partial class EffectStorage
         var rows = root.GetOrAddTreeAttribute("effects");
         if (def.IsItem)
         {
+            if (!application && rows.GetTreeAttribute(entry.Id) is {} prior)
+                foreach (var (key, value) in prior)
+                    if (key.StartsWith("hit", StringComparison.Ordinal)) row[key] = value;
             row.SetBool("item", true);
             long order = rows.GetTreeAttribute(entry.Id)?.GetLong("order") ?? 0;
-            if (order == 0) root.SetLong("sequence", order = checked(root.GetLong("sequence") + 1));
+            if (application || order == 0) root.SetLong("sequence", order = checked(root.GetLong("sequence") + 1));
             row.SetLong("order", order);
         }
+        foreach (var old in displaced)
+            if (old != entry.Id) rows.RemoveAttribute(old);
         rows[entry.Id] = row;
         ItemModifiers.Invalidate(rows);
         Cleanup(root, rows);
+        foreach (var old in displaced)
+            if (old != entry.Id) runtime.StorageChanged(owner, old, null, null);
         runtime.StorageChanged(owner, entry.Id, entry.Enabled ? def : null, entry.ExpiresAtMs);
+        runtime.GearChanged(stack);
         dirty();
+        var outcome = application ? ApplicationOutcome.Applied :
+            existing != null ? ApplicationOutcome.Updated : ApplicationOutcome.Stored;
+        int? failed = null;
+        if (!throwing && application)
+            for (int i = 0; i < def.Conditions.Length; i++)
+                if (!def.Conditions[i].Test(null, stack)) { failed = i; break; }
+        return Accept(outcome, entry.Id) with
+        {
+            ReplacedCount = displaced.Length, SuppressedCount = plan?.Suppressed.Length ?? 0,
+            Suppressed = failed.HasValue,
+            Details = details ? new(displaced, plan?.Suppressed ?? [], plan?.Reactivated ?? [], failed) : null
+        };
+    }
+
+    public EffectApplicationResult TryAdd(string id, EffectSpec spec, double? charges = null,
+        double? lifetime = null, string unit = "milliseconds", bool details = false)
+    {
+        if (runtime.Disabled) return Reject(ApplicationFailure.Disabled);
+        if (string.IsNullOrWhiteSpace(id)) return Reject(ApplicationFailure.InvalidStorage);
+        if (Get(id) != null) return Reject(ApplicationFailure.SourceConflict);
+        long? end = null;
+        if (lifetime is double value)
+        {
+            try { end = runtime.Deadline(new Period(value, unit)); }
+            catch (Exception ex) when (ex is ArgumentException or OverflowException)
+            { return Reject(ApplicationFailure.InvalidStorage); }
+        }
+        return TrySet(new(id, spec, Charges: charges, ExpiresAtMs: end), details);
     }
 
     /// Seed one provider-owned slot from inline JSON. Call once at creation.
@@ -146,6 +196,7 @@ public sealed partial class EffectStorage
         if (!rows.Any()) owner.RemoveAttribute(Key);
         else Cleanup(owner.GetTreeAttribute(Key)!, rows);
         runtime.StorageChanged(owner, id, null, null);
+        runtime.GearChanged(stack);
         dirty();
         return true;
     }
@@ -170,20 +221,29 @@ public sealed partial class EffectStorage
         runtime.RefreshItem(stack);
     }
 
-    public bool Apply(string id, Entity target, string source, int tier = 1)
+    public EffectApplicationResult Apply(string id, Entity target, string source, int tier = 1, bool details = false)
     {
         ready(target);
-        if (Get(id) is not { Enabled: true } entry || entry.Charges < 1) return false;
+        if (runtime.Disabled) return Reject(ApplicationFailure.Disabled);
+        if (Get(id) is not {} entry) return Reject(ApplicationFailure.EffectMissing);
+        if (!entry.Enabled) return Reject(ApplicationFailure.EffectDisabled);
+        if (entry.Charges < 1) return Reject(ApplicationFailure.NoCharges);
         var def = runtime.Compile(entry.Spec);
-        if (def.HostExclusions.Any(tags.Contains)) return false;
-        if (runtime.Sample(def, stack) is not {} sampled) return false;
+        if (def.HostExclusions.Any(tags.Contains)) return Reject(ApplicationFailure.HostExcluded);
+        if (def.PatchFailure != null) return Reject(ApplicationFailure.Unavailable);
+        if (def.NeedsStack && stack == null) return Reject(ApplicationFailure.InvalidHost);
+        details |= runtime.DetailedReports;
+        if (runtime.Sample(def, stack, details, out var failed, out var indices) is not {} sampled)
+            return Reject(ApplicationFailure.ConditionsFailed, details: details, condition: failed);
         // Reserve before executing actions, which may call back into the provider.
         var row = Rows()!.GetTreeAttribute(id)!;
         if (entry.Charges is double charges) row.SetDouble("charges", charges - 1);
-        bool applied = false;
+        EffectApplicationResult applied = default;
         try
         {
-            applied = runtime.Apply(target, sampled, source, tier, false, origin);
+            applied = runtime.Apply(target, sampled, source, tier, false, origin, details: details);
+            if (indices != null && applied.Details is { FailedConditionIndex: int index } report)
+                applied = applied with { Details = report with { FailedConditionIndex = indices[index] } };
             return applied;
         }
         finally
@@ -197,13 +257,17 @@ public sealed partial class EffectStorage
         }
     }
 
-    public bool Link(string id, Entity target, string source, int tier = 1)
+    public EffectApplicationResult Link(string id, Entity target, string source, int tier = 1, bool details = false)
     {
         ready(target);
-        if (Get(id) is not { Enabled: true } entry || tier < 1) return false;
+        if (runtime.Disabled) return Reject(ApplicationFailure.Disabled);
+        if (Get(id) is not {} entry) return Reject(ApplicationFailure.EffectMissing);
+        if (!entry.Enabled) return Reject(ApplicationFailure.EffectDisabled);
+        if (tier < 1) return Reject(ApplicationFailure.InvalidTier);
         var def = runtime.Compile(entry.Spec);
-        return !def.HostExclusions.Any(tags.Contains) && runtime.Apply(target, def, source, tier,
-            true, origin, new(owner, id, entry.ExpiresAtMs, stack, dirty));
+        if (def.HostExclusions.Any(tags.Contains)) return Reject(ApplicationFailure.HostExcluded);
+        return runtime.Apply(target, def, source, tier,
+            true, origin, new(owner, id, entry.ExpiresAtMs, stack, dirty), details: details);
     }
 }
 
@@ -232,7 +296,7 @@ internal sealed partial class Effects
         if (!links.TryGetValue(owner, out var set)) return;
         foreach (var e in set.Where(e => e.Link?.Id == id).ToArray())
         {
-            if (!Present(e)) continue;
+            if (!Present(e) || e.Link?.Wearer == true) continue;
             if (def == null || def.IsItem || def.Code != e.Definition.Code || def.Lifetime != null ||
                 Definition.IsInstant(def.Operations[0]) || !Allowed(e.Host, def))
             {

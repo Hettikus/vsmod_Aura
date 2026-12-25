@@ -1,0 +1,6 @@
+{
+  "code": "example:heat-resist-hold",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "operations": [{ "type": "aura:heatResistHold" }]
+}

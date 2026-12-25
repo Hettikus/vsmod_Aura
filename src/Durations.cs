@@ -113,6 +113,7 @@ internal sealed partial class Effects
         ItemModifiers.Invalidate(rows);
         if (links.TryGetValue(link.Owner, out var set))
             UpdateTimers(set.Where(e => e.Link?.Id == link.Id).ToArray(), end, anchor, now);
+        GearChanged(link.Stack);
         link.Dirty?.Invoke();
         return true;
     }

@@ -33,6 +33,13 @@ internal static class DefenseTests
         now=20000;
         check(Add("r",resistance) && Get("dose") is {RemainingMs:26667,BaseRemainingMs:40000,DurationRate:1.5}
             && Near(host.Stats.GetBlended("walkspeed"),.9),"dynamic magnitude and timer speed");
+        check(api.GetEffectResistance(host,["poison"]) == new EffectResistanceInfo(false,.5,1.5) &&
+            api.GetEffectResistance(host,"poison","ignoresResistance") == new EffectResistanceInfo(false,1,1) &&
+            !api.IsImmuneToEffect(host,"poison"), "read-only effect resistance queries use live tag filters");
+        var prediction = runtime.Preview(host,timed,"again",1,false,true);
+        check(prediction is {CanApply:true,DurationRate:1.5,EffectiveDurationMs:40000,MagnitudeMultiplier:0.5}
+            && Near(prediction.Values.Single().Value,-.1) && Get("dose").RemainingMs==26667,
+            "current resistance predicts contribution and duration without refreshing");
         now+=10000;
         runtime.Remove(host,"r");
         check(Get("dose").RemainingMs==25000 && runtime.Schedule.First==now+25000,"recover unspent base duration");
@@ -58,15 +65,21 @@ internal static class DefenseTests
         Add("third",Defense("third","","'disease'","duration:0.75"));
         check(Get("dose") is {MagnitudeFactor:0.25f,DurationRate:1.75},"strongest tag independently per channel");
         Add("ward",immunity,true);
+        check(api.IsImmuneToEffect(host,"poison") && !api.IsImmuneToEffect(host,"poison","divine") &&
+            api.GetEffectResistance(host,"poison","disease","ignoresImmunity") == new EffectResistanceInfo(false,.25,1.75),
+            "immunity queries honor exclusions, bypass and strongest channels");
         check(api.GetEffect(host,id)==null && changes.Any(c=>c.Reason=="immune" && c.Status.Id==id),
             "new immunity discards existing timed dose");
         var storage = new EffectStorage(runtime,new TreeAttribute(),new("item","test:bottle"),()=>{},_=>{},null);
         storage.Add("dose",timed.Spec,2);
-        check(!storage.Apply("dose",host,"dose") && storage.Get("dose")?.Charges==2,"immune dose rejected before charge consumption");
+        check(storage.PreviewApply("dose",host,"dose").Failure==ApplicationFailure.Immune &&
+            runtime.Preview(host,permanent,"curse",1,false,false) is {CanApply:true,Suppressed:true} &&
+            storage.Get("dose")?.Charges==2,"preview distinguishes immune rejection from permanent suppression");
+        check(storage.Apply("dose",host,"dose").Failure==ApplicationFailure.Immune && storage.Get("dose")?.Charges==2,"immune dose rejected before charge consumption");
         check(Add("curse",permanent) && Get("curse").IsImmuneSuppressed && runtime.Count(host,permanent.Code)==0,
             "permanent effect retained without a slot");
         storage.Add("link",permanent.Spec,lifetime:30,unit:"seconds");
-        check(storage.Link("link",host,"armor") && Get("armor") is {RemainingMs:30000,IsImmuneSuppressed:true},
+        check(storage.Link("link",host,"armor") is {Success:true,Suppressed:true} && Get("armor") is {RemainingMs:30000,IsImmuneSuppressed:true},
             "immune equipment link retained");
         Add("other",Defense("other","","'poison'"));
         runtime.Enable(host,"ward",false);
@@ -127,6 +140,52 @@ internal static class DefenseTests
         check(Add("alt",alternate) && !Get("alt").IsSuppressed && Get("protected").IsImmuneSuppressed,"other effect uses released capacity");
         runtime.Remove(host,"ward");
         check(!Get("protected").IsSuppressed && Get("alt").IsSuppressed,"immunity end restores original priority");
+        runtime.Detach(host);
+        host=new TestHost();
+        var first = Defense("dynamic","","'poison'","magnitude:0.5");
+        Add("dynamic",first,true);
+        Add("curse",permanent,true);
+        var curse = runtime.Inspect(host).Single(e => e.Source=="curse");
+        var version = curse.ResponseVersion;
+        check(version != null && Get("curse").MagnitudeFactor==.5f &&
+            api.GetEffectResistance(host,"poison").MagnitudeMultiplier==.5, "graph resolves incoming and retained effects");
+        Add("unrelated",Permanent("unrelated","'other'",stat));
+        runtime.Remove(host,"unrelated");
+        check(ReferenceEquals(version,curse.ResponseVersion),"ordinary additions and removals reuse the defense graph");
+        Add("curse",Permanent("curse","'other'",stat),true);
+        check(Get("curse").MagnitudeFactor==1 && ReferenceEquals(version,curse.ResponseVersion),
+            "updated effect tags invalidate only that response");
+        Add("dynamic",Defense("dynamic","","'other'","magnitude:0.25"),true);
+        check(!ReferenceEquals(version,curse.ResponseVersion) && Get("curse").MagnitudeFactor==.75f &&
+            api.GetEffectResistance(host,"poison").MagnitudeMultiplier==1,
+            "changed provider with the same ID invalidates both profiles");
+        Add("conditional",Defense("conditional","","'other','-buff'","magnitude:0.5,duration:-0.5"));
+        Add("third",Defense("third","","'other'","magnitude:0.5"));
+        check(api.GetEffectResistance(host,"other","other")==new EffectResistanceInfo(false,.1875,.5) &&
+            api.GetEffectResistance(host,"other","buff")==new EffectResistanceInfo(false,.375,1) &&
+            Get("curse").MagnitudeFactor==.1875f,"conditional and unconditional sources combine once per tag");
+        runtime.Detach(host);
+        host=new TestHost();
+        var slotted = Compile("""
+            {code:'test:slotted',stacking:{magic:0},duration:{type:'permanent'},
+             operations:[{type:'aura:effectResistance',tags:['poison'],magnitude:0.5}]}
+            """);
+        Add("slotted",slotted,true);
+        Add("curse",permanent,true);
+        check(Get("curse").MagnitudeFactor==.5f && api.GetEffectResistance(host,"poison").MagnitudeMultiplier==.5,
+            "slotted provider starts active");
+        Add("alt",alternate,true);
+        check(Get("slotted").IsSuppressed && Get("curse").MagnitudeFactor==1 &&
+            api.GetEffectResistance(host,"poison").MagnitudeMultiplier==1,"stack suppression retires cached contribution");
+        runtime.Remove(host,"alt");
+        check(Get("curse").MagnitudeFactor==.5f && api.GetEffectResistance(host,"poison").MagnitudeMultiplier==.5,
+            "restored provider contributes again");
+        check(api.SetDuration(host,Get("slotted").Id,1000),"assign deadline to cached provider");
+        now+=1001;
+        check(api.GetEffectResistance(host,"poison").MagnitudeMultiplier==1,
+            "live resistance excludes expired provider before deadline dispatch");
+        runtime.Schedule.Dispatch(now);
+        check(Get("curse").MagnitudeFactor==1,"deadline clears cached response");
         runtime.Detach(host);
         var patient=new SurvivalTests.Subject();
         var hp=patient.Attach(new EntityBehaviorHealth(patient));

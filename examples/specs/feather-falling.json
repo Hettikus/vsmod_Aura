@@ -1,0 +1,9 @@
+{
+  "code": "example:feather-falling",
+  "tags": ["buff"],
+  "duration": { "type": "time", "value": 60, "unit": "seconds" },
+  "operations": [
+    { "type": "aura:fallGravity", "operation": "multiply", "value": 0.5 },
+    { "type": "aura:modifyStat", "stat": "fallDamageFactor", "value": -0.5 }
+  ]
+}

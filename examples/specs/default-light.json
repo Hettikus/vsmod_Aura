@@ -1,0 +1,5 @@
+{
+  "code": "example:default-light",
+  "duration": { "type": "permanent" },
+  "operations": [{ "type": "aura:emitLight" }]
+}

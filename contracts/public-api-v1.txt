@@ -1,0 +1,297 @@
+sealed class Aura.ApplicationDetails : System.Object
+    ApplicationDetails(System.Collections.Generic.IReadOnlyList<System.String> ReplacedIds, System.Collections.Generic.IReadOnlyList<System.String> SuppressedIds, System.Collections.Generic.IReadOnlyList<System.String> ReactivatedIds, System.Int32? FailedConditionIndex = null, System.String? BlockingStackTag = null)
+    System.Collections.Generic.IReadOnlyList<System.String> ReactivatedIds { get init }
+    System.Collections.Generic.IReadOnlyList<System.String> ReplacedIds { get init }
+    System.Collections.Generic.IReadOnlyList<System.String> SuppressedIds { get init }
+    System.Int32? FailedConditionIndex { get init }
+    System.String? BlockingStackTag { get init }
+enum Aura.ApplicationFailure : System.Enum
+    Aura.ApplicationFailure ConditionsFailed = 2
+    Aura.ApplicationFailure DestinationUnavailable = 17
+    Aura.ApplicationFailure Disabled = 11
+    Aura.ApplicationFailure EffectDisabled = 15
+    Aura.ApplicationFailure EffectMissing = 14
+    Aura.ApplicationFailure HostExcluded = 6
+    Aura.ApplicationFailure Immune = 1
+    Aura.ApplicationFailure InvalidGrant = 20
+    Aura.ApplicationFailure InvalidHost = 5
+    Aura.ApplicationFailure InvalidSource = 8
+    Aura.ApplicationFailure InvalidStorage = 19
+    Aura.ApplicationFailure InvalidTarget = 4
+    Aura.ApplicationFailure InvalidTier = 10
+    Aura.ApplicationFailure NoApplicableEffect = 16
+    Aura.ApplicationFailure NoCharges = 13
+    Aura.ApplicationFailure None = 0
+    Aura.ApplicationFailure OperationRejected = 18
+    Aura.ApplicationFailure SourceConflict = 9
+    Aura.ApplicationFailure StackLimitReached = 3
+    Aura.ApplicationFailure TargetExcluded = 7
+    Aura.ApplicationFailure Unavailable = 12
+enum Aura.ApplicationOutcome : System.Enum
+    Aura.ApplicationOutcome Applied = 1
+    Aura.ApplicationOutcome Executed = 2
+    Aura.ApplicationOutcome None = 0
+    Aura.ApplicationOutcome Refreshed = 3
+    Aura.ApplicationOutcome Removed = 7
+    Aura.ApplicationOutcome Restored = 8
+    Aura.ApplicationOutcome Stacked = 4
+    Aura.ApplicationOutcome Stored = 9
+    Aura.ApplicationOutcome Unchanged = 6
+    Aura.ApplicationOutcome Updated = 5
+sealed class Aura.AuraEmitterBehavior : Vintagestory.API.Common.BlockEntityBehavior
+    AuraEmitterBehavior(Vintagestory.API.Common.BlockEntity block)
+    System.Void Initialize(Vintagestory.API.Common.ICoreAPI api, Vintagestory.API.Datastructures.JsonObject properties)
+    System.Void OnBlockRemoved()
+    System.Void OnBlockUnloaded()
+sealed class Aura.AuraStorageBehavior : Vintagestory.API.Common.BlockEntityBehavior
+    AuraStorageBehavior(Vintagestory.API.Common.BlockEntity entity)
+    System.Void FromTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute tree, Vintagestory.API.Common.IWorldAccessor worldAccessForResolve)
+    System.Void ToTreeAttributes(Vintagestory.API.Datastructures.ITreeAttribute tree)
+sealed class Aura.AuraSystem : Vintagestory.API.Common.ModSystem
+    Aura.EffectApplicationPreview PreviewDirect(Vintagestory.API.Common.Entities.Entity target, Aura.EffectSpec spec, System.String source, System.Int32 tier = 1, System.Boolean details = False)
+    Aura.EffectApplicationPreview PreviewGrant(Vintagestory.API.Common.Entities.Entity target, Aura.EffectSpec spec, System.String source, System.Int32 tier = 1, System.Boolean details = False)
+    Aura.EffectApplicationResult ApplyDirect(Vintagestory.API.Common.Entities.Entity target, Aura.EffectSpec spec, System.String source, System.Int32 tier = 1, System.Boolean details = False)
+    Aura.EffectApplicationResult UpsertGrant(Vintagestory.API.Common.Entities.Entity target, Aura.EffectSpec spec, System.String source, System.Int32 tier = 1, System.Boolean details = False)
+    Aura.EffectResistanceInfo GetEffectResistance(Vintagestory.API.Common.Entities.Entity target, params System.String[] tags)
+    Aura.EffectSpec ValidateJson(System.String json, System.String? provider = null)
+    Aura.EffectStatus? GetEffect(Vintagestory.API.Common.Entities.Entity host, System.String id)
+    Aura.EffectStatus[] GetActiveEffects(Vintagestory.API.Common.Entities.Entity host)
+    Aura.EffectStatus[] GetEffectsByTag(Vintagestory.API.Common.Entities.Entity host, System.String tag)
+    Aura.EffectStatus[] GetRetainedEffects(Vintagestory.API.Common.Entities.Entity host)
+    Aura.EffectStorage Storage(Vintagestory.API.Common.BlockEntity block, System.Collections.Generic.IEnumerable<System.String>? hostTags = null)
+    Aura.EffectStorage Storage(Vintagestory.API.Common.Entities.Entity entity, System.Collections.Generic.IEnumerable<System.String>? hostTags = null)
+    Aura.EffectStorage Storage(Vintagestory.API.Common.ItemSlot slot, System.Collections.Generic.IEnumerable<System.String>? hostTags = null)
+    Aura.EffectStorage Storage(Vintagestory.API.Common.ItemStack stack, System.Action? markDirty = null, System.Collections.Generic.IEnumerable<System.String>? hostTags = null)
+    Aura.OperationCapability GetOperationCapability(Newtonsoft.Json.Linq.JObject operation)
+    Aura.OperationCapability GetOperationCapability(System.String code)
+    Aura.OperationCapability[] GetOperationCapabilities()
+    AuraSystem()
+    System.Boolean AddDuration(Vintagestory.API.Common.Entities.Entity host, System.String id, System.Int64 deltaMs)
+    System.Boolean HasEffect(Vintagestory.API.Common.Entities.Entity host, System.String code)
+    System.Boolean IsImmuneToDamage(Vintagestory.API.Common.Entities.Entity target, Vintagestory.API.Common.EnumDamageType type)
+    System.Boolean IsImmuneToEffect(Vintagestory.API.Common.Entities.Entity target, params System.String[] tags)
+    System.Boolean IsOperationAvailable(Newtonsoft.Json.Linq.JObject operation)
+    System.Boolean IsOperationAvailable(System.String code)
+    System.Boolean IsOperationEnabled(System.String code)
+    System.Boolean IsOperationRegistered(System.String code)
+    System.Boolean IsPollingEnabled { get }
+    System.Boolean MultiplyDuration(Vintagestory.API.Common.Entities.Entity host, System.String id, System.Double factor)
+    System.Boolean RemoveInstance(Vintagestory.API.Common.Entities.Entity host, System.String id)
+    System.Boolean SetDuration(Vintagestory.API.Common.Entities.Entity host, System.String id, System.Int64? remainingMs)
+    System.Boolean SetEnabled(Vintagestory.API.Common.Entities.Entity host, System.String source, System.Boolean enabled)
+    System.Boolean SetExpiration(Vintagestory.API.Common.Entities.Entity host, System.String id, System.Int64? expirationMs)
+    System.Boolean SetStackLimitModifier(Vintagestory.API.Common.Entities.Entity host, System.String code, System.String source, System.Int32 bonus)
+    System.Boolean SetTagLimitModifier(Vintagestory.API.Common.Entities.Entity host, System.String tag, System.String source, System.Int32 bonus)
+    System.Boolean Unlink(Vintagestory.API.Common.Entities.Entity target, System.String source)
+    System.Double GetDamageMultiplier(Vintagestory.API.Common.Entities.Entity target, Vintagestory.API.Common.EnumDamageType type)
+    System.Int32 Cleanse(Vintagestory.API.Common.Entities.Entity target, System.String[]? tags = null, System.Int32? count = null)
+    System.Int32 GetStackCount(Vintagestory.API.Common.Entities.Entity host, System.String code)
+    System.Int32 GetTagCount(Vintagestory.API.Common.Entities.Entity host, System.String tag)
+    System.Int32 RemoveAll(Vintagestory.API.Common.Entities.Entity target)
+    System.Int32 RemoveByCode(Vintagestory.API.Common.Entities.Entity target, System.String code)
+    System.Int32 RemoveByDomain(Vintagestory.API.Common.Entities.Entity target, System.String domain)
+    System.Int32 RemoveBySource(Vintagestory.API.Common.Entities.Entity target, System.String source)
+    System.Int32 RemoveByTag(Vintagestory.API.Common.Entities.Entity target, System.String tag)
+    System.Int32? GetStackLimit(Vintagestory.API.Common.Entities.Entity host, System.String code)
+    System.Int32? GetTagLimit(Vintagestory.API.Common.Entities.Entity host, System.String tag)
+    System.Int64 NowMs { get }
+    System.String[] GetRegisteredOperations()
+    System.Void AssetsLoaded(Vintagestory.API.Common.ICoreAPI api)
+    System.Void Dispose()
+    System.Void NotifyAttributeChanged(Vintagestory.API.Common.Entities.Entity target, System.String? key = null)
+    System.Void NotifyAttributeChanged(Vintagestory.API.Common.ItemSlot slot)
+    System.Void NotifyItemWear(Vintagestory.API.Common.ItemSlot slot, System.Double actualLoss)
+    System.Void RegisterEffectType<T>(System.String code) where T : DefaultConstructorConstraint Aura.IAuraOperation
+    System.Void RegisterEffectType<T>(System.String code, System.Func<Aura.OperationState> availability) where T : DefaultConstructorConstraint Aura.IAuraOperation
+    System.Void RegisterNumericNotifications(System.String key, System.Func<Vintagestory.API.Common.Entities.Entity, System.Action, System.Action?> subscribe)
+    System.Void StartClientSide(Vintagestory.API.Client.ICoreClientAPI api)
+    System.Void StartPre(Vintagestory.API.Common.ICoreAPI api)
+    System.Void StartServerSide(Vintagestory.API.Server.ICoreServerAPI api)
+    System.Void Validate(Aura.EffectSpec spec)
+    System.Void Validate(Aura.EffectSpec spec, System.String provider)
+    Vintagestory.API.Common.EnumDamageType GetLeastResistedDamageType(Vintagestory.API.Common.Entities.Entity target, params Vintagestory.API.Common.EnumDamageType[] candidates)
+    event System.Action<Aura.EffectChange>? Changed
+sealed class Aura.AuraValidationException : System.ArgumentException
+    System.String Expected { get }
+    System.String Message { get }
+    System.String Path { get }
+    System.String? EffectCode { get }
+    System.String? OperationType { get }
+    System.String? Provider { get }
+    System.String? Received { get }
+    static Aura.AuraValidationException ForField(Newtonsoft.Json.Linq.JObject settings, System.String field, System.String expected)
+sealed class Aura.EffectApplicationPreview : System.Object
+    Aura.ApplicationDetails? Details { get }
+    Aura.ApplicationFailure Failure { get }
+    Aura.ApplicationOutcome Outcome { get }
+    Aura.EffectApplicationResult Result { get init }
+    Aura.HitPreview? Hit { get }
+    EffectApplicationPreview(Aura.EffectApplicationResult Result)
+    System.Boolean CanApply { get }
+    System.Boolean IsComplete { get }
+    System.Boolean Suppressed { get }
+    System.Collections.Generic.IReadOnlyList<Aura.OperationPreview> Values { get }
+    System.Double DurationRate { get }
+    System.Double MagnitudeMultiplier { get }
+    System.Int32 ReplacedCount { get }
+    System.Int32 ResultingStackCount { get }
+    System.Int32 StackCount { get }
+    System.Int32 StackLimit { get }
+    System.Int32 SuppressedCount { get }
+    System.Int64? BaseDurationMs { get }
+    System.Int64? EffectiveDurationMs { get }
+    System.String? CustomReason { get }
+struct Aura.EffectApplicationResult : System.ValueType
+    Aura.ApplicationDetails? Details { get }
+    Aura.ApplicationFailure Failure { get }
+    Aura.ApplicationOutcome Outcome { get }
+    System.Boolean Success { get }
+    System.Boolean Suppressed { get }
+    System.Int32 ReplacedCount { get }
+    System.Int32 SuppressedCount { get }
+    System.String? CustomReason { get }
+    System.String? InstanceId { get }
+    static System.Boolean op_Implicit(Aura.EffectApplicationResult result)
+sealed class Aura.EffectChange : System.Object
+    Aura.EffectStatus Status { get init }
+    EffectChange(Vintagestory.API.Common.Entities.Entity Host, System.String Reason, Aura.EffectStatus Status)
+    System.String Reason { get init }
+    Vintagestory.API.Common.Entities.Entity Host { get init }
+struct Aura.EffectContext : System.ValueType
+    Aura.EffectOrigin? Origin { get init }
+    EffectContext(Vintagestory.API.Common.Entities.Entity Host, System.String Key, System.Int32 Tier)
+    System.Int32 StackCount { get init }
+    System.Int32 Tier { get init }
+    System.Int32? StackLimit { get init }
+    System.Single MagnitudeFactor { get init }
+    System.String Key { get init }
+    Vintagestory.API.Common.Entities.Entity Host { get init }
+sealed class Aura.EffectOrigin : System.Object
+    EffectOrigin(System.String HostType, System.String HostCode)
+    System.String HostCode { get init }
+    System.String HostType { get init }
+struct Aura.EffectResistanceInfo : System.ValueType
+    EffectResistanceInfo(System.Boolean Immune, System.Double MagnitudeMultiplier, System.Double DurationRate)
+    System.Boolean Immune { get init }
+    System.Double DurationRate { get init }
+    System.Double MagnitudeMultiplier { get init }
+sealed class Aura.EffectSpec : System.Object
+    EffectSpec(Newtonsoft.Json.Linq.JObject data)
+    Newtonsoft.Json.Linq.JObject ToJson()
+    System.Boolean PersistThroughDeath { get }
+    System.Boolean? Dispellable { get }
+    System.String Code { get }
+    System.String Json { get }
+    static Aura.EffectSpec Parse(System.String json)
+sealed class Aura.EffectStatus : System.Object
+    Aura.EffectOrigin? Origin { get init }
+    EffectStatus(System.String Id, System.String Code, System.String Source, System.Int32 Tier, System.Boolean Enabled, System.Int64? RemainingMs, System.Collections.Generic.IReadOnlyList<System.String> Tags, System.String? Icon)
+    System.Boolean Enabled { get init }
+    System.Boolean IsGrant { get init }
+    System.Boolean IsImmuneSuppressed { get init }
+    System.Boolean IsPaused { get init }
+    System.Boolean IsSuppressed { get }
+    System.Collections.Generic.IReadOnlyList<System.String> Tags { get init }
+    System.Double DurationRate { get init }
+    System.Int32 StackCount { get init }
+    System.Int32 Tier { get init }
+    System.Int32? RemainingCharges { get init }
+    System.Int32? StackLimit { get init }
+    System.Int64 CooldownRemainingMs { get init }
+    System.Int64? BaseRemainingMs { get init }
+    System.Int64? RemainingMs { get init }
+    System.Single MagnitudeFactor { get init }
+    System.String Code { get init }
+    System.String Id { get init }
+    System.String Source { get init }
+    System.String? Icon { get init }
+    System.String? PatchFailure { get init }
+    required Aura.EffectSpec Spec { get init }
+sealed class Aura.EffectStorage : System.Object
+    Aura.EffectApplicationPreview PreviewApply(System.String id, Vintagestory.API.Common.Entities.Entity target, System.String source, System.Int32 tier = 1, System.Boolean details = False)
+    Aura.EffectApplicationPreview PreviewLink(System.String id, Vintagestory.API.Common.Entities.Entity target, System.String source, System.Int32 tier = 1, System.Boolean details = False)
+    Aura.EffectApplicationResult Apply(System.String id, Vintagestory.API.Common.Entities.Entity target, System.String source, System.Int32 tier = 1, System.Boolean details = False)
+    Aura.EffectApplicationResult Link(System.String id, Vintagestory.API.Common.Entities.Entity target, System.String source, System.Int32 tier = 1, System.Boolean details = False)
+    Aura.EffectApplicationResult TryAdd(System.String id, Aura.EffectSpec spec, System.Double? charges = null, System.Double? lifetime = null, System.String unit = "milliseconds", System.Boolean details = False)
+    Aura.EffectApplicationResult TrySet(Aura.StoredEffect entry, System.Boolean details = False)
+    Aura.ItemApplicationPreview PreviewApplication(Aura.EffectSpec spec, System.String? id = null, System.Boolean details = False)
+    Aura.StoredEffect? Get(System.String id)
+    Aura.StoredEffect[] GetActiveEffects()
+    Aura.StoredEffect[] GetSuppressedEffects()
+    Aura.StoredEffect[] List()
+    System.Boolean AddDuration(System.String id, System.Int64 deltaMs)
+    System.Boolean CanApply(Aura.EffectSpec spec, System.String? id = null)
+    System.Boolean IsActive(System.String id)
+    System.Boolean IsSuppressed(System.String id)
+    System.Boolean MultiplyDuration(System.String id, System.Double factor)
+    System.Boolean Remove(System.String id)
+    System.Boolean SetDuration(System.String id, System.Int64? remainingMs)
+    System.Boolean SetExpiration(System.String id, System.Int64? expirationMs)
+    System.Void Add(System.String id, Aura.EffectSpec spec, System.Double? charges = null, System.Double? lifetime = null, System.String unit = "milliseconds")
+    System.Void Set(Aura.StoredEffect entry)
+sealed class Aura.HitPreview : System.Object
+    HitPreview(System.Double Chance, System.Int64 CooldownMs, System.Int32? RemainingCharges, System.Int64 CooldownRemainingMs)
+    System.Double Chance { get init }
+    System.Int32? RemainingCharges { get init }
+    System.Int64 CooldownMs { get init }
+    System.Int64 CooldownRemainingMs { get init }
+interface Aura.IAuraOperation
+    System.Void Activate(Aura.EffectContext context)
+    System.Void Deactivate(Aura.EffectContext context)
+    System.Void Pulse(Aura.EffectContext context)
+    abstract System.Void Configure(Newtonsoft.Json.Linq.JObject settings, System.Boolean periodic)
+interface Aura.IInstantOperation : Aura.IAuraOperation
+    abstract System.Boolean CanApply(Vintagestory.API.Common.Entities.Entity host)
+    abstract System.Void ApplyOnce(Vintagestory.API.Common.Entities.Entity host, System.Single magnitudeFactor)
+interface Aura.IInstantRejectionReason : Aura.IAuraOperation, Aura.IInstantOperation
+    abstract System.String? GetRejectionReason(Vintagestory.API.Common.Entities.Entity host)
+interface Aura.IPreviewableOperation : Aura.IAuraOperation
+    abstract Aura.OperationPrediction Preview(Vintagestory.API.Common.Entities.Entity target, System.Int32 tier, System.Single magnitudeMultiplier)
+sealed class Aura.ItemApplicationPreview : System.Object
+    Aura.EffectApplicationPreview Prediction { get }
+    ItemApplicationPreview(System.Boolean CanApply, System.String[] Replaced, System.String[] Suppressed)
+    System.Boolean CanApply { get init }
+    System.String[] Replaced { get init }
+    System.String[] Suppressed { get init }
+sealed class Aura.OperationCapability : System.Object
+    Aura.OperationState State { get init }
+    OperationCapability(System.String Code, Aura.OperationState State, System.String? Reason = null, System.String? ClientIntegration = null)
+    System.Boolean IsAvailable { get }
+    System.Boolean IsEnabled { get }
+    System.Boolean IsRegistered { get }
+    System.String Code { get init }
+    System.String? ClientIntegration { get init }
+    System.String? Reason { get init }
+struct Aura.OperationPrediction : System.ValueType
+    OperationPrediction(System.Boolean CanApply, System.Double? Value = null, System.String? Reason = null, System.String Parameter = "value", System.Boolean IsComplete = True)
+    System.Boolean CanApply { get init }
+    System.Boolean IsComplete { get init }
+    System.Double? Value { get init }
+    System.String Parameter { get init }
+    System.String? Reason { get init }
+sealed class Aura.OperationPreview : System.Object
+    OperationPreview(System.String Type, System.String Parameter, System.Double Value)
+    System.Double Value { get init }
+    System.String Parameter { get init }
+    System.String Type { get init }
+enum Aura.OperationState : System.Enum
+    Aura.OperationState Available = 4
+    Aura.OperationState Disabled = 2
+    Aura.OperationState NotReady = 1
+    Aura.OperationState NotRegistered = 0
+    Aura.OperationState PartiallyAvailable = 5
+    Aura.OperationState Unavailable = 3
+struct Aura.StackValues : System.ValueType
+    Aura.StackValues Merge(Aura.StackValues source, System.Int32 destinationCount, System.Int32 movedCount, System.Int64 nowMs)
+    StackValues(System.Double Value, System.Int64? ExpiresAtMs, System.Double? Charges)
+    System.Double Value { get init }
+    System.Double? Charges { get init }
+    System.Int64? ExpiresAtMs { get init }
+sealed class Aura.StoredEffect : System.Object
+    Aura.EffectSpec Spec { get init }
+    StoredEffect(System.String Id, Aura.EffectSpec Spec, System.Boolean Enabled = True, System.Double? Charges = null, System.Int64? ExpiresAtMs = null, System.Double? RemainingWear = null)
+    System.Boolean Enabled { get init }
+    System.Double? Charges { get init }
+    System.Double? RemainingWear { get init }
+    System.Int64? ExpiresAtMs { get init }
+    System.String Id { get init }

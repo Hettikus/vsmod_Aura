@@ -26,6 +26,56 @@ internal static class ItemTests
         var slot = new DummySlot(stack);
         var store = Store(stack);
         var oil = Sample("flexibility");
+        var conflict = Store(new ItemStack(sword));
+        EffectSpec Oil(string name, string kind, int capacity = 0)
+        {
+            var json = oil.ToJson();
+            json["code"]="example:"+name;
+            json["stacking"]!["armor-oil"]=capacity;
+            json["duration"]=JObject.Parse(kind switch {
+                "durability"=>"{type:'durability',value:5}",
+                "time"=>"{type:'time',value:50,unit:'milliseconds'}",
+                _=>"{type:'permanent'}"
+            });
+            return new(json);
+        }
+        var enchant = Oil("fire","permanent");
+        var frost = Oil("frost","durability");
+        var poison = Oil("poison","time");
+        conflict.Add("base",enchant);
+        var itemPreview = conflict.PreviewApplication(frost, details:true).Prediction;
+        check(itemPreview.CanApply && itemPreview.Values.First().Value==.75 && itemPreview.SuppressedCount==1 &&
+            itemPreview.Details!.SuppressedIds.Single()=="base","item preview reports operation values and conflicts");
+        check(conflict.CanApply(frost) && conflict.PreviewApplication(frost).Suppressed.SequenceEqual(["base"]) &&
+            conflict.IsActive("base"),"preview suppression has no side effects");
+        var frostResult = conflict.TryAdd("frost",frost,details:true);
+        check(frostResult.Success && frostResult.SuppressedCount==1 && frostResult.Details!.SuppressedIds.SequenceEqual(["base"]),
+            "coat reports suppressed item ID");
+        check(conflict.PreviewApplication(poison).Replaced.SequenceEqual(["frost"]) &&
+            conflict.IsSuppressed("base") && conflict.IsActive("frost"),"preview displaced durability coat");
+        var poisonResult = conflict.TrySet(new("poison",poison),details:true);
+        check(poisonResult.ReplacedCount==1 && poisonResult.Details!.ReplacedIds.SequenceEqual(["frost"]),
+            "coat reports replaced ID");
+        check(conflict.Get("frost")==null && conflict.IsActive("poison"),"temporary replaces temporary");
+        now+=50;
+        check(conflict.IsActive("base") && conflict.GetActiveEffects().Length==1 &&
+            conflict.GetSuppressedEffects().Length==0,"only permanent returns");
+        conflict.Add("fresh",poison);
+        conflict.Add("newbase",Oil("earth","permanent"));
+        check(conflict.Get("fresh")==null && conflict.IsSuppressed("base"),"permanent replaces timed, suppresses permanent");
+        conflict.Set(new("base",enchant));
+        check(conflict.IsActive("base") && conflict.IsSuppressed("newbase"),"reapplication gets newest priority");
+        conflict.Add("extra",Oil("extra","durability",1));
+        conflict.Add("third",Oil("third","time",1));
+        conflict.Add("fourth",Oil("fourth","time",1));
+        check(conflict.Get("extra")==null && conflict.IsActive("third") && conflict.IsActive("fourth"),"oldest excess temporary removed");
+        var lost = Store(new ItemStack(sword));
+        lost.Add("first", frost);
+        lost.Add("provider",Oil("provider","permanent",1));
+        lost.Set(new("provider",Oil("provider","permanent",0)));
+        check(lost.IsSuppressed("first") && lost.Get("first")!.RemainingWear==5,"lost capacity suppresses temporary");
+        lost.Remove("provider");
+        check(lost.IsActive("first"),"capacity suppression reverses");
         var craft = Sample("craftsmanship");
         using var hooks = new ItemHooks(effects, () => now);
         store.Add("craft", craft);
@@ -46,6 +96,7 @@ internal static class ItemTests
         other["code"]="example:alternative";
         other["duration"]=new JObject { ["type"]="durability",["value"]=5 };
         other["operations"]![1]!["value"]=1;
+        other["overflow"]="suppress";
         store.Add("other",new(other));
         check(Value("durabilityLoss",1)==1,"item tag suppression");
         sword.DamageItem(null!,host,slot,5,false);
@@ -126,6 +177,7 @@ internal static class ItemTests
         foreach (var (stability, expected) in new[] { (1.1,1d), (1d,1d), (.5,1.25), (0d,1.5), (-.1,1.5), (.75,1.125) })
         {
             host.WatchedAttributes.SetDouble("temporalStability",stability);
+            effects.Schedule.Dispatch(now += 1000);
             check(Damage(expected),$"reverse scaling at stability {stability}");
         }
         effects.Remove(host,"inverse");

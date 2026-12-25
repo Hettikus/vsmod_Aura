@@ -1,0 +1,7 @@
+{
+  "schema/aura-effect.schema.json": "130bab5cb9d8a20f8849a7147f995ce045c18aca21f9c22804a0b2edfadabdae",
+  "examples/hud/aura-hud.json": "e54619e180629acb4d602413f281b025dee7128ec6a3c23c96958d14f4885b69",
+  "examples/areas/column.json": "535b1cdaf620c08f71dfa0dfc743a66340b64ca02f020f08b4b525cfe0814ea3",
+  "examples/areas/cuboid.json": "2ca2e06b5fbf4b58616c22368fc81dde9e8ccafd2836e82847ea8a9aa68eefa4",
+  "examples/areas/room.json": "9c3a81ba7a57379d1f01e43ba4e20930b99108f29d158692541a408c469cc6eb"
+}

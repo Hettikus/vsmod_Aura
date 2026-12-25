@@ -1,0 +1,15 @@
+{
+  "code": "example:deflecting-armor",
+  "duration": { "type": "permanent" },
+  "wearerEffects": [
+    {
+      "code": "example:armor-deflection",
+      "tags": ["buff"],
+      "duration": { "type": "permanent" },
+      "stacking": { "sameEffect": 2 },
+      "charges": 3,
+      "trigger": { "type": "onHitReceived", "attackType": "projectile", "chance": 0.5 },
+      "operations": [{ "type": "aura:deflect" }]
+    }
+  ]
+}

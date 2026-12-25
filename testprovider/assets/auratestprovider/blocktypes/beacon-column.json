@@ -1,0 +1,53 @@
+{
+  "entityClass": "Generic",
+  "entityBehaviors": [
+    {
+      "name": "AuraEmitter",
+      "properties": {
+        "area": {
+          "shape": "column",
+          "radius": [
+            4,
+            4
+          ]
+        },
+        "targets": [
+          "players",
+          "creatures"
+        ],
+        "effects": [
+          {
+            "code": "auratestprovider:beacon-column",
+            "tags": [
+              "buff"
+            ],
+            "duration": {
+              "type": "permanent"
+            },
+            "operations": [
+              {
+                "type": "aura:modifyStat",
+                "stat": "walkspeed",
+                "value": 0.1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "code": "beacon-column",
+  "blockmaterial": "Metal",
+  "resistance": 0.2,
+  "textures": {
+    "all": {
+      "base": "game:block/metal/sheet/copper1"
+    }
+  },
+  "drops": [],
+  "lightHsv": [
+    5,
+    4,
+    8
+  ]
+}

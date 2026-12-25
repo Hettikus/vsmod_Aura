@@ -15,19 +15,6 @@ internal sealed partial class Effects
             ? map.Values.Where(e => !e.Expired(now)).OrderBy(e => e.CommandId).ToArray() : [];
     }
 
-    internal int AdminClear(Entity host, string mode, string selector)
-    {
-        var victims = Inspect(host).Where(e => mode switch
-        {
-            "all" => true,
-            "tag" => e.Definition.Tags.Contains(selector),
-            "code" => e.Definition.Code == selector,
-            "mod" => e.Definition.Code.StartsWith(selector + ":", StringComparison.Ordinal),
-            _ => throw new ArgumentException("Expected all, tag, code or mod")
-        }).ToArray();
-        return victims.Length == 0 ? 0 : RemoveBatch(victims, "removed");
-    }
-
     internal string Status()
     {
         long now = clock();
@@ -35,10 +22,10 @@ internal sealed partial class Effects
         return $"Aura {(Disabled ? "disabled" : "enabled")} | {catalog.RegisteredTypes.Count()} operation types | {active.Count} loaded recipients\n" +
             $"{effects.Count(e=>e.Count>0)} active, {effects.Count(e=>e.Enabled && e.Count==0)} suppressed, {effects.Count(e=>!e.Enabled)} disabled\n" +
             $"{effects.Count(e=>e.Link!=null)} links, {Cycles(effects).Length} circular groups, {Schedule.Count} scheduled callbacks\n" +
-            $"Polling {pollingEnabled} ({PollCount()} scheduled recipients), entity properties {propertiesEnabled}";
+            $"Polling {pollingEnabled} ({PollCount()} scheduled recipients), entity properties {propertiesEnabled}, action speed {actionSpeedEnabled}, stepping {steppingEnabled}, climbing {climbingEnabled}, velocity fall damage {VelocityFallDamage}";
     }
 
-    private int PollCount() => altitudes.Values.Count(w => Schedule.Contains(w.Wake));
+    private int PollCount() => positions?.Count ?? 0;
 
     internal string ScheduleReport(bool reset)
     {
@@ -89,6 +76,7 @@ internal static class CommandDiagnostics
     internal static string Summary(Effect e,long now)
     {
         string state = !e.Enabled ? "disabled" : e.PausedAt != null ? "paused" :
+            e.Definition.PatchFailure is {} failure ? $"suppressed ({failure})" :
             e.Response.Immune ? "suppressed (immunity)" : !e.MeetsConditions ? "suppressed (conditions)" :
             !e.Reserved ? "suppressed (stack limit)" : "active";
         return $"[{e.CommandId}] {e.Definition.Code}  {Time(e.Remaining(now))}  {state}";

@@ -15,15 +15,16 @@ public sealed partial class AuraSystem
     private readonly HashSet<Entity> debugTargets = new();
     private static readonly Dictionary<string,string> CommandUsage = new()
     {
-        ["list"]="[target]", ["info"]="<id> [target]", ["types"]="",
+        ["list"]="[target]", ["info"]="<id> [target]", ["types"]="[all|<operation>]", ["patches"]="[group]",
         ["equipment"]="[target]", ["stats"]="[target]", ["resistances"]="[target]",
         ["conditions"]="<id> [target]", ["cycles"]="[target]", ["attribute"]="<source> <key> [target]",
         ["remove"]="<id> [target]", ["enable"]="<id> [target]", ["disable"]="<id> [target]",
         ["clear"]="all|tag <tag>|code <code>|mod <domain> [target]",
         ["cleanse"]="[tags|-] [target]", ["duration"]="add|set|multiply|permanent <id> [value] [target]",
+        ["preview"]="held|link [target] | json [target] <json>",
         ["applyjson"]="[target] <json>", ["validatejson"]="<json>",
         ["held"]="[attributes|collectible|add [id] <json>|apply <id> [target]|remove <id>|clear|charges <id> <amount>|duration <id> <time>]",
-        ["status"]="", ["schedule"]="[reset]", ["debug"]="[target]"
+        ["status"]="", ["schedule"]="[reset]", ["watched"]="[reset]", ["debug"]="[target]"
     };
 
     private static string Pop(ref string input)
@@ -90,7 +91,9 @@ public sealed partial class AuraSystem
     internal TextCommandResult RunCommand(Caller caller, string command, string input)
     {
         if (!initialized || disposed) return TextCommandResult.Error("Wait until the world is loaded.");
-        bool admin = caller.HasPrivilege(AdminPrivilege) || caller.HasPrivilege(Privilege.controlserver);
+        bool auraAdmin = caller.HasPrivilege(AdminPrivilege);
+        if (command == "preview" && !auraAdmin) return TextCommandResult.Error("Requires auraadmin.");
+        bool admin = auraAdmin || caller.HasPrivilege(Privilege.controlserver);
         if (!admin && command is not ("list" or "info")) return TextCommandResult.Error("Requires auraadmin.");
         try
         {
@@ -99,8 +102,8 @@ public sealed partial class AuraSystem
             if (input.StartsWith("--page=",StringComparison.Ordinal))
             {
                 if (!int.TryParse(Pop(ref input)[7..],out page) || page < 1) throw new ArgumentException("Invalid page");
-                if (command is not ("list" or "info" or "types" or "equipment" or "stats" or "resistances" or "conditions"
-                    or "cycles" or "attribute" or "held") || (command=="held" && input is not ("" or "attributes" or "collectible")))
+                if (command is not ("list" or "info" or "types" or "patches" or "equipment" or "stats" or "resistances" or "conditions"
+                    or "cycles" or "attribute" or "preview" or "held" or "watched") || (command=="watched" && input!="") || (command=="held" && input is not ("" or "attributes" or "collectible")))
                     throw new ArgumentException("Pages are for inspection only");
             }
             var output = Execute(caller,admin,command,input);
@@ -110,6 +113,10 @@ public sealed partial class AuraSystem
             if (pages>1) output = output[((page-1)*size)..Math.Min(page*size,output.Length)] +
                 $"\nPage {page}/{pages}. Put --page=N immediately after /aura {command}.";
             return TextCommandResult.Success(output);
+        }
+        catch (AuraValidationException ex)
+        {
+            return TextCommandResult.Error(ex.Message);
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException or OverflowException or JsonException)
         {
@@ -122,6 +129,31 @@ public sealed partial class AuraSystem
         }
     }
 
+    internal static string HeldPreview(EffectStorage storage, Entity target, bool link)
+    {
+        var lines = storage.PreviewKeys().Select(id => DescribePreview(id, target,
+            link ? storage.PreviewLink(id, target, "aura:preview-" + id, details:true) :
+                storage.PreviewApply(id, target, "aura:preview-" + id, details:true))).ToArray();
+        return lines.Length == 0 ? "No stored effects" : string.Join("\n",lines);
+    }
+
+    private static string DescribePreview(string code, Entity target, EffectApplicationPreview p)
+    {
+        var lines = new List<string>
+        {
+            $"{code} -> #{target.EntityId} | Can apply: {p.CanApply} | Complete: {p.IsComplete}",
+            $"Outcome: {p.Outcome} | Failure: {p.Failure} {p.CustomReason} | Suppressed: {p.Suppressed}",
+            $"Stacks: {p.StackCount}/{p.StackLimit} -> {p.ResultingStackCount} | Replaced: {p.ReplacedCount} | Suppressed others: {p.SuppressedCount}",
+            $"Magnitude: {p.MagnitudeMultiplier:G5} | Duration rate: {p.DurationRate:G5}"
+        };
+        if (p.BaseDurationMs != null) lines.Add($"Duration: {p.BaseDurationMs} ms -> {p.EffectiveDurationMs} ms");
+        if (p.Details?.FailedConditionIndex is int index) lines.Add($"Failed condition: {index}");
+        if (p.Details?.BlockingStackTag is string tag) lines.Add($"Blocking tag: {tag}");
+        if (p.Hit is {} h) lines.Add($"Chance: {h.Chance:P1} | Cooldown: {h.CooldownMs} ms | Remaining: {h.CooldownRemainingMs} ms | Charges: {h.RemainingCharges?.ToString() ?? "unlimited"}");
+        lines.AddRange(p.Values.Select(v => $"{v.Type} {v.Parameter}: {v.Value:G6}"));
+        return string.Join("\n",lines);
+    }
+
     private string Execute(Caller caller, bool admin, string command, string args)
     {
         Entity Resolve(string token) => Target(caller,token,admin);
@@ -131,19 +163,51 @@ public sealed partial class AuraSystem
             case "status":
                 End(args);
                 return runtime.Status()+$"\nTesting {testingEnabled}, timing {runtime.Schedule.Timing!=null}";
+            case "watched":
+                if (args is not ("" or "reset")) throw new ArgumentException("Expected reset or no arguments");
+                if (watchedDiagnostics == null) return "Watched diagnostics off. Enable watched attribute diagnostics in Aura server Debug.";
+                if (args == "") return watchedDiagnostics.Inspect();
+                watchedDiagnostics.Reset();
+                return "Watched diagnostics reset.";
             case "schedule":
                 if (args is not ("" or "reset")) throw new ArgumentException("Expected reset or no arguments");
                 return runtime.ScheduleReport(args=="reset");
+            case "patches": return ItemHooks.Patches.Describe(args);
             case "types":
-                End(args);
-                return string.Join(", ",catalog.RegisteredTypes);
+            {
+                static string Describe(OperationCapability entry) => $"{entry.Code} {entry.State}" +
+                    (entry.Reason == null ? "" : $" ({entry.Reason})") +
+                    (entry.ClientIntegration == null ? "" : $" [client integration: {entry.ClientIntegration}]");
+                if (args.Length == 0) return string.Join(", ",catalog.RegisteredTypes);
+                if (args == "all") return $"Polling: {IsPollingEnabled}\n" +
+                    string.Join("\n", GetOperationCapabilities().Select(Describe));
+                if (args.Contains(' ')) throw new ArgumentException("Expected one qualified operation code");
+                return Describe(GetOperationCapability(args));
+            }
+            case "preview":
+            {
+                string mode = Pop(ref args);
+                if (mode == "json")
+                {
+                    RequireTesting();
+                    var previewTarget = Resolve(args.StartsWith('{') ? "" : Pop(ref args));
+                    var spec = EffectSpec.Parse(args);
+                    var def = catalog.Compile(spec);
+                    var result = def.IsItem ? Storage(Held(previewTarget)).PreviewApplication(spec, details:true).Prediction :
+                        runtime.Preview(previewTarget, def, "aura:preview", 1, false, true);
+                    return DescribePreview(spec.Code, previewTarget, result);
+                }
+                if (mode is not ("held" or "link")) throw new ArgumentException("Expected held, link or json");
+                var recipient = Resolve(args);
+                return HeldPreview(Storage(Held(Resolve(""))), recipient, mode == "link");
+            }
             case "validatejson":
             case "applyjson":
             {
                 RequireTesting();
                 var token = command=="applyjson" && !args.StartsWith('{') ? Pop(ref args) : "";
+                if (command=="validatejson") return "Valid specification "+ValidateJson(args).Code;
                 var spec = EffectSpec.Parse(args);
-                if (command=="validatejson") { Validate(spec); return "Valid specification "+spec.Code; }
                 var entity = Resolve(token);
                 bool applied = ApplyDirect(entity,spec,"aura:test-"+Guid.NewGuid().ToString("N"));
                 return Accepted(applied,$"Applied {spec.Code} to #{entity.EntityId}");
@@ -160,9 +224,16 @@ public sealed partial class AuraSystem
             {
                 string mode = Pop(ref args);
                 string filter = mode=="all" ? "" : Pop(ref args);
-                if (mode is not ("all" or "tag" or "code" or "mod")) throw new ArgumentException("Expected all, tag, code or mod");
                 var entity = Resolve(args);
-                return $"Removed {runtime.AdminClear(entity,mode,filter)} applied effects from #{entity.EntityId}";
+                int removed = mode switch
+                {
+                    "all" => RemoveAll(entity),
+                    "tag" => RemoveByTag(entity, filter),
+                    "code" => RemoveByCode(entity, filter),
+                    "mod" => RemoveByDomain(entity, filter),
+                    _ => throw new ArgumentException("Expected all, tag, code or mod")
+                };
+                return $"Removed {removed} applied effects from #{entity.EntityId}";
             }
             case "cleanse":
             {

@@ -1,0 +1,45 @@
+# Checking an Aura release
+
+Use this procedure from the repository root. It builds local artifacts in `dist`. Publishing is a separate action. The checks do not run performance benchmarks or upload files.
+
+## Source checks
+
+Use Python 3.10 or later with the `jsonschema` package.
+
+```sh
+python3 -m pip install "jsonschema>=4.18,<5"
+python3 -B tests/check_source.py
+```
+
+The [GitHub workflow](../.github/workflows/checks.yml) runs these checks on pushes, pull requests and manual runs. They verify schema generation, candidate JSON fingerprints, valid and invalid examples, operation coverage, mod versions, provider presets and local documentation links. Hosted jobs have no game binaries.
+
+## Build and test
+
+Install the .NET 10 SDK. Use separate game folders for **1.22.8** and **1.23.0-pre.5**. Each needs its matching `VintagestoryAPI.dll`, `Lib` and `Mods` assemblies. Do not mix files between releases.
+
+```sh
+python3 -B tests/release.py --stable "/path/to/1.22.8" --preview "/path/to/1.23.0-pre.5"
+```
+
+On Windows use `py -3` in place of `python3`. With no flags the command uses `.refs/1.22.8/vintagestory` and `.refs/pre5/vintagestory`. The two game folders must have different API binaries.
+
+The [release script](../tests/release.py) runs the source checks and builds Aura and its tests against the stable API. It compiles both example mods against each target. It builds the portable test archive with the candidate Aura files and runs that archive with each game's libraries in a separate process. A failure stops the build. Old files may remain in `dist`. Check the exit status and the new checksum list before using any archive.
+
+| Artifact | Audience |
+| --- | --- |
+| `aura_<version>.zip` | Runtime for clients and servers. This is the main mod download. |
+| `aurasample_<version>.zip` | Optional [sample provider](MinimalProvider.md) for a test world. |
+| `aurasample-source-<version>.zip` | Sample C# project, metadata, guide and license. |
+| `aura-tests-<version>.zip` | [Portable functional tests](WindowsTests.md) using the tester's own game files. |
+| `auratestprovider_<version>.zip` | Optional [multiplayer test mod](AuraTestProvider.md). |
+| `aura-test-kit_<version>.zip` | Outer distribution archive with the runtime, test provider and testing instructions. Extract once. |
+| `SHA256SUMS` | SHA-256 digests of the ZIPs produced in this run. |
+
+On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_0.5.77.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
+
+## Before publishing 1.0
+
+1. Complete [step 10](checklist1.0.md), including two-player, Windows and clean uninstall checks. Record actual versions and results.
+2. Review [compatibility](Compatibility.md), the [contract baselines](Contracts.md) and [changelog](CHANGELOG.md). Set the approved release version in Aura metadata and project files, update provider dependencies and documentation, and rerun the checks.
+3. Verify the final ZIP in a clean client and dedicated server installation. Check the mod list, settings, permissions, a sample effect, expiry, reconnect and restart. Keep the test provider out of the public runtime ZIP.
+4. Publish the verified mod and sample separately after approval. Record the released version and checksums. Mark the release complete only after publication.

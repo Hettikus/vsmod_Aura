@@ -12,9 +12,9 @@ internal sealed class NightVision : IAuraOperation
     internal float Strength { get; private set; }
     public void Configure(JObject settings, bool periodic)
     {
-        Strength = Definition.Number(settings["strength"]);
+        Strength = Definition.Number(settings, "strength");
         if (periodic || settings.Count != 2 || Strength is < 0 or > 1)
-            throw new ArgumentException("nightVision requires whileEnabled and strength from 0 to 1");
+            throw AuraValidationException.ForField(settings, "strength", "nightVision requires whileEnabled and strength from 0 to 1");
     }
 }
 
@@ -25,7 +25,7 @@ internal sealed class NightVisionProsequor : IAuraOperation
     {
         if (periodic || settings.Count != 2 || settings["perceptionBonus"] is not { Type: JTokenType.Integer } value ||
             !int.TryParse(value.ToString(), out int bonus))
-            throw new ArgumentException("nightVisionProsequor requires whileEnabled and an integer perceptionBonus");
+            throw AuraValidationException.ForField(settings, "perceptionBonus", "nightVisionProsequor requires whileEnabled and an integer perceptionBonus");
         Bonus = bonus;
     }
 
@@ -42,7 +42,11 @@ internal sealed partial class Effects
         long now = clock();
         // Cat Eyes has five possible output steps. Combine each curve after
         // applying magnitude, without sending the player's Perception.
-        packet.Items = Participants(player).Where(e => e.Count > 0).Select(e =>
+        var running = Participants(player).Where(e=>e.Count>0).ToArray();
+        packet.Active = running.Where(e=>e.PausedAt==null).SelectMany(e=>e.Definition.Spec.Continuous)
+            .Where(l=>l.Visual.Audience!="others").Select(l=>l.Json).ToArray();
+        var counts = running.CountBy(e => e.Definition.Code).ToDictionary();
+        packet.Items = running.Select(e =>
         {
             foreach (var op in e.Definition.Operations)
             {
@@ -56,7 +60,11 @@ internal sealed partial class Effects
             }
             return new HudStatus
             {
-                Code = e.Definition.Code, Icon = e.Definition.Icon, Tags = e.Definition.Tags,
+                Code = e.Definition.Code, Icon = e.Definition.Icon, IconUV = e.Definition.IconUV, Tags = e.Definition.Tags,
+                Preview = e.Definition.Spec.Preview, Source = e.Origin?.HostCode,
+                MaxCharges = e.Definition.Hit?.Charges ?? 0, Stacks = counts[e.Definition.Code],
+                StackLimit = e.Limit ?? 1, Tier = e.Tier, IntervalMs = e.Timer.Interval ?? 0,
+                Charges = e.ChargesLeft, CooldownMs = e.Budget?.Interval ?? 0, CooldownRemainingMs = e.CooldownLeft(now),
                 RemainingMs = e.Remaining(now), Paused = e.PausedAt != null
             };
         }).ToArray();

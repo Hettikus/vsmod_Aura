@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Version>0.1.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GameDir Condition="'$(GameDir)' == ''">$(MSBuildProjectDirectory)/../../.refs/1.22.8/vintagestory</GameDir>
+    <AuraDir Condition="'$(AuraDir)' == ''">$(MSBuildProjectDirectory)/../../bin/Release/net10.0</AuraDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="VintagestoryAPI" HintPath="$(GameDir)/VintagestoryAPI.dll" Private="false" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(GameDir)/Lib/Newtonsoft.Json.dll" Private="false" />
+    <Reference Include="Aura" HintPath="$(AuraDir)/Aura.dll" Private="false" />
+  </ItemGroup>
+</Project>

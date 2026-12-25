@@ -1,0 +1,10 @@
+{
+  "code": "example:wall-climber",
+  "tags": ["buff", "climbing"],
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:wallClimbing", "requireJump": true, "requireForward": true,
+      "touchDistance": 0.1, "allowFallCatch": false, "allowHanging": true },
+    { "type": "aura:climbingSpeed", "operation": "multiply", "value": 1.5 }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "game:spear-generic-bismuthbronze": {
+    "anchors": {
+      "tip": {
+        "element": "Point8"
+      },
+      "blade": {
+        "elements": [
+          "Center8",
+          "Point8",
+          "BladeN25",
+          "BladeN30",
+          "BladeS25",
+          "BladeS31"
+        ]
+      }
+    }
+  },
+  "game:spear-generic-blackbronze": {
+    "anchors": {
+      "tip": {
+        "element": "Point10"
+      },
+      "blade": {
+        "elements": [
+          "Center10",
+          "Point10",
+          "BladeN36",
+          "BladeN37",
+          "BladeN38",
+          "BladeN39",
+          "BladeN40",
+          "BladeS37",
+          "BladeS38",
+          "BladeS39",
+          "BladeS40",
+          "BladeS41"
+        ]
+      }
+    }
+  },
+  "game:spear-generic-copper": {
+    "anchors": {
+      "tip": {
+        "element": "Point"
+      },
+      "blade": {
+        "elements": [
+          "Center",
+          "Point",
+          "BladeN1",
+          "BladeN2",
+          "BladeN3",
+          "BladeN4",
+          "BladeS1",
+          "BladeS2",
+          "BladeS3",
+          "BladeS4"
+        ]
+      }
+    }
+  },
+  "game:spear-generic-iron": {
+    "anchors": {
+      "tip": {
+        "element": "Point3"
+      },
+      "blade": {
+        "elements": [
+          "Center3",
+          "Point3",
+          "BladeN9",
+          "BladeN10",
+          "BladeN12",
+          "BladeS9",
+          "BladeS10",
+          "BladeS12"
+        ]
+      }
+    }
+  },
+  "game:spear-generic-meteoriciron": {
+    "anchors": {
+      "tip": {
+        "element": "Point6"
+      },
+      "blade": {
+        "elements": [
+          "Center6",
+          "Point6",
+          "BladeN18",
+          "BladeN20",
+          "BladeN21",
+          "BladeN22",
+          "BladeN23",
+          "BladeS18",
+          "BladeS20",
+          "BladeS21",
+          "BladeS22",
+          "BladeS23"
+        ]
+      }
+    }
+  },
+  "game:spear-generic-steel": {
+    "anchors": {
+      "tip": {
+        "element": "Point5"
+      },
+      "blade": {
+        "elements": [
+          "Center5",
+          "Point5",
+          "BladeN15",
+          "BladeN16",
+          "BladeN17",
+          "BladeS15",
+          "BladeS16",
+          "BladeS17"
+        ]
+      }
+    }
+  },
+  "game:spear-generic-tinbronze": {
+    "anchors": {
+      "tip": {
+        "element": "Point2"
+      },
+      "blade": {
+        "elements": [
+          "Center2",
+          "Point2",
+          "BladeN5",
+          "BladeN6",
+          "BladeN7",
+          "BladeN8",
+          "BladeS5",
+          "BladeS6",
+          "BladeS7",
+          "BladeS8"
+        ]
+      }
+    }
+  }
+}

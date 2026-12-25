@@ -95,7 +95,7 @@ internal static class SurvivalTests
         var config = new TreeAttribute();
         var fluid = new Block { MatterState=EnumMatterState.Liquid, BlockMaterial=EnumBlockMaterial.Water,
             LiquidLevel=7, Attributes=JsonObject.FromJson("{asphyxiating:false}") };
-        var blocks = Stub.Create<IBlockAccessor>(method=>method=="GetBlock" ? fluid : null);
+        var blocks = Stub.Create<IBlockAccessor>(method=>method is "GetBlock" or "GetBlockRaw" ? fluid : null);
         var calendar = Stub.Create<IGameCalendar>(method=>method=="get_TotalHours" ? 0d : null);
         var api = Stub.Create<ICoreAPI>(method=>method=="get_World" ? host.World : null);
         host.World=Stub.Create<IWorldAccessor>(method=>method switch {

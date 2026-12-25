@@ -1,0 +1,18 @@
+{
+  "code": "example:hydrated",
+  "duration": { "type": "permanent" },
+  "operations": [
+    {
+      "type": "aura:modifyStat",
+      "stat": "walkspeed",
+      "value": 0.1,
+      "scaling": {
+        "source": "external",
+        "key": "thirst:CurrentHydration",
+        "relativeTo": "thirst:MaxHydration",
+        "zeroEffectAt": 0,
+        "fullEffectAt": 1
+      }
+    }
+  ]
+}

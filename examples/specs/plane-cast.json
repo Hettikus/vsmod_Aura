@@ -1,0 +1,26 @@
+{
+  "code": "example:rising-sparks",
+  "operations": [{ "type": "aura:modifyHealth", "value": 4 }],
+  "presentation": {
+    "onCast": [
+      {
+        "type": "aura:particles",
+        "shape": "plane",
+        "model": "quad",
+        "attachment": "recipient",
+        "position": "feet",
+        "offset": { "y": 0.1 },
+        "width": 2,
+        "height": 1.5,
+        "quantity": 48,
+        "duration": 1.5,
+        "direction": { "y": 1 },
+        "speed": [0.8, 1.4],
+        "color": "#FFD877",
+        "glow": 220,
+        "size": [0.1, 0.25],
+        "lifetime": 1.2
+      }
+    ]
+  }
+}

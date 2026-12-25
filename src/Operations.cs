@@ -5,6 +5,7 @@ namespace Aura;
 
 public readonly record struct EffectContext(Entity Host, string Key, int Tier)
 {
+    internal bool Equipment { get; init; }
     internal float? MaxHealthSnapshot { get; init; }
     internal Dictionary<string,float>? ScaledValues { get; init; }
     internal Vintagestory.API.Common.ItemStack? Stack { get; init; }
@@ -32,25 +33,32 @@ internal sealed class ModifyStat : IAuraOperation
 
     public void Configure(JObject settings, bool periodic)
     {
+        foreach (var field in settings.Properties())
+            if (field.Name is not ("type" or "stat" or "operation" or "value" or "valueByTier" or "scaling"))
+                throw AuraValidationException.At(field.Value, "A supported modifyStat field");
         Scale = Scaling.Read(settings["scaling"]);
-        stat = (string?)settings["stat"] ?? "";
-        if (periodic || string.IsNullOrWhiteSpace(stat) || ((string?)settings["operation"] ?? "add") != "add")
-            throw new ArgumentException("modifyStat requires whileEnabled, a stat and add");
+        if (settings["stat"]?.Type != JTokenType.String || string.IsNullOrWhiteSpace((string?)settings["stat"]))
+            throw AuraValidationException.ForField(settings, "stat", "A nonempty stat name");
+        stat = (string)settings["stat"]!;
+        if (periodic || ((string?)settings["operation"] ?? "add") != "add")
+            throw AuraValidationException.ForField(settings, "operation", "modifyStat requires whileEnabled, a stat and add");
         if (settings["valueByTier"] is JObject table && settings["value"] == null)
         {
             foreach (var pair in table)
             {
-                if (!int.TryParse(pair.Key, out int tier) || tier < 1) throw new ArgumentException("Invalid tier");
+                if (!int.TryParse(pair.Key, out int tier) || tier < 1) throw AuraValidationException.ForField(table, pair.Key, "A positive tier");
                 tiers.Add(tier, Definition.Number(pair.Value));
             }
-            if (tiers.Count == 0) throw new ArgumentException("Empty tier table");
+            if (tiers.Count == 0) throw AuraValidationException.At(table, "At least one tier");
         }
-        else if (settings["valueByTier"] == null) value = Definition.Number(settings["value"]);
+        else if (settings["valueByTier"] == null) value = Definition.Number(settings, "value");
         else throw new ArgumentException("Use one value or valueByTier");
     }
 
     public void Activate(EffectContext context) =>
         ApplyFactor(context, Scale?.Factor(context.Stack, context.Host) ?? 1);
+
+    internal float? Amount(int tier) => value ?? (tiers.TryGetValue(tier, out var n) ? n : null);
 
     internal void ApplyFactor(EffectContext context, double factor)
     {
@@ -92,10 +100,13 @@ internal sealed class ModifyStackLimit : IAuraOperation
 
     public void Configure(JObject settings, bool periodic)
     {
+        foreach (var field in settings.Properties())
+            if (field.Name is not ("type" or "scope" or "effect" or "tag" or "value" or "valueByTier"))
+                throw AuraValidationException.At(field.Value, "A supported modifyStackLimit field");
         ByTag = ((string?)settings["scope"] ?? "sameEffect") switch
         {
             "sameEffect" => false, "sameType" => true,
-            _ => throw new ArgumentException("Invalid stacking scope")
+            _ => throw AuraValidationException.ForField(settings, "scope", "sameEffect or sameType")
         };
         Code = (string?)settings[ByTag ? "tag" : "effect"] ?? "";
         if (periodic || settings[ByTag ? "effect" : "tag"] != null ||
@@ -108,7 +119,7 @@ internal sealed class ModifyStackLimit : IAuraOperation
             foreach (var pair in table)
             {
                 if (!int.TryParse(pair.Key, out int tier) || tier < 1 || pair.Value?.Type != JTokenType.Integer)
-                    throw new ArgumentException("Expected positive tiers with integer stack bonuses");
+                    throw AuraValidationException.ForField(table, pair.Key, "A positive tier with an integer stack bonus");
                 tiers.Add(tier, (int)pair.Value);
             }
         }

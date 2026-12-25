@@ -1,45 +1,54 @@
-"""Test one candidate ZIP with each supplied game install before publishing it."""
+"""Assemble the runtime ZIP, then exercise that ZIP through the portable test runner."""
 import hashlib
 import json
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
 import zipfile
 
-version = json.loads(Path("modinfo.json").read_text())["version"]
-output = Path("dist") / f"aura_{version}.zip"
-output.parent.mkdir(exist_ok=True)
-runner = Path("tests/bin/Release/net10.0")
 
-with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
-    candidate = Path(tmp) / output.name
-    with zipfile.ZipFile(candidate, "w", zipfile.ZIP_DEFLATED) as package:
-        package.write("bin/Release/net10.0/Aura.dll", "Aura.dll")
-        package.write("modinfo.json")
-        package.write("modicon.png")
-        package.write("LICENSE")
-        for asset in sorted(Path("assets/aura").rglob("*.json")):
-            package.write(asset, asset.as_posix())
-    print("Candidate SHA-256", hashlib.sha256(candidate.read_bytes()).hexdigest(), flush=True)
-    for index, directory in enumerate(sys.argv[1:]):
-        game = Path(directory).resolve()
-        print("Checking", game, flush=True)
-        sandbox = Path(tmp) / str(index)
-        with zipfile.ZipFile(candidate) as package:
-            package.extractall(sandbox)
-        shutil.copytree("examples/hud", sandbox / "hud")
-        # Test self-contained sample specifications against the packaged library.
-        shutil.copytree("examples/specs", sandbox / "specs")
-        for name in ("Aura.Tests.dll", "Aura.Tests.deps.json", "Aura.Tests.runtimeconfig.json"):
-            shutil.copyfile(runner / name, sandbox / name)
-        for name in ("VintagestoryAPI.dll", "Lib/0Harmony.dll", "Lib/Newtonsoft.Json.dll", "Lib/protobuf-net.dll", "Mods/VSEssentials.dll", "Mods/VSSurvivalMod.dll"):
-            shutil.copyfile(game / name, sandbox / Path(name).name)
-        for pattern in ("MonoMod*.dll", "Mono.Cecil*.dll"):
-            for lib in (game / "Lib").glob(pattern):
-                shutil.copyfile(lib, sandbox / lib.name)
-        subprocess.run(["dotnet", "Aura.Tests.dll"], cwd=sandbox, check=True)
+def package(output, games):
+    if not games:
+        raise ValueError("A game installation is required to test the package")
+    output.mkdir(parents=True, exist_ok=True)
+    version = json.loads(Path("modinfo.json").read_text())["version"]
+    runner = Path("tests/bin/Release/net10.0")
+    with tempfile.TemporaryDirectory(dir=output) as tmp:
+        candidate = Path(tmp) / f"aura_{version}.zip"
+        files = {name: Path(name) for name in ("modinfo.json", "modicon.png", "LICENSE")}
+        files["Aura.dll"] = Path("bin/Release/net10.0/Aura.dll")
+        for path in sorted(Path("assets/aura").rglob("*")):
+            if path.is_file() and path.suffix in {".json", ".png"}:
+                files[path.as_posix()] = path
+        with zipfile.ZipFile(candidate, "w", zipfile.ZIP_DEFLATED) as z:
+            for name, path in files.items():
+                z.write(path, name)
+        portable = Path(tmp) / f"aura-tests-{version}.zip"
+        with zipfile.ZipFile(candidate) as mod, zipfile.ZipFile(portable, "w", zipfile.ZIP_DEFLATED) as suite:
+            if mod.testzip() or set(mod.namelist()) != files.keys():
+                raise ValueError("Invalid Aura ZIP contents")
+            for image in ("modicon.png", "assets/aura/textures/effects/question.png"):
+                if not mod.read(image).startswith(b"\x89PNG\r\n\x1a\n"):
+                    raise ValueError(f"Invalid PNG header in {image}")
+            for name in mod.namelist():
+                suite.writestr("fixture/" + name, mod.read(name))
+            for folder in ("hud", "specs", "areas"):
+                for path in sorted(Path("examples", folder).glob("*.json")):
+                    suite.write(path, f"fixture/{folder}/{path.name}")
+            for name in ("Aura.Tests.dll", "Aura.Tests.deps.json", "Aura.Tests.runtimeconfig.json", "invalid-effects.json"):
+                suite.write(runner / name, "fixture/" + name)
+            suite.write("tests/run-tests.py", "run-tests.py")
+            suite.write("docs/WindowsTests.md", "WindowsTests.md")
+        print("Candidate SHA-256", hashlib.sha256(candidate.read_bytes()).hexdigest(), flush=True)
+        with zipfile.ZipFile(portable) as suite:
+            suite.extractall(tmp)
+        subprocess.run([sys.executable, "-B", str(Path(tmp) / "run-tests.py"), *games], check=True)
+        for path in (candidate, portable):
+            path.replace(output / path.name)
+            print(output / path.name)
 
-    candidate.replace(output)
-print(output)
+
+if __name__ == "__main__":
+    subprocess.run([sys.executable, "-B", "tests/verify_schema.py"], check=True)
+    package(Path("dist"), sys.argv[1:])

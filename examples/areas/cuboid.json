@@ -1,0 +1,39 @@
+{
+  "entityClass": "Generic",
+  "entityBehaviors": [
+    {
+      "name": "AuraEmitter",
+      "properties": {
+        "area": {
+          "shape": "cuboid",
+          "radius": [
+            4,
+            2,
+            4
+          ]
+        },
+        "targets": [
+          "players"
+        ],
+        "effects": [
+          {
+            "code": "example:stride",
+            "tags": [
+              "buff"
+            ],
+            "duration": {
+              "type": "permanent"
+            },
+            "operations": [
+              {
+                "type": "aura:modifyStat",
+                "stat": "walkspeed",
+                "value": 0.1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

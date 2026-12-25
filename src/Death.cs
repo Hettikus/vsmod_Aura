@@ -28,7 +28,7 @@ internal sealed partial class Effects
                 victims.Add(effect);
                 continue;
             }
-            if (effect.PausedAt != null || effect.Timer.Due == null) continue;
+            if (effect.PausedAt != null || (effect.Timer.Due == null && effect.CooldownLeft(now) == 0)) continue;
             effect.PausedAt = now;
             Schedule.Set(effect.Wake, null);
             Store(effect);
@@ -55,9 +55,10 @@ internal sealed partial class Effects
         }
 
         bool stopAltitude = altitudes.TryGetValue(player, out var watch);
-        if (stopAltitude) Schedule.Set(watch!.Wake, null);
+        if (stopAltitude) watch!.Stop();
         if (victims.Count > 0) RemoveBatch(victims.ToArray(), "death");
         else if (paused.Count > 0 || stopAltitude) rearm();
+        foreach (var host in paused.Select(e=>e.Host).Distinct()) ActiveLayer.Publish(host,Participants(host).Where(e=>e.Count>0));
         foreach (var effect in paused)
             if (Present(effect)) notify(new(effect.Host, "deathPaused", effect.Snapshot(now)));
     }
@@ -67,7 +68,7 @@ internal sealed partial class Effects
         if (value is not ITreeAttribute row || !row.GetBool("persistThroughDeath")) return false;
         if (row.HasAttribute("pausedAt")) return true;
         if (row.TryGetLong("end") <= now) return false;
-        if (row.HasAttribute("end") || row.HasAttribute("next")) row.SetLong("pausedAt", now);
+        if (row.HasAttribute("end") || row.HasAttribute("next") || row.GetLong("cooldownUntil") > now) row.SetLong("pausedAt", now);
         return true;
     }
 
@@ -79,6 +80,7 @@ internal sealed partial class Effects
         {
             if (effect.PausedAt is not long paused) continue;
             effect.Timer = effect.Timer.Shift(now - paused);
+            if (effect.Budget is {} budget && budget.Until > paused) budget.Until += now - paused;
             effect.PausedAt = null;
             if (effect.Link != null) effect.Link = effect.Link with { End = effect.Timer.End };
             Store(effect);
@@ -89,9 +91,10 @@ internal sealed partial class Effects
         // grants and player storage exactly once, including self-links.
         ResumeSaved(Rows(player), now);
         ResumeSaved(player.Attributes.GetTreeAttribute(EffectStorage.Key)?.GetTreeAttribute("effects"), now);
-        if (altitudes.ContainsKey(player)) PollAltitude(player, now);
+        if (altitudes.TryGetValue(player, out var watch)) StartAltitude(player, watch, now, true);
         else if (resumed.Count == 0) return;
         rearm();
+        foreach (var host in resumed.Select(e=>e.Host).Distinct()) ActiveLayer.Publish(host,Participants(host).Where(e=>e.Count>0));
         foreach (var effect in resumed)
             if (Present(effect)) notify(new(effect.Host, "deathResumed", effect.Snapshot(now)));
     }
@@ -104,6 +107,7 @@ internal sealed partial class Effects
             if (value is not ITreeAttribute row || row.TryGetLong("pausedAt") is not long paused) continue;
             if (row.TryGetLong("end") is long end) row.SetLong("end", checked(end + (now - paused)));
             if (row.TryGetLong("next") is long next) row.SetLong("next", checked(next + (now - paused)));
+            if (row.GetLong("cooldownUntil") > paused) row.SetLong("cooldownUntil", row.GetLong("cooldownUntil") + now - paused);
             row.RemoveAttribute("pausedAt");
         }
     }

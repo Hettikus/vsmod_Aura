@@ -1,0 +1,9 @@
+{
+  "code": "example:high-step",
+  "tags": ["buff", "stepping"],
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:stepHeight", "operation": "add", "value": 0.5 },
+    { "type": "aura:stepUpSpeed", "operation": "multiply", "value": 1.5 }
+  ]
+}

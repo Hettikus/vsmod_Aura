@@ -9,7 +9,8 @@ internal static class NumericInputTests
     {
         var catalog = new Catalog();
         catalog.RegisterBuiltins();
-        var effects = new Effects(catalog, () => 0, () => new(30,24,30,360), e => throw e, _ => {}, () => {});
+        long now = 0;
+        var effects = new Effects(catalog, () => now, () => new(30,24,30,360), e => throw e, _ => {}, () => {});
         var host = new SurvivalTests.Subject();
         var watched = host.WatchedAttributes;
         var hunger = watched.GetOrAddTreeAttribute("hunger");
@@ -19,17 +20,56 @@ internal static class NumericInputTests
         bool Near(string stat,double n) => Math.Abs(host.Stats.GetBlended(stat)-n)<.00001;
         const string melee = "meleeWeaponsDamage", speed = "walkspeed";
         int listeners = watched.OnModified.Count;
+        var curve = JObject.Parse("{source:'durability',zeroEffectAt:10,fullEffectAt:30}");
+        check(Scaling.Read(curve)!.Normalize(15)==0.25,"omitted exponent remains linear");
+        foreach (var (power,expected) in new[]{(0.5,0.5),(1d,0.25),(2d,0.0625),(3d,0.015625),(4d,1d/256)})
+        {
+            curve["exponent"]=power;
+            var forward = Scaling.Read(curve)!;
+            var reverse = Scaling.Read(new JObject(curve) {["zeroEffectAt"]=30,["fullEffectAt"]=10})!;
+            check(forward.Normalize(15)==expected && reverse.Normalize(25)==expected &&
+                forward.Normalize(10)==0 && forward.Normalize(30)==1 && reverse.Normalize(30)==0 && reverse.Normalize(10)==1 &&
+                forward.Normalize(0)==0 && forward.Normalize(40)==1 && reverse.Normalize(0)==1 && reverse.Normalize(40)==0 &&
+                reverse.Normalize(double.NaN)==0 && reverse.Normalize(double.NegativeInfinity)==0,
+                "power after normalization, reversal and clamping "+power);
+        }
+        foreach (var bad in new JToken[]{0,-1,"2",true,JValue.CreateNull(),double.NaN,double.PositiveInfinity})
+        {
+            curve["exponent"]=bad;
+            bool rejected=false;
+            try { Scaling.Read(curve); } catch (ArgumentException) { rejected=true; }
+            check(rejected,"reject invalid scaling exponent "+bad);
+        }
+        var fury=Sample("low-health-fury");
+        health.SetFloat("currenthealth",10);
+        health.SetFloat("maxhealth",20);
+        var preview=effects.Preview(host,catalog.Compile(new(fury)),"input",1,false,false);
+        check(preview.Values.Single().Value==0.125 && Apply(fury) && Near(melee,1.125) &&
+            watched.OnModified.Count==listeners+1 && effects.Schedule.First==null,"quadratic health preview matches live bonus without polling");
+        health.SetFloat("currenthealth",5);
+        watched.MarkPathDirty("health");
+        check(Near(melee,1.28125),"quadratic health update");
+        effects.Detach(host);
+        effects.Restore(host,false);
+        check(Near(melee,1.28125),"power survives save and restore");
+        effects.Remove(host,"input");
         hunger.SetFloat("proteinLevel",750);
         hunger.SetFloat("maxsaturation",1500);
         check(Apply(Sample("protein-strength")) && Near(melee,1.15) && effects.Schedule.First == null &&
             watched.OnModified.Count == listeners+1,"same-root ratio uses one listener and no polling");
         hunger.SetFloat("maxsaturation",1000);
         watched.MarkPathDirty("hunger");
-        check(Near(melee,1.225),"changed nutrition maximum rescales");
+        effects.Schedule.Dispatch(now = 999);
+        check(Near(melee,1.15) && effects.Schedule.First == 1000,"nutrition scaling waits for one second");
+        effects.Schedule.Dispatch(now = 1000);
+        check(Near(melee,1.225) && effects.Schedule.Count == 0,"changed nutrition maximum rescales once");
         hunger.SetFloat("proteinLevel",1000);
         watched.MarkPathDirty("hunger/proteinLevel");
+        effects.Schedule.Dispatch(now += 1000);
         check(Near(melee,1.3),"nested dirty path rescales");
+        watched.MarkPathDirty("hunger");
         effects.Detach(host);
+        check(effects.Schedule.Count == 0,"detach cancels last pending scale");
         check(watched.OnModified.Count == listeners && Near(melee,1),"ratio listeners detached");
         effects.Restore(host,false);
         check(Near(melee,1.3) && watched.OnModified.Count == listeners+1,"restore rebinds paths");
@@ -110,7 +150,7 @@ internal static class NumericInputTests
         check(storage.Link("holder",host,"input") && Near(melee,1.15),"linked nested item ratio");
         cap.SetInt("maximum",16);
         effects.RefreshItem(stack);
-        check(Near(melee,1) && !storage.Apply("holder",host,"dose"),"item denominator gates link and dose");
+        check(Near(melee,1) && storage.Apply("holder",host,"dose",details:true) is {Failure:ApplicationFailure.ConditionsFailed,Details.FailedConditionIndex:0},"item denominator gates link and dose");
         effects.Remove(host,"input");
         cap.SetInt("maximum",4);
         check(storage.Apply("holder",host,"input") && Near(melee,1.3),"snapshot samples ratio");
@@ -126,6 +166,12 @@ internal static class NumericInputTests
         check(Attack()==5,"pure item gate fails below threshold");
         cap.SetInt("maximum",8);
         check(Attack()==7,"pure item gate and scaling use nested ratio");
+        var modifier = new ModifyItemStat();
+        modifier.Configure(JObject.Parse("""
+            {type:'aura:modifyItemStat',stat:'attackPower',operation:'multiply',value:0.5,
+             scaling:{source:'stackAttribute',key:'mod:pool.nested.amount',fullEffectAt:8,exponent:2}}
+            """),false);
+        check(modifier.Apply(stack,8)==7,"power scales item multiplier around one");
         scale.Remove("relativeTo");
         scale["fullEffectAt"]=8;
         check(Scaling.Read(scale)!.Factor(stack,null)==0.5,"absolute nested key uses raw units");

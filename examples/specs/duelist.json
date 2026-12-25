@@ -1,0 +1,13 @@
+{
+  "code": "example:duelist",
+  "duration": { "type": "permanent" },
+  "activation": { "location": "held", "hand": "main", "otherHand": "empty" },
+  "wearerEffects": [
+    {
+      "code": "example:duelist-stance",
+      "tags": ["buff"],
+      "duration": { "type": "permanent" },
+      "operations": [{ "type": "aura:modifyStat", "stat": "walkspeed", "value": 0.1 }]
+    }
+  ]
+}

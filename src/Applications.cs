@@ -50,16 +50,34 @@ public sealed partial class AuraSystem
 
     public void Validate(EffectSpec spec) => catalog.Compile(spec);
 
-    public bool ApplyDirect(Entity target, EffectSpec spec, string source, int tier = 1) =>
-        ApplySpec(target, spec, source, tier, false);
+    public void Validate(EffectSpec spec, string provider)
+    {
+        try { Validate(spec); }
+        catch (AuraValidationException ex) { throw ex.Context(provider: provider); }
+    }
 
-    public bool UpsertGrant(Entity target, EffectSpec spec, string source, int tier = 1) =>
-        ApplySpec(target, spec, source, tier, true);
+    /// Parse and validate once at configuration load. The caller can retain the immutable spec.
+    public EffectSpec ValidateJson(string json, string? provider = null)
+    {
+        try
+        {
+            var spec = EffectSpec.Parse(json);
+            Validate(spec);
+            return spec;
+        }
+        catch (AuraValidationException ex) when (provider != null) { throw ex.Context(provider: provider); }
+    }
 
-    private bool ApplySpec(Entity target, EffectSpec spec, string source, int tier, bool grant)
+    public EffectApplicationResult ApplyDirect(Entity target, EffectSpec spec, string source, int tier = 1, bool details = false) =>
+        ApplySpec(target, spec, source, tier, false, details);
+
+    public EffectApplicationResult UpsertGrant(Entity target, EffectSpec spec, string source, int tier = 1, bool details = false) =>
+        ApplySpec(target, spec, source, tier, true, details);
+
+    private EffectApplicationResult ApplySpec(Entity target, EffectSpec spec, string source, int tier, bool grant, bool details)
     {
         EnsureOnline(target);
-        return runtime.Apply(target, catalog.Compile(spec), source, tier, grant);
+        return runtime.Apply(target, catalog.Compile(spec), source, tier, grant, details: details);
     }
 
     public bool Unlink(Entity target, string source) => runtime.Unlink(target, source);

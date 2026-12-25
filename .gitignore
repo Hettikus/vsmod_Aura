@@ -6,3 +6,5 @@ dist/
 *comparison.md
 pack.sh
 /aura-desc.txt
+
+__pycache__/

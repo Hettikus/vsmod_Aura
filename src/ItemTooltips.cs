@@ -8,7 +8,7 @@ namespace Aura;
 
 // Read the synchronized stack directly. EffectStorage.Get can delete expired rows
 // and compiling a definition would require the server's operation registry.
-internal sealed class ItemTooltips(Func<string,string?> lookup, Calendar calendar, double rate, bool gameTime)
+internal sealed partial class ItemTooltips(Func<string,string?> lookup, Calendar calendar, double rate, bool gameTime)
 {
     private static readonly ConditionalWeakTable<string,JObject> specs = new();
 
@@ -49,7 +49,14 @@ internal sealed class ItemTooltips(Func<string,string?> lookup, Calendar calenda
         string words = Regex.Replace(Clean(text), @"(?<=[a-z])(?=[A-Z])|[-_.]+", " ").Trim();
         return words.Length == 0 ? "" : char.ToUpperInvariant(words[0]) + words[1..];
     }
-    private string Name(string code, string kind)
+    internal static string EffectName(string code) => ResolveName(code,"effect",static key =>
+    {
+        string name = Vintagestory.API.Config.Lang.GetUnformatted(key);
+        return name == key ? null : name;
+    });
+
+    private string Name(string code, string kind) => ResolveName(code,kind,lookup);
+    private static string ResolveName(string code, string kind, Func<string,string?> lookup)
     {
         int split = code.IndexOf(':');
         if (split < 1) throw new ArgumentException("Expected qualified code");
@@ -67,7 +74,9 @@ internal sealed class ItemTooltips(Func<string,string?> lookup, Calendar calenda
 
     private string Describe(JObject data, ITreeAttribute row, double wear, long now, bool paused)
     {
-        if (data["code"]?.Type != JTokenType.String || data["operations"] is not JArray { Count: >0 } ops)
+        var ops = data["operations"] as JArray ?? new JArray();
+        var grants = data["wearerEffects"] as JArray;
+        if (data["code"]?.Type != JTokenType.String || (ops.Count == 0 && grants == null))
             throw new ArgumentException("Missing effect data");
         string code = data["code"]!.ToString();
         var details = new List<string>();
@@ -95,7 +104,25 @@ internal sealed class ItemTooltips(Func<string,string?> lookup, Calendar calenda
         if (details.Count > 0) text.AppendLine().Append("  ").AppendJoin(" · ",details);
         var description = lookup(code.Replace(":",":aura-description-"));
         if (!string.IsNullOrWhiteSpace(description)) text.AppendLine().Append("  ").Append(description);
-        else foreach (var op in ops.OfType<JObject>()) text.AppendLine().Append("  ").Append(Operation(op));
+        else
+            foreach (var op in ops.OfType<JObject>()) text.AppendLine().Append("  ").Append(Operation(op));
+
+        // Keep live counters visible even when the provider replaces the operation list.
+        for (int i = 0; grants != null && i < grants.Count; i++)
+        {
+            if (grants[i] is not JObject child || child["code"] is not {} key) continue;
+            int? limit = (int?)child["charges"];
+            if (limit == null && !string.IsNullOrWhiteSpace(description)) continue;
+            text.AppendLine().Append("  ").Append(T((string?)data["activation"]?["location"] switch
+            {
+                "held" => "held", "hotbar" => "hotbar", "inventory" => "inventory", "backpack" => "backpack", _ => "wearer"
+            }, Name(key.ToString(),"effect")));
+            if (limit is int total)
+            {
+                int spent = row.GetTreeAttribute(HitBudget.ChildKey(i))?.GetInt("spent") ?? 0;
+                text.Append(" · ").Append(T("charges", total - Math.Clamp(spent, 0, total)));
+            }
+        }
         return text.ToString();
     }
 
@@ -115,23 +142,30 @@ internal sealed class ItemTooltips(Func<string,string?> lookup, Calendar calenda
         string stat = (string?)op["stat"] ?? (string?)op["property"] ?? "";
         string value = type switch
         {
+            "aura:teleport" => Human((string?)op["destination"] ?? ""),
             "aura:modifyHealth" or "aura:modifyMaxHealth" => Signed(op["value"])+" HP",
             "aura:modifyHealthPercent" or "aura:modifyMaxHealthPercent" or "aura:modifyTemporalStabilityPercent"
                 => Signed(op["percent"])+"%",
-            "aura:modifyStat" or "aura:modifyEntityProperty" or "aura:modifyItemStat" => Numeric(),
+            "aura:modifyStat" or "aura:modifyEntityProperty" or "aura:modifyItemStat" or "aura:stepHeight" => Numeric(),
             "aura:modifyStackLimit" => Clean((string?)op["tag"] ?? (string?)op["effect"] ?? "")+" "+Numeric(),
             "aura:damageResistance" => $"{(double)op["value"]!*100:0.####}%",
-            "aura:healingMultiplier" or "aura:naturalRegenMultiplier" or "aura:temporalStabilityDrain" => "×"+op["value"],
+            "aura:fallGravity" or "aura:climbingSpeed" or "aura:stepUpSpeed" or "aura:healingMultiplier" or "aura:naturalRegenMultiplier" or "aura:temporalStabilityDrain" => "×"+op["value"],
+            "aura:modifyWatchedAttribute" => (string?)op["operation"] == "set"
+                ? "= "+(op["value"]?.Type == JTokenType.Boolean ? T((bool)op["value"]! ? "yes" : "no") : op["value"]?.ToString())
+                : Numeric(),
+            "aura:actionSpeed" => "×"+op["multiplier"],
             "aura:nightVision" => op["strength"]?.ToString() ?? "",
             "aura:nightVisionProsequor" => Signed(op["perceptionBonus"]),
-            "aura:emitLight" => "HSV "+List("lightHSV"),
-            "aura:heatResistantHands" => string.Join(", ",new[]{"allowHolding","allowCrafting"}
-                .Where(k=>(bool?)op[k]==true).Select(k=>T(k))),
+            "aura:emitLight" when op["value"] != null => Signed(op["value"]),
+            "aura:emitLight" => ((string?)op["operation"] == "add" ? "+ HSV " : "HSV ")+
+                (op["lightHSV"] == null ? string.Join(", ", EmitLight.DefaultLight) : List("lightHSV")),
             "aura:effectResistance" => string.Join(", ",new[]{"magnitude","duration"}
                 .Where(k=>op[k]!=null).Select(k=>T(k+"-resistance",(double)op[k]!*100))),
             "aura:cleanse" => op["count"]?.ToString() ?? T("all"),
             _ => ""
         };
+        if (type == "aura:modifyWatchedAttribute") label = Clean((string?)op["key"] ?? label);
+        if (type == "aura:actionSpeed") label = T("action-smithing");
         if (stat.Length > 0) label = lookup("aura:tip-stat-"+stat) ?? Human(stat);
         string result = value.Length==0 ? label : label+" "+Clean(value);
         string filter = List("damageTypes")+List("tags");

@@ -1,0 +1,41 @@
+{
+  "entityClass": "Generic",
+  "entityBehaviors": [
+    {
+      "name": "AuraEmitter",
+      "properties": {
+        "area": {
+          "shape": "room",
+          "offset": [
+            0,
+            1,
+            0
+          ],
+          "enclosedOnly": false
+        },
+        "targets": [
+          "players",
+          "creatures"
+        ],
+        "effects": [
+          {
+            "code": "example:stride",
+            "tags": [
+              "buff"
+            ],
+            "duration": {
+              "type": "permanent"
+            },
+            "operations": [
+              {
+                "type": "aura:modifyStat",
+                "stat": "walkspeed",
+                "value": 0.1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

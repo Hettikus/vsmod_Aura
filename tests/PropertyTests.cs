@@ -15,7 +15,7 @@ internal static class PropertyTests
     internal static void Run(Action<bool,string> check)
     {
         JObject Read(string path) => JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,path)));
-        var toggle = Read("assets/aura/config/imm.json")["Configuration"]![1]!["Settings"]![1]!;
+        var toggle = ImmTests.Settings("server").Single(t => (string?)t["Map"] == nameof(ServerSettings.EnableEntityPropertyEffects));
         var labels = Read("assets/aura/lang/en.json");
         check((string?)toggle["Map"] == nameof(ServerSettings.EnableEntityPropertyEffects) &&
             (string?)toggle["Type"] == "Boolean" && labels["properties"] != null && labels["properties-help"] != null &&

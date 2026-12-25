@@ -1,0 +1,5837 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Aura effect",
+  "description": "A complete effect specification for Aura providers.",
+  "allOf": [
+    {
+      "$ref": "#/definitions/effect"
+    }
+  ],
+  "definitions": {
+    "scaling": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "durability",
+                "altitude"
+              ]
+            },
+            "zeroEffectAt": {
+              "type": "number",
+              "default": 0,
+              "description": "Input at zero strength. Set above fullEffectAt to reverse."
+            },
+            "fullEffectAt": {
+              "type": "number",
+              "default": 1,
+              "description": "Input at full strength. Must differ from zeroEffectAt."
+            },
+            "exponent": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "description": "Power applied after clamping. 1 is linear, 2 is quadratic."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "stackAttribute",
+                "collectibleAttribute",
+                "entityAttribute",
+                "watchedAttribute"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[^.]+(\\.[^.]+)*$"
+            },
+            "relativeTo": {
+              "type": "string",
+              "pattern": "^[^.]+(\\.[^.]+)*$"
+            },
+            "zeroEffectAt": {
+              "type": "number",
+              "default": 0,
+              "description": "Input at zero strength. Set above fullEffectAt to reverse."
+            },
+            "fullEffectAt": {
+              "type": "number",
+              "default": 1,
+              "description": "Input at full strength. Must differ from zeroEffectAt."
+            },
+            "exponent": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "description": "Power applied after clamping. 1 is linear, 2 is quadratic."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "const": "external"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[\\w.:-]+:\\w+$"
+            },
+            "relativeTo": {
+              "type": "string",
+              "pattern": "^[\\w.:-]+:\\w+$"
+            },
+            "zeroEffectAt": {
+              "type": "number",
+              "default": 0,
+              "description": "Input at zero strength. Set above fullEffectAt to reverse."
+            },
+            "fullEffectAt": {
+              "type": "number",
+              "default": 1,
+              "description": "Input at full strength. Must differ from zeroEffectAt."
+            },
+            "exponent": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "description": "Power applied after clamping. 1 is linear, 2 is quadratic."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key"
+          ]
+        }
+      ]
+    },
+    "itemScaling": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "durability"
+              ]
+            },
+            "zeroEffectAt": {
+              "type": "number",
+              "default": 0,
+              "description": "Input at zero strength. Set above fullEffectAt to reverse."
+            },
+            "fullEffectAt": {
+              "type": "number",
+              "default": 1,
+              "description": "Input at full strength. Must differ from zeroEffectAt."
+            },
+            "exponent": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "description": "Power applied after clamping. 1 is linear, 2 is quadratic."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "stackAttribute",
+                "collectibleAttribute"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[^.]+(\\.[^.]+)*$"
+            },
+            "relativeTo": {
+              "type": "string",
+              "pattern": "^[^.]+(\\.[^.]+)*$"
+            },
+            "zeroEffectAt": {
+              "type": "number",
+              "default": 0,
+              "description": "Input at zero strength. Set above fullEffectAt to reverse."
+            },
+            "fullEffectAt": {
+              "type": "number",
+              "default": 1,
+              "description": "Input at full strength. Must differ from zeroEffectAt."
+            },
+            "exponent": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "description": "Power applied after clamping. 1 is linear, 2 is quadratic."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key"
+          ]
+        }
+      ]
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "durability",
+                "altitude",
+                "healthPercent",
+                "saturationPercent",
+                "temporalStability",
+                "bodyTemperature",
+                "light",
+                "sunlight",
+                "daylight",
+                "blockLight",
+                "maxLight",
+                "temperature",
+                "hourOfDay",
+                "month",
+                "dayOfYear"
+              ]
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "negate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "stackAttribute",
+                "collectibleAttribute",
+                "entityAttribute",
+                "watchedAttribute"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[^.]+(\\.[^.]+)*$"
+            },
+            "relativeTo": {
+              "type": "string",
+              "pattern": "^[^.]+(\\.[^.]+)*$"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "negate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "const": "external"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[\\w.:-]+:\\w+$"
+            },
+            "relativeTo": {
+              "type": "string",
+              "pattern": "^[\\w.:-]+:\\w+$"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "negate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "const": "underwater"
+            },
+            "value": {
+              "type": "boolean"
+            },
+            "liquids": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "negate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "trait",
+                "characterClass"
+              ]
+            },
+            "key": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "pattern": "\\S"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "value": {
+              "type": "boolean"
+            },
+            "negate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/condition"
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "any"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/condition"
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "all"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "stackAttribute",
+                "collectibleAttribute",
+                "entityAttribute",
+                "watchedAttribute"
+              ]
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[^.]+(\\.[^.]+)*$"
+            },
+            "negate": {
+              "type": "boolean"
+            },
+            "exists": {
+              "type": "boolean"
+            },
+            "equals": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "contains": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "oneOf": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "containsAny": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "boolean"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "containsAll": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "boolean"
+                  },
+                  "minItems": 1
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "exists"
+              ]
+            },
+            {
+              "required": [
+                "equals"
+              ]
+            },
+            {
+              "required": [
+                "contains"
+              ]
+            },
+            {
+              "required": [
+                "oneOf"
+              ]
+            },
+            {
+              "required": [
+                "containsAny"
+              ]
+            },
+            {
+              "required": [
+                "containsAll"
+              ]
+            }
+          ],
+          "required": [
+            "source",
+            "key"
+          ]
+        }
+      ]
+    },
+    "period": {
+      "type": "object",
+      "properties": {
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "enum": [
+            "milliseconds",
+            "seconds",
+            "minutes",
+            "hours",
+            "gameHours",
+            "gameDays",
+            "gameMonths",
+            "gameYears"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "unit"
+      ]
+    },
+    "duration": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "instant",
+                "permanent"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "time"
+            },
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "milliseconds",
+                "seconds",
+                "minutes",
+                "hours",
+                "gameHours",
+                "gameDays",
+                "gameMonths",
+                "gameYears"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "value",
+            "unit"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "durability"
+            },
+            "fraction": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 1
+            },
+            "value": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "fraction"
+              ]
+            },
+            {
+              "required": [
+                "value"
+              ]
+            }
+          ],
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "trigger": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "onApply",
+                "whileEnabled"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "interval"
+            },
+            "value": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "milliseconds",
+                "seconds",
+                "minutes",
+                "hours",
+                "gameHours",
+                "gameDays",
+                "gameMonths",
+                "gameYears"
+              ]
+            },
+            "missedExecution": {
+              "type": "string",
+              "enum": [
+                "skip"
+              ],
+              "default": "skip"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "value",
+            "unit"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "onHitReceived"
+            },
+            "attackType": {
+              "type": "string",
+              "enum": [
+                "any",
+                "melee",
+                "projectile"
+              ],
+              "default": "any"
+            },
+            "chance": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1,
+              "default": 1
+            },
+            "cooldown": {
+              "$ref": "#/definitions/period"
+            },
+            "priority": {
+              "type": "integer",
+              "minimum": -2147483648,
+              "maximum": 2147483647
+            },
+            "minimumDamage": {
+              "type": "number",
+              "minimum": 0
+            },
+            "maximumDamage": {
+              "type": "number",
+              "minimum": 0
+            },
+            "damageTypes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "Gravity",
+                  "Fire",
+                  "BluntAttack",
+                  "SlashingAttack",
+                  "PiercingAttack",
+                  "Suffocation",
+                  "Poison",
+                  "Hunger",
+                  "Crushing",
+                  "Frost",
+                  "Electricity",
+                  "Heat",
+                  "Injury",
+                  "Acid",
+                  "Tearing",
+                  "Lava"
+                ]
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
+        }
+      ]
+    },
+    "activation": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "location": {
+              "type": "string",
+              "enum": [
+                "equipped",
+                "hotbar",
+                "backpack",
+                "inventory"
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "location"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "location": {
+              "const": "held"
+            },
+            "hand": {
+              "type": "string",
+              "enum": [
+                "main",
+                "off",
+                "either",
+                "both"
+              ],
+              "default": "either"
+            },
+            "otherHand": {
+              "type": "string",
+              "enum": [
+                "empty",
+                "occupied"
+              ]
+            },
+            "otherHandTags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^(?!-)([\\w.-]+:)?[\\w.-]+$"
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "otherHand": {
+                "const": "empty"
+              }
+            },
+            "required": [
+              "otherHand"
+            ]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "properties": {
+                    "hand": {
+                      "const": "both"
+                    }
+                  },
+                  "required": [
+                    "hand"
+                  ]
+                },
+                {
+                  "required": [
+                    "otherHandTags"
+                  ]
+                }
+              ]
+            }
+          },
+          "required": [
+            "location"
+          ]
+        }
+      ]
+    },
+    "modifyStat": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:modifyStat"
+        },
+        "stat": {
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "walkspeed",
+                "jumpHeightMul",
+                "gliderSpeedMax",
+                "gliderLiftMax",
+                "hungerrate",
+                "maxhealthExtraPoints",
+                "healingeffectivness",
+                "fallDamageThreshold",
+                "fallDamageFactor",
+                "meleeWeaponsDamage",
+                "rangedWeaponsDamage",
+                "mechanicalsDamage",
+                "rangedWeaponsAcc",
+                "rangedWeaponsSpeed",
+                "bowDrawingStrength",
+                "armorDurabilityLoss",
+                "armorWalkSpeedAffectedness",
+                "miningSpeedMul",
+                "oreDropRate",
+                "forageDropRate",
+                "wildCropDropRate",
+                "animalSeekingRange",
+                "animalHarvestingTime",
+                "animalLootDropRate",
+                "vesselContentsDropRate",
+                "wholeVesselLootChance",
+                "rustyGearDropRate",
+                "temporalGearTLRepairCost"
+              ]
+            },
+            {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          ],
+          "description": "Vanilla suggestions or a custom stat key."
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "add"
+          ],
+          "default": "add"
+        },
+        "scaling": {
+          "$ref": "#/definitions/scaling"
+        },
+        "value": {
+          "type": "number"
+        },
+        "valueByTier": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:modifyStat",
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "valueByTier"
+          ]
+        }
+      ],
+      "required": [
+        "type",
+        "stat"
+      ]
+    },
+    "modifyItemStat": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:modifyItemStat"
+        },
+        "stat": {
+          "type": "string",
+          "enum": [
+            "attackPower",
+            "attackRange",
+            "miningSpeed",
+            "toolTier",
+            "knockbackStrength",
+            "maxDurability",
+            "durabilityLoss",
+            "walkSpeed",
+            "warmth",
+            "rangedWeaponsSpeed",
+            "rangedWeaponsAcc",
+            "healingeffectivness",
+            "hungerrate"
+          ]
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "add",
+            "multiply"
+          ],
+          "default": "add"
+        },
+        "value": {
+          "type": "number"
+        },
+        "scaling": {
+          "$ref": "#/definitions/itemScaling"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:modifyItemStat",
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "stat": {
+                "const": "durabilityLoss"
+              }
+            },
+            "required": [
+              "stat"
+            ]
+          },
+          "then": {
+            "properties": {
+              "operation": {
+                "const": "multiply"
+              },
+              "value": {
+                "type": "number",
+                "minimum": 0
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stat": {
+                "const": "maxDurability"
+              }
+            },
+            "required": [
+              "stat"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scaling": {
+                "not": {
+                  "properties": {
+                    "source": {
+                      "const": "durability"
+                    }
+                  },
+                  "required": [
+                    "source"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "required": [
+        "type",
+        "stat",
+        "value"
+      ]
+    },
+    "modifyStackLimit": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:modifyStackLimit"
+        },
+        "scope": {
+          "type": "string",
+          "enum": [
+            "sameEffect",
+            "sameType"
+          ],
+          "default": "sameEffect"
+        },
+        "effect": {
+          "type": "string",
+          "pattern": "^[\\w.-]+:[\\w.-]+$"
+        },
+        "tag": {
+          "type": "string",
+          "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+        },
+        "value": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "valueByTier": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": -2147483648,
+            "maximum": 2147483647
+          }
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:modifyStackLimit",
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "valueByTier"
+          ]
+        }
+      ],
+      "if": {
+        "properties": {
+          "scope": {
+            "const": "sameType"
+          }
+        },
+        "required": [
+          "scope"
+        ]
+      },
+      "then": {
+        "required": [
+          "tag"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "effect"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "required": [
+          "effect"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "tag"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "modifyEntityProperty": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:modifyEntityProperty"
+        },
+        "property": {
+          "type": "string",
+          "enum": [
+            "canClimb",
+            "canClimbAnywhere",
+            "rotateModelOnClimb",
+            "fallDamage",
+            "weight",
+            "knockbackResistance",
+            "fallDamageMultiplier",
+            "climbTouchDistance",
+            "eyeHeight",
+            "swimmingEyeHeight",
+            "idleSoundChance"
+          ]
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "add",
+            "multiply",
+            "set"
+          ]
+        },
+        "scaling": {
+          "$ref": "#/definitions/scaling"
+        },
+        "value": {
+          "type": [
+            "number",
+            "boolean"
+          ]
+        },
+        "valueByTier": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {
+            "pattern": "^[1-9][0-9]*$"
+          },
+          "additionalProperties": {
+            "type": [
+              "number",
+              "boolean"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:modifyEntityProperty",
+      "oneOf": [
+        {
+          "required": [
+            "value"
+          ]
+        },
+        {
+          "required": [
+            "valueByTier"
+          ]
+        }
+      ],
+      "if": {
+        "properties": {
+          "property": {
+            "type": "string",
+            "enum": [
+              "canClimb",
+              "canClimbAnywhere",
+              "rotateModelOnClimb",
+              "fallDamage"
+            ]
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "const": "set"
+          },
+          "value": {
+            "type": "boolean"
+          },
+          "valueByTier": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "pattern": "^[1-9][0-9]*$"
+            },
+            "additionalProperties": {
+              "type": "boolean"
+            }
+          }
+        },
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "scaling"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "properties": {
+          "operation": {
+            "type": "string",
+            "enum": [
+              "add",
+              "multiply"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "valueByTier": {
+            "type": "object",
+            "minProperties": 1,
+            "propertyNames": {
+              "pattern": "^[1-9][0-9]*$"
+            },
+            "additionalProperties": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "required": [
+        "type",
+        "property"
+      ]
+    },
+    "modifyWatchedAttribute": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:modifyWatchedAttribute"
+        },
+        "key": {
+          "type": "string",
+          "pattern": "^[^.]+(\\.[^.]+)*$"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "set",
+            "add",
+            "multiply"
+          ]
+        },
+        "value": {
+          "type": [
+            "number",
+            "boolean"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:modifyWatchedAttribute",
+      "if": {
+        "not": {
+          "properties": {
+            "operation": {
+              "const": "set"
+            }
+          },
+          "required": [
+            "operation"
+          ]
+        }
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "type": "number"
+          }
+        }
+      },
+      "required": [
+        "type",
+        "key",
+        "operation",
+        "value"
+      ]
+    },
+    "silentArmor": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:silentArmor"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:silentArmor",
+      "required": [
+        "type"
+      ]
+    },
+    "deflect": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:deflect"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:deflect",
+      "required": [
+        "type"
+      ]
+    },
+    "waterBreathing": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:waterBreathing"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:waterBreathing",
+      "required": [
+        "type"
+      ]
+    },
+    "allowCharacterSelection": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:allowCharacterSelection"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:allowCharacterSelection",
+      "required": [
+        "type"
+      ]
+    },
+    "oxygenDeprivation": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:oxygenDeprivation"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:oxygenDeprivation",
+      "required": [
+        "type"
+      ]
+    },
+    "preventFreezing": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:preventFreezing"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:preventFreezing",
+      "required": [
+        "type"
+      ]
+    },
+    "teleport": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:teleport"
+        },
+        "destination": {
+          "type": "string",
+          "enum": [
+            "spawn",
+            "lastDeath"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:teleport",
+      "required": [
+        "type",
+        "destination"
+      ]
+    },
+    "cleanse": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:cleanse"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+          },
+          "minItems": 1
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:cleanse",
+      "required": [
+        "type"
+      ]
+    },
+    "wallClimbing": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:wallClimbing"
+        },
+        "requireJump": {
+          "type": "boolean",
+          "default": true
+        },
+        "requireForward": {
+          "type": "boolean",
+          "default": true
+        },
+        "touchDistance": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "default": 0.1
+        },
+        "allowFallCatch": {
+          "type": "boolean",
+          "default": false
+        },
+        "allowHanging": {
+          "type": "boolean",
+          "default": true
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:wallClimbing",
+      "required": [
+        "type"
+      ]
+    },
+    "fallGravity": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:fallGravity"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "multiply"
+          ],
+          "default": "multiply"
+        },
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "scaling": {
+          "$ref": "#/definitions/scaling"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:fallGravity",
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "climbingSpeed": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:climbingSpeed"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "multiply"
+          ],
+          "default": "multiply"
+        },
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "scaling": {
+          "$ref": "#/definitions/scaling"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:climbingSpeed",
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "stepUpSpeed": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:stepUpSpeed"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "multiply"
+          ],
+          "default": "multiply"
+        },
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "scaling": {
+          "$ref": "#/definitions/scaling"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:stepUpSpeed",
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "stepHeight": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:stepHeight"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "add",
+            "multiply"
+          ],
+          "default": "add"
+        },
+        "value": {
+          "type": "number"
+        },
+        "scaling": {
+          "$ref": "#/definitions/scaling"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:stepHeight",
+      "if": {
+        "properties": {
+          "operation": {
+            "const": "multiply"
+          }
+        },
+        "required": [
+          "operation"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "actionSpeed": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:actionSpeed"
+        },
+        "actions": {
+          "type": "array",
+          "items": {
+            "const": "smithing"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "multiplier": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "scaling": {
+          "$ref": "#/definitions/scaling"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:actionSpeed",
+      "required": [
+        "type",
+        "actions",
+        "multiplier"
+      ]
+    },
+    "modifyHealth": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:modifyHealth"
+        },
+        "value": {
+          "type": "number",
+          "not": {
+            "const": 0
+          }
+        },
+        "damageTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Gravity",
+              "Fire",
+              "BluntAttack",
+              "SlashingAttack",
+              "PiercingAttack",
+              "Suffocation",
+              "Poison",
+              "Hunger",
+              "Crushing",
+              "Frost",
+              "Electricity",
+              "Heat",
+              "Injury",
+              "Acid",
+              "Tearing",
+              "Lava"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:modifyHealth",
+      "if": {
+        "required": [
+          "damageTypes"
+        ]
+      },
+      "then": {
+        "properties": {
+          "value": {
+            "exclusiveMaximum": 0
+          }
+        }
+      },
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "modifyHealthPercent": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:modifyHealthPercent"
+        },
+        "percent": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100,
+          "not": {
+            "const": 0
+          }
+        },
+        "damageTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Gravity",
+              "Fire",
+              "BluntAttack",
+              "SlashingAttack",
+              "PiercingAttack",
+              "Suffocation",
+              "Poison",
+              "Hunger",
+              "Crushing",
+              "Frost",
+              "Electricity",
+              "Heat",
+              "Injury",
+              "Acid",
+              "Tearing",
+              "Lava"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:modifyHealthPercent",
+      "if": {
+        "required": [
+          "damageTypes"
+        ]
+      },
+      "then": {
+        "properties": {
+          "percent": {
+            "exclusiveMaximum": 0
+          }
+        }
+      },
+      "required": [
+        "type",
+        "percent"
+      ]
+    },
+    "modifyTemporalStabilityPercent": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:modifyTemporalStabilityPercent"
+        },
+        "percent": {
+          "type": "number",
+          "minimum": -100,
+          "maximum": 100,
+          "not": {
+            "const": 0
+          }
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:modifyTemporalStabilityPercent",
+      "required": [
+        "type",
+        "percent"
+      ]
+    },
+    "modifyMaxHealth": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:modifyMaxHealth"
+        },
+        "value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:modifyMaxHealth",
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "modifyMaxHealthPercent": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:modifyMaxHealthPercent"
+        },
+        "percent": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:modifyMaxHealthPercent",
+      "required": [
+        "type",
+        "percent"
+      ]
+    },
+    "temporalStabilityDrain": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:temporalStabilityDrain"
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:temporalStabilityDrain",
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "nightVision": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:nightVision"
+        },
+        "strength": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:nightVision",
+      "required": [
+        "type",
+        "strength"
+      ]
+    },
+    "nightVisionProsequor": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:nightVisionProsequor"
+        },
+        "perceptionBonus": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:nightVisionProsequor",
+      "required": [
+        "type",
+        "perceptionBonus"
+      ]
+    },
+    "naturalRegenMultiplier": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:naturalRegenMultiplier"
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:naturalRegenMultiplier",
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "healingMultiplier": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:healingMultiplier"
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:healingMultiplier",
+      "required": [
+        "type",
+        "value"
+      ]
+    },
+    "emitLight": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:emitLight"
+        },
+        "operation": {
+          "type": "string",
+          "enum": [
+            "set",
+            "add"
+          ],
+          "default": "set"
+        },
+        "value": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 31
+        },
+        "lightHSV": {
+          "type": "array",
+          "items": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 63
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 7
+            },
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 31
+            }
+          ],
+          "minItems": 3,
+          "maxItems": 3,
+          "default": [
+            0,
+            0,
+            10
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:emitLight",
+      "if": {
+        "required": [
+          "value"
+        ]
+      },
+      "then": {
+        "properties": {
+          "operation": {
+            "const": "add"
+          }
+        },
+        "required": [
+          "operation"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "lightHSV"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "type"
+      ]
+    },
+    "damageResistance": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:damageResistance"
+        },
+        "damageTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Gravity",
+              "Fire",
+              "BluntAttack",
+              "SlashingAttack",
+              "PiercingAttack",
+              "Suffocation",
+              "Heal",
+              "Poison",
+              "Hunger",
+              "Crushing",
+              "Frost",
+              "Electricity",
+              "Heat",
+              "Injury",
+              "Acid",
+              "Tearing",
+              "Lava"
+            ]
+          },
+          "minItems": 1
+        },
+        "value": {
+          "type": "number",
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:damageResistance",
+      "required": [
+        "type",
+        "damageTypes",
+        "value"
+      ]
+    },
+    "damageImmunity": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:damageImmunity"
+        },
+        "damageTypes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "Gravity",
+              "Fire",
+              "BluntAttack",
+              "SlashingAttack",
+              "PiercingAttack",
+              "Suffocation",
+              "Heal",
+              "Poison",
+              "Hunger",
+              "Crushing",
+              "Frost",
+              "Electricity",
+              "Heat",
+              "Injury",
+              "Acid",
+              "Tearing",
+              "Lava"
+            ]
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:damageImmunity",
+      "required": [
+        "type",
+        "damageTypes"
+      ]
+    },
+    "heatResistHold": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:heatResistHold"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:heatResistHold",
+      "required": [
+        "type"
+      ]
+    },
+    "heatResistCraft": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:heatResistCraft"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:heatResistCraft",
+      "required": [
+        "type"
+      ]
+    },
+    "effectImmunity": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:effectImmunity"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+          },
+          "minItems": 1,
+          "contains": {
+            "pattern": "^[^-]"
+          }
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:effectImmunity",
+      "required": [
+        "type",
+        "tags"
+      ]
+    },
+    "effectResistance": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:effectResistance"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+          },
+          "minItems": 1,
+          "contains": {
+            "pattern": "^[^-]"
+          }
+        },
+        "magnitude": {
+          "type": "number",
+          "maximum": 1
+        },
+        "duration": {
+          "type": "number",
+          "maximum": 1
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:effectResistance",
+      "anyOf": [
+        {
+          "required": [
+            "magnitude"
+          ]
+        },
+        {
+          "required": [
+            "duration"
+          ]
+        }
+      ],
+      "required": [
+        "type",
+        "tags"
+      ]
+    },
+    "providerOperation": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^(?!aura:)[\\w.-]+:[\\w.-]+$"
+        }
+      },
+      "required": [
+        "type"
+      ],
+      "description": "Provider-defined operation. Validate against the server registry."
+    },
+    "operation": {
+      "oneOf": [
+        {
+          "$ref": "#/definitions/modifyStat"
+        },
+        {
+          "$ref": "#/definitions/modifyItemStat"
+        },
+        {
+          "$ref": "#/definitions/modifyStackLimit"
+        },
+        {
+          "$ref": "#/definitions/modifyEntityProperty"
+        },
+        {
+          "$ref": "#/definitions/modifyWatchedAttribute"
+        },
+        {
+          "$ref": "#/definitions/silentArmor"
+        },
+        {
+          "$ref": "#/definitions/deflect"
+        },
+        {
+          "$ref": "#/definitions/waterBreathing"
+        },
+        {
+          "$ref": "#/definitions/allowCharacterSelection"
+        },
+        {
+          "$ref": "#/definitions/oxygenDeprivation"
+        },
+        {
+          "$ref": "#/definitions/preventFreezing"
+        },
+        {
+          "$ref": "#/definitions/teleport"
+        },
+        {
+          "$ref": "#/definitions/cleanse"
+        },
+        {
+          "$ref": "#/definitions/wallClimbing"
+        },
+        {
+          "$ref": "#/definitions/fallGravity"
+        },
+        {
+          "$ref": "#/definitions/climbingSpeed"
+        },
+        {
+          "$ref": "#/definitions/stepUpSpeed"
+        },
+        {
+          "$ref": "#/definitions/stepHeight"
+        },
+        {
+          "$ref": "#/definitions/actionSpeed"
+        },
+        {
+          "$ref": "#/definitions/modifyHealth"
+        },
+        {
+          "$ref": "#/definitions/modifyHealthPercent"
+        },
+        {
+          "$ref": "#/definitions/modifyTemporalStabilityPercent"
+        },
+        {
+          "$ref": "#/definitions/modifyMaxHealth"
+        },
+        {
+          "$ref": "#/definitions/modifyMaxHealthPercent"
+        },
+        {
+          "$ref": "#/definitions/temporalStabilityDrain"
+        },
+        {
+          "$ref": "#/definitions/nightVision"
+        },
+        {
+          "$ref": "#/definitions/nightVisionProsequor"
+        },
+        {
+          "$ref": "#/definitions/naturalRegenMultiplier"
+        },
+        {
+          "$ref": "#/definitions/healingMultiplier"
+        },
+        {
+          "$ref": "#/definitions/emitLight"
+        },
+        {
+          "$ref": "#/definitions/damageResistance"
+        },
+        {
+          "$ref": "#/definitions/damageImmunity"
+        },
+        {
+          "$ref": "#/definitions/heatResistHold"
+        },
+        {
+          "$ref": "#/definitions/heatResistCraft"
+        },
+        {
+          "$ref": "#/definitions/effectImmunity"
+        },
+        {
+          "$ref": "#/definitions/effectResistance"
+        },
+        {
+          "$ref": "#/definitions/providerOperation"
+        }
+      ]
+    },
+    "itemAppearance": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:itemAppearance"
+        },
+        "anchor": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 128
+        },
+        "texture": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^(?!.*\\.\\.)[a-z0-9_.-]+:textures/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.png$"
+        },
+        "glow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "faces": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "up",
+              "down",
+              "east",
+              "west",
+              "north",
+              "south"
+            ]
+          },
+          "minItems": 1
+        },
+        "priority": {
+          "type": "integer",
+          "minimum": -2147483648,
+          "maximum": 2147483647
+        },
+        "uvMode": {
+          "type": "string",
+          "enum": [
+            "preserve"
+          ],
+          "default": "preserve"
+        }
+      },
+      "additionalProperties": false,
+      "anyOf": [
+        {
+          "required": [
+            "texture"
+          ]
+        },
+        {
+          "required": [
+            "glow"
+          ]
+        }
+      ],
+      "required": [
+        "type"
+      ]
+    },
+    "castScreen": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "aura:tint",
+            "aura:screenFlash",
+            "aura:vignette",
+            "aura:frost"
+          ]
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "opacity": {
+          "type": "number",
+          "default": 0.35,
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fadeIn": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "hold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "fadeOut": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ]
+    },
+    "castTexture": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:texture"
+        },
+        "texture": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^(?!.*\\.\\.)[a-z0-9_.-]+:textures/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.png$"
+        },
+        "fit": {
+          "type": "string",
+          "enum": [
+            "cover",
+            "contain",
+            "stretch"
+          ],
+          "default": "cover"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "opacity": {
+          "type": "number",
+          "default": 0.35,
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fadeIn": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "hold": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "fadeOut": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "texture"
+      ]
+    },
+    "castSound": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:sound"
+        },
+        "sound": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^(?!.*\\.\\.)[a-z0-9_.-]+:sounds/(?:[a-z0-9_.-]+/)*[a-z0-9_-]+$"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 256,
+                "pattern": "^(?!.*\\.\\.)[a-z0-9_.-]+:sounds/(?:[a-z0-9_.-]+/)*[a-z0-9_-]+$"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "volume": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "pitch": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 4
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 4
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "center",
+            "feet",
+            "head"
+          ]
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "delay": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sound"
+      ]
+    },
+    "castParticles": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:particles"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "quad",
+            "cube"
+          ],
+          "default": "quad"
+        },
+        "quantity": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "size": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "lifetime": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 10
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 10
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "velocity": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "offset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "gravity": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "fadeOut": {
+          "type": "boolean"
+        },
+        "terrainCollision": {
+          "type": "boolean"
+        },
+        "glow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "windInfluence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sizeChange": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "center",
+            "feet",
+            "head",
+            "body",
+            "ground"
+          ]
+        },
+        "radius": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "burst",
+            "point",
+            "box",
+            "sphere",
+            "ring",
+            "implosion",
+            "spiral"
+          ],
+          "default": "burst"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ]
+    },
+    "castStreams": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:particles"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "quad",
+            "cube"
+          ],
+          "default": "quad"
+        },
+        "quantity": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "size": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "lifetime": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 10
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 10
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "velocity": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "offset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "gravity": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "fadeOut": {
+          "type": "boolean"
+        },
+        "terrainCollision": {
+          "type": "boolean"
+        },
+        "glow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "windInfluence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sizeChange": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "center",
+            "feet",
+            "head",
+            "body",
+            "ground"
+          ]
+        },
+        "radius": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "shape": {
+          "const": "twinStreams"
+        },
+        "angularSpeed": {
+          "type": "number",
+          "minimum": -40,
+          "maximum": 40
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 30
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "shape"
+      ]
+    },
+    "castPlane": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:particles"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "quad",
+            "cube"
+          ],
+          "default": "quad"
+        },
+        "quantity": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "size": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "lifetime": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 10
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 10
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "velocity": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "offset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "gravity": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "fadeOut": {
+          "type": "boolean"
+        },
+        "terrainCollision": {
+          "type": "boolean"
+        },
+        "glow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "windInfluence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sizeChange": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "center",
+            "feet",
+            "head",
+            "body",
+            "ground"
+          ]
+        },
+        "shape": {
+          "const": "plane"
+        },
+        "speed": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 64
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 64
+        },
+        "direction": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "normal": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "attachment": {
+          "type": "string",
+          "enum": [
+            "recipient",
+            "cast"
+          ]
+        },
+        "attachmentPoint": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 128
+        },
+        "duration": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "required": [
+          "attachmentPoint"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "properties": {
+                "attachment": {
+                  "const": "cast"
+                }
+              },
+              "required": [
+                "attachment"
+              ]
+            },
+            {
+              "required": [
+                "position"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "shape"
+      ]
+    },
+    "castLayers": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/castScreen"
+          },
+          {
+            "$ref": "#/definitions/castTexture"
+          },
+          {
+            "$ref": "#/definitions/castSound"
+          },
+          {
+            "$ref": "#/definitions/castParticles"
+          },
+          {
+            "$ref": "#/definitions/castStreams"
+          },
+          {
+            "$ref": "#/definitions/castPlane"
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "activeScreen": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "aura:tint",
+            "aura:screenFlash",
+            "aura:vignette",
+            "aura:frost"
+          ]
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "opacity": {
+          "type": "number",
+          "default": 0.35,
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fadeIn": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ]
+    },
+    "activeTexture": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:texture"
+        },
+        "texture": {
+          "type": "string",
+          "maxLength": 256,
+          "pattern": "^(?!.*\\.\\.)[a-z0-9_.-]+:textures/(?:[a-z0-9_-]+/)*[a-z0-9_.-]+\\.png$"
+        },
+        "fit": {
+          "type": "string",
+          "enum": [
+            "cover",
+            "contain",
+            "stretch"
+          ],
+          "default": "cover"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "opacity": {
+          "type": "number",
+          "default": 0.35,
+          "minimum": 0,
+          "maximum": 1
+        },
+        "fadeIn": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "texture"
+      ]
+    },
+    "activeSound": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:sound"
+        },
+        "sound": {
+          "oneOf": [
+            {
+              "type": "string",
+              "maxLength": 256,
+              "pattern": "^(?!.*\\.\\.)[a-z0-9_.-]+:sounds/(?:[a-z0-9_.-]+/)*[a-z0-9_-]+$"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "maxLength": 256,
+                "pattern": "^(?!.*\\.\\.)[a-z0-9_.-]+:sounds/(?:[a-z0-9_.-]+/)*[a-z0-9_-]+$"
+              },
+              "minItems": 1
+            }
+          ]
+        },
+        "volume": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "pitch": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 4
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 4
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "center",
+            "feet",
+            "head"
+          ]
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 60
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "sound"
+      ]
+    },
+    "activeParticles": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:particles"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "quad",
+            "cube"
+          ],
+          "default": "quad"
+        },
+        "quantity": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "size": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "lifetime": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 10
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 10
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "velocity": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "offset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "gravity": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "fadeOut": {
+          "type": "boolean"
+        },
+        "terrainCollision": {
+          "type": "boolean"
+        },
+        "glow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "windInfluence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sizeChange": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 60
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "center",
+            "feet",
+            "head",
+            "body",
+            "ground"
+          ]
+        },
+        "radius": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "shape": {
+          "type": "string",
+          "enum": [
+            "burst",
+            "point",
+            "box",
+            "sphere",
+            "ring",
+            "implosion",
+            "spiral"
+          ],
+          "default": "burst"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type"
+      ]
+    },
+    "activeStreams": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:particles"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "quad",
+            "cube"
+          ],
+          "default": "quad"
+        },
+        "quantity": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "size": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "lifetime": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 10
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 10
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "velocity": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "offset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "gravity": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "fadeOut": {
+          "type": "boolean"
+        },
+        "terrainCollision": {
+          "type": "boolean"
+        },
+        "glow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "windInfluence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sizeChange": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 60
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "center",
+            "feet",
+            "head",
+            "body",
+            "ground"
+          ]
+        },
+        "radius": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "shape": {
+          "const": "twinStreams"
+        },
+        "angularSpeed": {
+          "type": "number",
+          "minimum": -40,
+          "maximum": 40
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "shape"
+      ]
+    },
+    "activePlane": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:particles"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "quad",
+            "cube"
+          ],
+          "default": "quad"
+        },
+        "quantity": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "size": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "lifetime": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 10
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 10
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "velocity": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "offset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "gravity": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "fadeOut": {
+          "type": "boolean"
+        },
+        "terrainCollision": {
+          "type": "boolean"
+        },
+        "glow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "windInfluence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sizeChange": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 60
+        },
+        "position": {
+          "type": "string",
+          "enum": [
+            "center",
+            "feet",
+            "head",
+            "body",
+            "ground"
+          ]
+        },
+        "shape": {
+          "const": "plane"
+        },
+        "speed": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 20
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "width": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 64
+        },
+        "height": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 64
+        },
+        "direction": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "normal": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          },
+          "additionalProperties": false
+        },
+        "attachment": {
+          "type": "string",
+          "enum": [
+            "recipient"
+          ]
+        },
+        "attachmentPoint": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 128
+        }
+      },
+      "additionalProperties": false,
+      "if": {
+        "required": [
+          "attachmentPoint"
+        ]
+      },
+      "then": {
+        "not": {
+          "anyOf": [
+            {
+              "properties": {
+                "attachment": {
+                  "const": "cast"
+                }
+              },
+              "required": [
+                "attachment"
+              ]
+            },
+            {
+              "required": [
+                "position"
+              ]
+            }
+          ]
+        }
+      },
+      "required": [
+        "type",
+        "shape"
+      ]
+    },
+    "activeItemParticles": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:particles"
+        },
+        "color": {
+          "type": "string",
+          "pattern": "^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$"
+        },
+        "model": {
+          "type": "string",
+          "enum": [
+            "quad",
+            "cube"
+          ],
+          "default": "quad"
+        },
+        "quantity": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 128
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 128
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "size": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 8
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 8
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "lifetime": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.01,
+              "maximum": 10
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.01,
+                "maximum": 10
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "velocity": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -20,
+                  "maximum": 20
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -20,
+                    "maximum": 20
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "offset": {
+          "type": "object",
+          "properties": {
+            "x": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "y": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            },
+            "z": {
+              "oneOf": [
+                {
+                  "type": "number",
+                  "minimum": -8,
+                  "maximum": 8
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number",
+                    "minimum": -8,
+                    "maximum": 8
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "gravity": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "fadeOut": {
+          "type": "boolean"
+        },
+        "terrainCollision": {
+          "type": "boolean"
+        },
+        "glow": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 255
+        },
+        "windInfluence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "sizeChange": {
+          "type": "number",
+          "minimum": -10,
+          "maximum": 10
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 60
+        },
+        "attachment": {
+          "const": "item"
+        },
+        "anchor": {
+          "type": "string",
+          "pattern": "\\S",
+          "maxLength": 128
+        },
+        "shape": {
+          "const": "point"
+        },
+        "distribution": {
+          "type": "string",
+          "enum": [
+            "center",
+            "volume",
+            "surface",
+            "face"
+          ]
+        },
+        "face": {
+          "type": "string",
+          "enum": [
+            "up",
+            "down",
+            "east",
+            "west",
+            "north",
+            "south"
+          ]
+        },
+        "faceSpace": {
+          "type": "string",
+          "enum": [
+            "local",
+            "world"
+          ]
+        },
+        "velocitySpace": {
+          "type": "string",
+          "enum": [
+            "world",
+            "local",
+            "normal"
+          ]
+        },
+        "speed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        }
+      },
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "distribution": {
+                "const": "face"
+              }
+            },
+            "required": [
+              "distribution"
+            ]
+          },
+          "then": {
+            "required": [
+              "face"
+            ]
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "properties": {
+                  "velocitySpace": {
+                    "const": "normal"
+                  }
+                },
+                "required": [
+                  "velocitySpace"
+                ]
+              },
+              {
+                "required": [
+                  "face"
+                ]
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "distribution": {
+                "type": "string",
+                "enum": [
+                  "surface",
+                  "face"
+                ]
+              }
+            },
+            "required": [
+              "distribution"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "speed": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "speed"
+            ]
+          },
+          "then": {
+            "properties": {
+              "velocitySpace": {
+                "const": "normal"
+              }
+            },
+            "required": [
+              "velocitySpace"
+            ]
+          }
+        }
+      ],
+      "required": [
+        "type",
+        "attachment",
+        "anchor"
+      ]
+    },
+    "activeLayers": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/definitions/activeScreen"
+          },
+          {
+            "$ref": "#/definitions/activeTexture"
+          },
+          {
+            "$ref": "#/definitions/activeSound"
+          },
+          {
+            "$ref": "#/definitions/activeParticles"
+          },
+          {
+            "$ref": "#/definitions/activeStreams"
+          },
+          {
+            "$ref": "#/definitions/activePlane"
+          },
+          {
+            "$ref": "#/definitions/activeItemParticles"
+          },
+          {
+            "$ref": "#/definitions/itemAppearance"
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 8
+    },
+    "presentation": {
+      "type": "object",
+      "properties": {
+        "onCast": {
+          "$ref": "#/definitions/castLayers"
+        },
+        "onTrigger": {
+          "$ref": "#/definitions/castLayers"
+        },
+        "whileActive": {
+          "$ref": "#/definitions/activeLayers"
+        }
+      },
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "effect": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "pattern": "^[\\w.-]+:[\\w.-]+$",
+          "description": "Qualified effect identity, for example salchemy:strength."
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+          },
+          "minItems": 0
+        },
+        "excludedTargetTags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+          },
+          "minItems": 0
+        },
+        "excludedHostTags": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+          },
+          "minItems": 0
+        },
+        "icon": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "iconUV": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "persistThroughDeath": {
+          "type": "boolean",
+          "default": false
+        },
+        "dispellable": {
+          "type": "boolean"
+        },
+        "activation": {
+          "$ref": "#/definitions/activation"
+        },
+        "duration": {
+          "$ref": "#/definitions/duration"
+        },
+        "trigger": {
+          "$ref": "#/definitions/trigger"
+        },
+        "charges": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/condition"
+          },
+          "minItems": 0
+        },
+        "stacking": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 2147483647
+          }
+        },
+        "overflow": {
+          "type": "string",
+          "enum": [
+            "refresh",
+            "replaceOldest",
+            "replaceNewest",
+            "replaceWeakest",
+            "replaceShortest",
+            "reject",
+            "suppress"
+          ]
+        },
+        "comparisonValue": {
+          "type": "number"
+        },
+        "presentation": {
+          "$ref": "#/definitions/presentation"
+        },
+        "operations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/operation"
+          },
+          "minItems": 0
+        },
+        "wearerEffects": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/wearerEffect"
+          },
+          "minItems": 1
+        }
+      },
+      "additionalProperties": false,
+      "dependencies": {
+        "iconUV": [
+          "icon"
+        ],
+        "activation": [
+          "wearerEffects"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "anyOf": [
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "duration"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "duration": {
+                    "properties": {
+                      "type": {
+                        "const": "instant"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "operations": {
+                "items": {
+                  "properties": {
+                    "type": {
+                      "anyOf": [
+                        {
+                          "enum": [
+                            "aura:teleport",
+                            "aura:cleanse",
+                            "aura:allowCharacterSelection",
+                            "aura:modifyWatchedAttribute",
+                            "aura:modifyHealth",
+                            "aura:modifyHealthPercent",
+                            "aura:modifyTemporalStabilityPercent"
+                          ]
+                        },
+                        {
+                          "pattern": "^(?!aura:)"
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "else": {
+            "if": {
+              "required": [
+                "trigger"
+              ],
+              "properties": {
+                "trigger": {
+                  "properties": {
+                    "type": {
+                      "const": "interval"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            },
+            "then": {
+              "properties": {
+                "operations": {
+                  "items": {
+                    "properties": {
+                      "type": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "aura:modifyHealth",
+                              "aura:modifyHealthPercent"
+                            ]
+                          },
+                          {
+                            "pattern": "^(?!aura:)"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "else": {
+              "properties": {
+                "operations": {
+                  "items": {
+                    "properties": {
+                      "type": {
+                        "anyOf": [
+                          {
+                            "enum": [
+                              "aura:modifyStat",
+                              "aura:modifyItemStat",
+                              "aura:modifyStackLimit",
+                              "aura:modifyEntityProperty",
+                              "aura:silentArmor",
+                              "aura:deflect",
+                              "aura:waterBreathing",
+                              "aura:oxygenDeprivation",
+                              "aura:preventFreezing",
+                              "aura:wallClimbing",
+                              "aura:fallGravity",
+                              "aura:climbingSpeed",
+                              "aura:stepUpSpeed",
+                              "aura:stepHeight",
+                              "aura:actionSpeed",
+                              "aura:modifyMaxHealth",
+                              "aura:modifyMaxHealthPercent",
+                              "aura:temporalStabilityDrain",
+                              "aura:nightVision",
+                              "aura:nightVisionProsequor",
+                              "aura:naturalRegenMultiplier",
+                              "aura:healingMultiplier",
+                              "aura:emitLight",
+                              "aura:damageResistance",
+                              "aura:damageImmunity",
+                              "aura:heatResistHold",
+                              "aura:heatResistCraft",
+                              "aura:effectImmunity",
+                              "aura:effectResistance"
+                            ]
+                          },
+                          {
+                            "pattern": "^(?!aura:)"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "overflow": {
+                "const": "replaceWeakest"
+              }
+            },
+            "required": [
+              "overflow"
+            ]
+          },
+          "then": {
+            "required": [
+              "comparisonValue"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "wearerEffects"
+            ]
+          },
+          "then": {
+            "properties": {
+              "operations": {
+                "items": {
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "aura:modifyItemStat",
+                        "aura:silentArmor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              },
+              "duration": {
+                "not": {
+                  "properties": {
+                    "type": {
+                      "const": "instant"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              },
+              "trigger": {
+                "properties": {
+                  "type": {
+                    "const": "whileEnabled"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              }
+            }
+          },
+          "else": {
+            "required": [
+              "operations"
+            ],
+            "properties": {
+              "operations": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "duration"
+                      ]
+                    }
+                  ]
+                }
+              },
+              {
+                "properties": {
+                  "duration": {
+                    "properties": {
+                      "type": {
+                        "const": "instant"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                }
+              }
+            ]
+          },
+          "then": {
+            "properties": {
+              "operations": {
+                "maxItems": 1
+              },
+              "trigger": {
+                "properties": {
+                  "type": {
+                    "const": "onApply"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              },
+              "stacking": {
+                "type": "object",
+                "properties": {
+                  "sameEffect": {
+                    "const": 0
+                  }
+                },
+                "additionalProperties": false
+              },
+              "presentation": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "whileActive"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "overflow"
+                  ]
+                },
+                {
+                  "required": [
+                    "wearerEffects"
+                  ]
+                }
+              ]
+            }
+          },
+          "else": {
+            "properties": {
+              "trigger": {
+                "not": {
+                  "properties": {
+                    "type": {
+                      "const": "onApply"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "trigger": {
+                "properties": {
+                  "type": {
+                    "const": "onHitReceived"
+                  }
+                },
+                "required": [
+                  "type"
+                ]
+              }
+            },
+            "required": [
+              "trigger"
+            ]
+          },
+          "then": {
+            "required": [
+              "operations"
+            ],
+            "properties": {
+              "operations": {
+                "minItems": 1,
+                "maxItems": 1,
+                "items": {
+                  "properties": {
+                    "type": {
+                      "const": "aura:deflect"
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "presentation": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "onTrigger"
+                      ]
+                    }
+                  ]
+                }
+              },
+              "operations": {
+                "items": {
+                  "not": {
+                    "properties": {
+                      "type": {
+                        "const": "aura:deflect"
+                      }
+                    },
+                    "required": [
+                      "type"
+                    ]
+                  }
+                }
+              }
+            },
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "charges"
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "operations"
+            ],
+            "properties": {
+              "operations": {
+                "contains": {
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "aura:modifyItemStat",
+                        "aura:silentArmor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "operations": {
+                "items": {
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "aura:modifyItemStat",
+                        "aura:silentArmor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              },
+              "overflow": {
+                "const": "suppress"
+              },
+              "presentation": {
+                "not": {
+                  "anyOf": [
+                    {
+                      "required": [
+                        "onCast"
+                      ]
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "required": [
+        "code"
+      ]
+    },
+    "wearerEffect": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/effect"
+        },
+        {
+          "not": {
+            "anyOf": [
+              {
+                "required": [
+                  "wearerEffects"
+                ]
+              },
+              {
+                "required": [
+                  "excludedHostTags"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "properties": {
+            "duration": {
+              "properties": {
+                "type": {
+                  "const": "permanent"
+                }
+              },
+              "required": [
+                "type"
+              ]
+            },
+            "operations": {
+              "items": {
+                "not": {
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "aura:modifyItemStat",
+                        "aura:silentArmor"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type"
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "duration"
+          ]
+        }
+      ]
+    }
+  }
+}

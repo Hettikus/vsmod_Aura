@@ -1,0 +1,15 @@
+{
+  "code": "example:quiet-coating",
+  "duration": { "type": "durability", "fraction": 0.1 },
+  "stacking": { "sameEffect": 0, "armor-oil": 0 },
+  "operations": [{ "type": "aura:silentArmor" }],
+  "wearerEffects": [
+    {
+      "code": "example:subtlety",
+      "tags": ["buff", "stealth"],
+      "duration": { "type": "permanent" },
+      "stacking": { "sameEffect": 2 },
+      "operations": [{ "type": "aura:modifyStat", "stat": "animalSeekingRange", "value": -0.1 }]
+    }
+  ]
+}

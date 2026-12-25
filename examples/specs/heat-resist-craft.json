@@ -1,0 +1,6 @@
+{
+  "code": "example:heat-resist-craft",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "operations": [{ "type": "aura:heatResistCraft" }]
+}

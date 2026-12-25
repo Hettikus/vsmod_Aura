@@ -1,0 +1,4 @@
+{
+  "code": "example:recall-last-death",
+  "operations": [{ "type": "aura:teleport", "destination": "lastDeath" }]
+}

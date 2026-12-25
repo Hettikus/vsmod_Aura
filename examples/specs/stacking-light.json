@@ -1,0 +1,8 @@
+{
+  "code": "example:stacking-light",
+  "duration": { "type": "permanent" },
+  "stacking": { "sameEffect": 2 },
+  "operations": [
+    { "type": "aura:emitLight", "operation": "add", "lightHSV": [7, 7, 7] }
+  ]
+}

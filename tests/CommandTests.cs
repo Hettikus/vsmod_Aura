@@ -30,23 +30,106 @@ internal static class CommandTests
             return result.StatusMessage;
         }
         var config = new ServerSettings();
-        var settings=JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"assets/aura/config/imm.json")))["Configuration"]![1]!["Settings"]!;
+        var settings=ImmTests.Settings("debug-section");
         var labels=JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"assets/aura/lang/en.json")));
-        check(!config.EnableTestingCommands && !config.EnableTimingDiagnostics && config.NeedsDefaults &&
+        check(!config.EnablePatchDiagnostics && !config.EnableDetailedApplicationReports && !config.EnableTestingCommands && !config.EnableTimingDiagnostics && config.NeedsDefaults &&
             !JsonConvert.DeserializeObject<ServerSettings>(JsonConvert.SerializeObject(config))!.NeedsDefaults &&
-            new[]{"EnableTestingCommands","EnableTimingDiagnostics"}.All(k=>settings.Any(t=>(string?)t["Map"]==k &&
+            new[]{"EnableTestingCommands","EnableTimingDiagnostics","EnableDetailedApplicationReports","EnablePatchDiagnostics"}.All(k=>settings.Any(t=>(string?)t["Map"]==k &&
                 (string?)t["Type"]=="Boolean" && labels[t["Label"]!.ToString().Split(':')[1]]!=null &&
-                labels[t["Description"]!.ToString().Split(':')[1]]!=null)),"independent default-off testing and timing switches");
+                labels[t["Description"]!.ToString().Split(':')[1]]!=null)),"independent default-off server debug switches");
         var json=File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"specs","command-test.json"));
         check(Run("list","",user).Contains("No effects") && Run("status","",control).Contains("Timing",StringComparison.OrdinalIgnoreCase),
             "player self-list and controller diagnostics");
-        foreach(var cmd in new[]{"clear","held","duration","remove","enable","applyjson","status","debug","stats","attribute","conditions","schedule"})
+        foreach(var cmd in new[]{"patches","types","clear","held","preview","duration","remove","enable","applyjson","status","debug","stats","attribute","conditions","schedule","watched"})
             check(Run(cmd,"",user,false).Contains("auraadmin"),"restrict "+cmd);
+        check(!config.EnableWatchedAttributeDiagnostics && !config.WatchedAttributeIncludeNonPlayers &&
+            config.WatchedAttributeThreshold==5 && config.WatchedAttributeReportInterval==60 &&
+            new[]{"EnableWatchedAttributeDiagnostics","WatchedAttributeIncludeNonPlayers","WatchedAttributeThreshold","WatchedAttributeReportInterval"}
+            .All(k=>settings.Any(t=>(string?)t["Map"]==k && labels[t["Label"]!.ToString().Split(':')[1]]!=null &&
+                labels[t["Description"]!.ToString().Split(':')[1]]!=null)), "watched profiling defaults and IMM labels");
+        var target = typeof(SyncedTreeAttribute).GetMethod(nameof(SyncedTreeAttribute.MarkPathDirty))!;
+        bool Installed() => Harmony.GetPatchInfo(target)?.Owners.Contains(WatchedDiagnostics.Owner)==true;
+        check(!Installed() && Run("watched").Contains("off"),"watch hook absent by default");
+        var player = new EntityPlayer();
+        var other = new EntityPlayer();
+        var log = new List<string>();
+        var report = AccessTools.FieldRefAccess<AuraSystem,WatchedDiagnostics?>("watchedDiagnostics");
+        using (var profiler = new WatchedDiagnostics(runtime,()=>{},log.Add))
+        {
+            report(system)=profiler;
+            config.EnableWatchedAttributeDiagnostics=true;
+            config.WatchedAttributeReportInterval=2;
+            profiler.Configure(config,[player,other,host]);
+            check(Installed() && runtime.Schedule.First==2000,"opt-in hook and single report deadline");
+            var tree=player.WatchedAttributes;
+            int calls=0;
+            tree.RegisterModifiedListener("hunger",()=>calls++);
+            tree.RegisterModifiedListener("hunger",()=>calls++);
+            host.WatchedAttributes.MarkPathDirty("npc");
+            player.Attributes.MarkPathDirty("private");
+            new EntityPlayer().WatchedAttributes.MarkPathDirty("untracked");
+            for(int i=0;i<5;i++)
+            {
+                tree.MarkPathDirty("low");
+                other.WatchedAttributes.MarkPathDirty("low");
+                tree.MarkPathDirty("hunger/food");
+            }
+            tree.MarkPathDirty("hunger.other");
+            now=1000;
+            tree.MarkPathDirty("low");
+            string view=Run("watched","",control);
+            check(calls==12 && view.Contains("hunger | 1 | 6 | 6 | 1s") &&
+                !view.Contains("food") && !view.Contains("private") && !view.Contains("npc") && !view.Contains("untracked"),
+                "count root notifications once across listeners and server player trees only");
+            check(view.Contains("low | 2 |") && view.Contains("| 5 | no"),"separate entities and one-second windows");
+            runtime.Schedule.Dispatch(now=2000);
+            check(log.Count==1 && log[0].Contains("hunger | 1 | 3 | 6 | 1s") && !log[0].Contains("low") &&
+                Run("watched").Contains("No watched"),"strict threshold, burst peak and periodic reset");
+            runtime.Schedule.Dispatch(now=4000);
+            check(log.Count==1 && runtime.Schedule.First==6000,"no empty log reports");
+            profiler.Untrack(player);
+            tree.MarkPathDirty("gone");
+            check(Run("watched").Contains("No watched"),"unloaded tree no longer observed");
+            config.WatchedAttributeIncludeNonPlayers=true;
+            config.WatchedAttributeThreshold=0;
+            profiler.Configure(config,[other,host]);
+            host.WatchedAttributes.MarkPathDirty("mod:meter/saturation");
+            check(Run("watched").Contains("mod:meter | 1"),"live non-player opt-in preserves namespaces");
+            now=4200;
+            check(Run("watched","reset").Contains("reset") && Run("watched").Contains("No watched") &&
+                runtime.Schedule.First==6200,"command reset restarts the report window");
+            check(Run("watched","bad",ok:false).Contains("Expected"),"reject unknown watched arguments");
+            host.WatchedAttributes.MarkPathDirty("stats");
+            runtime.Schedule.Dispatch(now=6200);
+            check(log.Count==2 && log[1].Contains("stats | 1") && log[1].Contains("n/a"),"zero threshold logs nondeferrable stats");
+        }
+        report(system)=null;
+        check(!Installed() && runtime.Schedule.Count==0,"profiling disposal unpatches and cancels deadline");
+        now=0;
         check(Run("list","#42",user,false).Contains("only yourself"),"restrict remote inspection");
         check(Run("applyjson",json,ok:false).Contains("off") && runtime.Inspect(host).Length==0,"testing disabled");
+        using (var hooks = new ItemHooks(runtime,()=>now))
+        {
+            check(Run("patches").Contains("failed: 0") && Run("patches","smithing").Contains("startHitAction") &&
+                Run("patches","missing",ok:false).Contains("Unknown"),"admin inspects installed group targets");
+        }
+        check(Run("types","aura:modifyEntityProperty").Contains("EnableEntityPropertyEffects") &&
+            Run("types","test:count").Contains("Available") && Run("types","example:missing").Contains("NotRegistered") &&
+            Run("types","all").Contains("Polling: True"),"administrative operation discovery");
+        check(Run("preview","held",control,false).Contains("auraadmin"),"preview requires explicit Aura privilege");
+        check(Run("preview","json "+json,ok:false).Contains("off") &&
+            Run("preview","held",ok:false).Contains("active hotbar"),"only JSON previews need testing enabled");
         AccessTools.FieldRefAccess<AuraSystem,bool>("testingEnabled")(system)=true;
+        check(Run("preview","json "+json).Contains("walkspeed") && runtime.Inspect(host).Length==0,
+            "admin command previews without applying");
         check(Run("types").Contains("test:count") && Run("validatejson",json).Contains("test:stride") && runtime.Inspect(host).Length==0,
             "custom type discovery and validation without execution");
+        foreach (var command in new[]{"validatejson","applyjson"})
+        {
+            var diagnostic=Run(command,"{code:'test:bad',operations:[{type:'aura:modifyHealth',value:'bad'}]}",ok:false);
+            check(diagnostic.Contains("Provider: test") && diagnostic.Contains("operations[0].value") &&
+                diagnostic.Contains("Received: \"bad\""),command+" reports structured validation details");
+        }
         Run("applyjson",json+" extra",ok:false);
         Run("applyjson","{code:'test:bad',operations:[{type:'missing:op'}]}",ok:false);
         check(runtime.Inspect(host).Length==0,"invalid or trailing JSON has no side effects");

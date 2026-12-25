@@ -1,0 +1,55 @@
+{
+  "entityClass": "Generic",
+  "entityBehaviors": [
+    {
+      "name": "AuraEmitter",
+      "properties": {
+        "area": {
+          "shape": "room",
+          "offset": [
+            0,
+            1,
+            0
+          ],
+          "enclosedOnly": false
+        },
+        "targets": [
+          "players",
+          "creatures"
+        ],
+        "effects": [
+          {
+            "code": "auratestprovider:beacon-room",
+            "tags": [
+              "buff"
+            ],
+            "duration": {
+              "type": "permanent"
+            },
+            "operations": [
+              {
+                "type": "aura:modifyStat",
+                "stat": "walkspeed",
+                "value": 0.1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "code": "beacon-room",
+  "blockmaterial": "Metal",
+  "resistance": 0.2,
+  "textures": {
+    "all": {
+      "base": "game:block/metal/sheet/tinbronze1"
+    }
+  },
+  "drops": [],
+  "lightHsv": [
+    5,
+    4,
+    8
+  ]
+}

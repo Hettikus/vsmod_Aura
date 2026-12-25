@@ -1,0 +1,8 @@
+{
+  "code": "example:master-smith",
+  "tags": ["buff", "smithing"],
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:actionSpeed", "actions": ["smithing"], "multiplier": 1.5 }
+  ]
+}

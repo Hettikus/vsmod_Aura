@@ -1,0 +1,12 @@
+{
+  "code": "example:translocator-streams",
+  "duration": { "type": "time", "value": 5, "unit": "seconds" },
+  "operations": [
+    { "type": "aura:modifyStat", "stat": "walkspeed", "value": -0.1 }
+  ],
+  "presentation": {
+    "onCast": [
+      { "type": "aura:particles", "shape": "twinStreams" }
+    ]
+  }
+}

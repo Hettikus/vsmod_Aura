@@ -1,0 +1,20 @@
+{
+  "code": "example:gilded-spear",
+  "duration": { "type": "time", "value": 60, "unit": "seconds" },
+  "operations": [
+    { "type": "aura:modifyItemStat", "stat": "attackPower", "operation": "add", "value": 2 }
+  ],
+  "presentation": {
+    "whileActive": [
+      {
+        "type": "aura:itemAppearance",
+        "anchor": "blade",
+        "texture": "game:textures/block/metal/ingot/gold.png",
+        "uvMode": "preserve",
+        "glow": 150,
+        "priority": 1
+      },
+      { "type": "aura:itemAppearance", "anchor": "tip", "glow": 230 }
+    ]
+  }
+}

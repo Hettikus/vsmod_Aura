@@ -1,4 +1,6 @@
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
+using Vintagestory.API.Client;
 using ProtoBuf;
 
 namespace Aura;
@@ -18,6 +20,8 @@ internal sealed class HudSnapshot
     [ProtoMember(3)] public int? PerceptionBonus { get; set; }
     [ProtoMember(4)] public long WorldMs { get; set; }
     [ProtoMember(5)] public long Generation { get; set; }
+    [ProtoMember(7)] public string[] Active { get; set; } = [];
+    [ProtoMember(8)] public int NearbyRange { get; set; } = 50;
     [ProtoMember(6)] public List<VisionContribution> VisionFactors { get; set; } = [];
 }
 
@@ -29,10 +33,60 @@ internal sealed class HudStatus
     [ProtoMember(3)] public string? Icon { get; set; }
     [ProtoMember(4)] public long? RemainingMs { get; set; }
     [ProtoMember(5)] public bool Paused { get; set; }
+    [ProtoMember(7)] public int? Charges { get; set; }
+    [ProtoMember(8)] public long CooldownMs { get; set; }
+    [ProtoMember(9)] public long CooldownRemainingMs { get; set; }
+    [ProtoMember(10)] public string? Preview { get; set; }
+    [ProtoMember(11)] public string? Source { get; set; }
+    [ProtoMember(12)] public int MaxCharges { get; set; }
+    [ProtoMember(13)] public int Stacks { get; set; }
+    [ProtoMember(14)] public int StackLimit { get; set; }
+    [ProtoMember(15)] public int Tier { get; set; }
+    [ProtoMember(16)] public long IntervalMs { get; set; }
+    internal long CooldownLeft(long elapsed) => Math.Max(0, CooldownRemainingMs - (Paused ? 0 : elapsed));
+    [ProtoMember(6)] public IconRegion? IconUV { get; set; }
+}
+
+[ProtoContract]
+internal sealed record IconRegion
+{
+    [ProtoMember(1)] public int Left { get; init; }
+    [ProtoMember(2)] public int Top { get; init; }
+    [ProtoMember(3)] public int Right { get; init; }
+    [ProtoMember(4)] public int Bottom { get; init; }
+    internal int Width => Right - Left;
+    internal int Height => Bottom - Top;
+
+    internal static IconRegion? Read(JObject spec)
+    {
+        if (spec["iconUV"] is not { } token) return null;
+        if (string.IsNullOrWhiteSpace((string?)spec["icon"]) || token is not JArray { Count: 4 } a ||
+            a.Any(v => v.Type != JTokenType.Integer || !int.TryParse(v.ToString(), out int n) || n < 0) ||
+            (int)a[2] <= (int)a[0] || (int)a[3] <= (int)a[1])
+            throw AuraValidationException.ForField(spec, "iconUV", "iconUV requires an icon and a nonempty pixel rectangle [left, top, right, bottom]");
+        return new() { Left = (int)a[0], Top = (int)a[1], Right = (int)a[2], Bottom = (int)a[3] };
+    }
+
+    internal MeshData Quad(int width, int height)
+    {
+        if (Left < 0 || Top < 0 || Right <= Left || Bottom <= Top || Right > width || Bottom > height)
+            throw new InvalidDataException($"iconUV [{Left}, {Top}, {Right}, {Bottom}] outside {width}x{height} PNG");
+        return QuadMeshUtil.GetCustomQuadModelData(
+            (float)Left / width, (float)Top / height, (float)Right / width, (float)Bottom / height,
+            -1, -1, 2, 2, 255, 255, 255, 255);
+    }
 }
 
 internal sealed class HudConfig
 {
+    public bool EnableContinuousEffects { get; set; } = true;
+    private int budget=256, lod=8;
+    public int ContinuousParticleBudget { get=>budget; set=>budget=Math.Clamp(value,0,2048); }
+    public int ParticleLodStart { get=>lod; set=>lod=Math.Clamp(value,1,128); }
+    public int SoundVolume { get; set; } = 100;
+    public bool ShowScreenEffects { get; set; } = true;
+    public bool ShowCastParticles { get; set; } = true;
+    public bool ShowEffectNotifications { get; set; }
     public bool ShowItemTooltips { get; set; } = true;
     public bool UseGameTime { get; set; } = true;
 

@@ -1,0 +1,861 @@
+{
+  "effect-immunity": {
+    "code": "auratestprovider:effect-immunity",
+    "tags": [
+      "buff",
+      "ward"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:effectImmunity",
+        "tags": [
+          "auratestprovider:poison"
+        ]
+      }
+    ]
+  },
+  "effect-resistance": {
+    "code": "auratestprovider:effect-resistance",
+    "tags": [
+      "buff",
+      "ward"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:effectResistance",
+        "tags": [
+          "auratestprovider:poison"
+        ],
+        "magnitude": 0.5,
+        "duration": 0.5
+      }
+    ]
+  },
+  "recall-spawn": {
+    "code": "auratestprovider:recall-spawn",
+    "operations": [
+      {
+        "type": "aura:teleport",
+        "destination": "spawn"
+      }
+    ]
+  },
+  "antidote": {
+    "code": "auratestprovider:antidote",
+    "operations": [
+      {
+        "type": "aura:cleanse",
+        "tags": [
+          "auratestprovider:poison"
+        ],
+        "count": 3
+      }
+    ]
+  },
+  "protein-dose": {
+    "code": "auratestprovider:protein-dose",
+    "operations": [
+      {
+        "type": "aura:modifyWatchedAttribute",
+        "key": "hunger.proteinLevel",
+        "operation": "add",
+        "value": 100
+      }
+    ]
+  },
+  "wall-climber": {
+    "code": "auratestprovider:wall-climber",
+    "tags": [
+      "buff",
+      "climbing"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:wallClimbing",
+        "requireJump": true,
+        "requireForward": true,
+        "touchDistance": 0.1,
+        "allowFallCatch": false,
+        "allowHanging": true
+      },
+      {
+        "type": "aura:climbingSpeed",
+        "operation": "multiply",
+        "value": 1.5
+      }
+    ]
+  },
+  "feather-falling": {
+    "code": "auratestprovider:feather-falling",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:fallGravity",
+        "operation": "multiply",
+        "value": 0.5
+      },
+      {
+        "type": "aura:modifyStat",
+        "stat": "fallDamageFactor",
+        "value": -0.5
+      }
+    ]
+  },
+  "high-step": {
+    "code": "auratestprovider:high-step",
+    "tags": [
+      "buff",
+      "stepping"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:stepHeight",
+        "operation": "add",
+        "value": 1.5
+      },
+      {
+        "type": "aura:stepUpSpeed",
+        "operation": "multiply",
+        "value": 1.5
+      }
+    ]
+  },
+  "master-smith": {
+    "code": "auratestprovider:master-smith",
+    "tags": [
+      "buff",
+      "smithing"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:actionSpeed",
+        "actions": [
+          "smithing"
+        ],
+        "multiplier": 1.5
+      }
+    ]
+  },
+  "sure-footed": {
+    "code": "auratestprovider:sure-footed",
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyEntityProperty",
+        "property": "knockbackResistance",
+        "operation": "add",
+        "value": 0.25
+      }
+    ]
+  },
+  "flexibility": {
+    "code": "auratestprovider:flexibility",
+    "tags": [
+      "buff",
+      "debuff",
+      "armor-oil"
+    ],
+    "stacking": {
+      "armor-oil": 0
+    },
+    "duration": {
+      "type": "durability",
+      "fraction": 0.1
+    },
+    "operations": [
+      {
+        "type": "aura:modifyItemStat",
+        "stat": "walkSpeed",
+        "operation": "multiply",
+        "value": 0.75
+      },
+      {
+        "type": "aura:modifyItemStat",
+        "stat": "durabilityLoss",
+        "operation": "multiply",
+        "value": 1.3
+      }
+    ]
+  },
+  "quiet-armor": {
+    "code": "auratestprovider:quiet-armor",
+    "duration": {
+      "type": "time",
+      "value": 10,
+      "unit": "minutes"
+    },
+    "operations": [
+      {
+        "type": "aura:silentArmor"
+      },
+      {
+        "type": "aura:modifyItemStat",
+        "stat": "rangedWeaponsAcc",
+        "operation": "multiply",
+        "value": 0.5
+      }
+    ]
+  },
+  "brew": {
+    "code": "auratestprovider:brew",
+    "tags": [
+      "buff",
+      "speed"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "stacking": {
+      "sameEffect": 0,
+      "auratestprovider:brew": 1
+    },
+    "operations": [
+      {
+        "type": "aura:modifyStat",
+        "stat": "walkspeed",
+        "value": 0.2
+      }
+    ]
+  },
+  "talent": {
+    "code": "auratestprovider:talent",
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyStackLimit",
+        "scope": "sameType",
+        "tag": "auratestprovider:brew",
+        "valueByTier": {
+          "1": 1,
+          "2": 2
+        }
+      }
+    ]
+  },
+  "vitality": {
+    "code": "auratestprovider:vitality",
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyMaxHealth",
+        "value": 4
+      },
+      {
+        "type": "aura:modifyMaxHealthPercent",
+        "percent": 20
+      }
+    ]
+  },
+  "character-selection": {
+    "code": "auratestprovider:character-selection",
+    "operations": [
+      {
+        "type": "aura:allowCharacterSelection"
+      }
+    ]
+  },
+  "flat-health": {
+    "code": "auratestprovider:flat-health",
+    "operations": [
+      {
+        "type": "aura:modifyHealth",
+        "value": 7
+      }
+    ]
+  },
+  "health-percent": {
+    "code": "auratestprovider:health-percent",
+    "operations": [
+      {
+        "type": "aura:modifyHealthPercent",
+        "percent": 25
+      }
+    ]
+  },
+  "stability-percent": {
+    "code": "auratestprovider:stability-percent",
+    "operations": [
+      {
+        "type": "aura:modifyTemporalStabilityPercent",
+        "percent": -10
+      }
+    ]
+  },
+  "emit-light": {
+    "code": "auratestprovider:emit-light",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 90,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:emitLight",
+        "lightHSV": [
+          7,
+          7,
+          10
+        ]
+      }
+    ]
+  },
+  "temporal-stability-drain": {
+    "code": "auratestprovider:temporal-stability-drain",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:temporalStabilityDrain",
+        "value": 0.8
+      }
+    ]
+  },
+  "arrow-catch": {
+    "code": "auratestprovider:arrow-catch",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "charges": 5,
+    "trigger": {
+      "type": "onHitReceived",
+      "attackType": "projectile",
+      "chance": 1,
+      "cooldown": {
+        "value": 10,
+        "unit": "seconds"
+      }
+    },
+    "operations": [
+      {
+        "type": "aura:deflect"
+      }
+    ],
+    "presentation": {
+      "onTrigger": [
+        {
+          "type": "aura:particles",
+          "shape": "burst",
+          "model": "cube",
+          "quantity": 12,
+          "color": "#CAF4FF",
+          "size": [
+            0.1,
+            0.2
+          ],
+          "lifetime": [
+            0.2,
+            0.5
+          ],
+          "speed": 1.5
+        }
+      ]
+    }
+  },
+  "damage-resistance": {
+    "code": "auratestprovider:damage-resistance",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:damageResistance",
+        "damageTypes": [
+          "Fire",
+          "Heat",
+          "Lava"
+        ],
+        "value": 0.75
+      }
+    ]
+  },
+  "damage-immunity": {
+    "code": "auratestprovider:damage-immunity",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:damageImmunity",
+        "damageTypes": [
+          "Poison"
+        ]
+      }
+    ]
+  },
+  "healing-multiplier": {
+    "code": "auratestprovider:healing-multiplier",
+    "tags": [
+      "debuff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:healingMultiplier",
+        "value": 0.8
+      }
+    ]
+  },
+  "natural-regeneration": {
+    "code": "auratestprovider:natural-regeneration",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:naturalRegenMultiplier",
+        "value": 1.5
+      }
+    ]
+  },
+  "oxygen-deprivation": {
+    "code": "auratestprovider:oxygen-deprivation",
+    "tags": [
+      "debuff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:oxygenDeprivation"
+      }
+    ]
+  },
+  "water-breathing": {
+    "code": "auratestprovider:water-breathing",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 90,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:waterBreathing"
+      }
+    ]
+  },
+  "prevent-freezing": {
+    "code": "auratestprovider:prevent-freezing",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:preventFreezing"
+      }
+    ]
+  },
+  "heat-resist-hold": {
+    "code": "auratestprovider:heat-resist-hold",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:heatResistHold"
+      }
+    ]
+  },
+  "heat-resist-craft": {
+    "code": "auratestprovider:heat-resist-craft",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:heatResistCraft"
+      }
+    ]
+  },
+  "night-vision": {
+    "code": "auratestprovider:night-vision",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 90,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:nightVision",
+        "strength": 0.6
+      }
+    ]
+  },
+  "night-vision-prosequor": {
+    "code": "auratestprovider:night-vision-prosequor",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "aura:nightVisionProsequor",
+        "perceptionBonus": 2
+      }
+    ]
+  },
+  "active-halo": {
+    "code": "auratestprovider:active-halo",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 30,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyStat",
+        "stat": "walkspeed",
+        "value": 0.1
+      }
+    ],
+    "presentation": {
+      "onCast": [
+        {
+          "type": "aura:screenFlash",
+          "color": "#FFD877"
+        }
+      ],
+      "whileActive": [
+        {
+          "type": "aura:vignette",
+          "color": "#FFD877",
+          "opacity": 0.18
+        },
+        {
+          "type": "aura:particles",
+          "shape": "ring",
+          "position": "feet",
+          "quantity": 6,
+          "interval": 0.25,
+          "radius": 0.6,
+          "color": "#FFD877",
+          "glow": 180,
+          "velocity": {
+            "y": 0.6
+          }
+        }
+      ]
+    }
+  },
+  "frost-cast": {
+    "code": "auratestprovider:frost-cast",
+    "duration": {
+      "type": "time",
+      "value": 20,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyStat",
+        "stat": "walkspeed",
+        "value": -0.1
+      }
+    ],
+    "presentation": {
+      "onCast": [
+        {
+          "type": "aura:frost",
+          "opacity": 0.8,
+          "fadeIn": 0.25,
+          "hold": 0.5,
+          "fadeOut": 1.25
+        },
+        {
+          "type": "aura:vignette",
+          "color": "#4488FF",
+          "opacity": 0.45,
+          "fadeIn": 0.1,
+          "hold": 0.5,
+          "fadeOut": 1
+        },
+        {
+          "type": "aura:particles",
+          "shape": "burst",
+          "model": "cube",
+          "quantity": 28,
+          "radius": 1.1,
+          "color": "#CAF4FF",
+          "size": [
+            0.1,
+            0.3
+          ],
+          "lifetime": [
+            0.4,
+            1.2
+          ],
+          "speed": 1.5,
+          "gravity": 0.25
+        }
+      ]
+    }
+  },
+  "boots": {
+    "code": "auratestprovider:boots",
+    "duration": {
+      "type": "permanent"
+    },
+    "activation": {
+      "location": "equipped"
+    },
+    "wearerEffects": [
+      {
+        "code": "auratestprovider:boots-bonus",
+        "tags": [
+          "buff"
+        ],
+        "duration": {
+          "type": "permanent"
+        },
+        "operations": [
+          {
+            "type": "aura:modifyStat",
+            "stat": "walkspeed",
+            "value": 0.2
+          }
+        ]
+      }
+    ]
+  },
+  "weapon": {
+    "code": "auratestprovider:weapon",
+    "duration": {
+      "type": "permanent"
+    },
+    "activation": {
+      "location": "held",
+      "hand": "main"
+    },
+    "wearerEffects": [
+      {
+        "code": "auratestprovider:weapon-bonus",
+        "tags": [
+          "buff"
+        ],
+        "duration": {
+          "type": "permanent"
+        },
+        "operations": [
+          {
+            "type": "aura:modifyStat",
+            "stat": "walkspeed",
+            "value": 0.1
+          }
+        ]
+      }
+    ],
+    "operations": [
+      {
+        "type": "aura:modifyItemStat",
+        "stat": "attackPower",
+        "operation": "add",
+        "value": 2
+      }
+    ]
+  },
+  "shield": {
+    "code": "auratestprovider:shield",
+    "duration": {
+      "type": "permanent"
+    },
+    "activation": {
+      "location": "held",
+      "hand": "off"
+    },
+    "wearerEffects": [
+      {
+        "code": "auratestprovider:shield-bonus",
+        "tags": [
+          "buff"
+        ],
+        "duration": {
+          "type": "permanent"
+        },
+        "operations": [
+          {
+            "type": "aura:modifyStat",
+            "stat": "walkspeed",
+            "value": 0.1
+          }
+        ]
+      }
+    ]
+  },
+  "armor": {
+    "code": "auratestprovider:deflecting-armor",
+    "duration": {
+      "type": "permanent"
+    },
+    "wearerEffects": [
+      {
+        "code": "auratestprovider:armor-deflection",
+        "tags": [
+          "buff"
+        ],
+        "duration": {
+          "type": "permanent"
+        },
+        "stacking": {
+          "sameEffect": 2
+        },
+        "charges": 3,
+        "trigger": {
+          "type": "onHitReceived",
+          "attackType": "projectile",
+          "chance": 1
+        },
+        "operations": [
+          {
+            "type": "aura:deflect"
+          }
+        ]
+      }
+    ]
+  },
+  "marker": {
+    "code": "auratestprovider:marker",
+    "duration": {
+      "type": "permanent"
+    },
+    "operations": [
+      {
+        "type": "auratestprovider:marker",
+        "value": 0.125
+      }
+    ]
+  },
+  "poison": {
+    "code": "auratestprovider:poison",
+    "tags": [
+      "debuff",
+      "auratestprovider:poison"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyStat",
+        "stat": "walkspeed",
+        "value": -0.2
+      }
+    ]
+  },
+  "timer": {
+    "code": "auratestprovider:timer",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 600,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyStat",
+        "stat": "walkspeed",
+        "value": 0.1
+      }
+    ]
+  },
+  "persistent": {
+    "code": "auratestprovider:persistent",
+    "tags": [
+      "buff"
+    ],
+    "persistThroughDeath": true,
+    "duration": {
+      "type": "time",
+      "value": 600,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyStat",
+        "stat": "walkspeed",
+        "value": 0.05
+      }
+    ]
+  }
+}

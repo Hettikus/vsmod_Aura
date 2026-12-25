@@ -1,0 +1,4 @@
+{
+  "code": "example:recall-spawn",
+  "operations": [{ "type": "aura:teleport", "destination": "spawn" }]
+}

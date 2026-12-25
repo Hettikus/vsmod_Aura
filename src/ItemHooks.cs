@@ -1,4 +1,5 @@
 using HarmonyLib;
+using Vintagestory.API.Client;
 using System.Reflection;
 using Vintagestory.API.Common;
 using Vintagestory.API.Datastructures;
@@ -10,19 +11,22 @@ namespace Aura;
 // the owning collectible, never from the current thread or the attacking entity.
 internal sealed class ItemHooks : IDisposable
 {
-    private const string Id = "aura.itemstats";
+    internal static PatchGroups Patches { get; private set; } = new();
     private static readonly object gate = new();
-    private static readonly AccessTools.FieldRef<CollectibleObject, ICoreAPI> Api =
-        AccessTools.FieldRefAccess<CollectibleObject, ICoreAPI>("api");
+    private static readonly Lazy<AccessTools.FieldRef<CollectibleObject, ICoreAPI>> Api =
+        new(() => AccessTools.FieldRefAccess<CollectibleObject, ICoreAPI>("api"));
     private static readonly MethodInfo clone = AccessTools.DeclaredMethod(typeof(object), "MemberwiseClone");
     private static ItemHooks? server, client;
+    internal static Effects? ServerRuntime => server?.runtime;
+    internal static bool UseVelocityFallDamage => server?.runtime is { Disabled: false, VelocityFallDamage: true };
     private readonly Effects? runtime;
     private readonly System.Func<long> clock;
     internal System.Func<HudConfig?>? TooltipSettings;
+    internal StatusHud? Hud;
     internal long ClientGeneration = -1;
     private long Generation => runtime?.Generation ?? ClientGeneration;
 
-    internal ItemHooks(Effects? runtime, System.Func<long> clock)
+    internal ItemHooks(Effects? runtime, System.Func<long> clock, PatchGroups? groups = null)
     {
         this.runtime = runtime;
         this.clock = clock;
@@ -30,53 +34,116 @@ internal sealed class ItemHooks : IDisposable
         {
             if (server == null && client == null)
             {
-                var harmony = new Harmony(Id);
-                try { Patch(harmony); }
-                catch { harmony.UnpatchAll(Id); throw; }
+                Patches = groups ?? new();
+                ItemModifiers.ResetCache();
+                try { Patch(Patches); }
+                catch { Patches.Remove(); throw; }
             }
             if (runtime == null) client = this;
             else server = this;
         }
     }
 
-    private static void Patch(Harmony harmony)
+    private static void AfterRenderInfo(ItemStack __1,ref ItemRenderInfo __3)
+    {
+        if (client?.Hud is not {} hud || !hud.Config.EnableContinuousEffects || __3?.ModelRef==null ||
+            __1?.Item==null || __1.Attributes?.HasAttribute(EffectStorage.Key)!=true) return;
+        hud.ApplyAppearance(__1,__3);
+    }
+
+    private static void AfterHeld(EntityShapeRenderer __instance,bool __1,ItemStack __2,ItemRenderInfo __4,
+        EntityAgent ___eagent,Matrixf ___ItemModelMat)
+    {
+        if (__1 || client?.Hud is not {} hud || !hud.Config.EnableContinuousEffects ||
+            hud.Config.ContinuousParticleBudget==0 || __4?.ModelRef==null || __4.Transform==null ||
+            ___ItemModelMat==null || ___eagent==null || __2?.Item==null ||
+            __2.Attributes?.HasAttribute(EffectStorage.Key)!=true) return;
+        hud.Held(___eagent,__2,___ItemModelMat,__instance);
+    }
+
+    private static void Patch(PatchGroups groups)
     {
         var item = typeof(CollectibleObject);
         var wearable = typeof(CollectibleBehaviorWearable);
-        EntityModifiers.Patch(harmony);
-        harmony.Patch(AccessTools.DeclaredMethod(typeof(EntityBehaviorHealth), "ApplyRegenAndHunger"),
-            prefix: new HarmonyMethod(typeof(ItemHooks), nameof(BeforeRegen)),
-            finalizer: new HarmonyMethod(typeof(ItemHooks), nameof(AfterRegen)));
-        harmony.Patch(AccessTools.DeclaredMethod(typeof(InventoryBase), nameof(InventoryBase.DropSlotIfHot)),
-            prefix: new HarmonyMethod(typeof(ItemHooks), nameof(BeforeDropSlotIfHot)) { priority = Priority.Last });
-        void Hook(Type type, string name, string after, string? before = null)
+        static void Hook(Harmony h, Type type, string name, string? after, string? before = null)
         {
             var target = AccessTools.DeclaredMethod(type, name) ?? throw new MissingMethodException(type.FullName, name);
-            harmony.Patch(target, prefix: before == null ? null : new HarmonyMethod(typeof(ItemHooks), before),
-                postfix: new HarmonyMethod(typeof(ItemHooks), after));
+            h.Patch(target, prefix: before == null ? null : new HarmonyMethod(typeof(ItemHooks), before),
+                postfix: after == null ? null : new HarmonyMethod(typeof(ItemHooks), after));
         }
-        Hook(item, nameof(CollectibleObject.GetAttackPower), nameof(Attack));
-        Hook(item, nameof(CollectibleObject.GetAttackRange), nameof(Range));
-        Hook(item, nameof(CollectibleObject.GetMiningSpeed), nameof(Mine));
-        Hook(item, nameof(CollectibleObject.GetToolTier), nameof(Tier));
-        Hook(item, nameof(CollectibleObject.GetMaxDurability), nameof(Maximum));
-        if (item.GetMethod("GetKnockbackStrength") != null) Hook(item, "GetKnockbackStrength", nameof(Knockback));
-        Hook(item, nameof(CollectibleObject.DamageItem), nameof(AfterDamage), nameof(BeforeDamage));
-        void HookWearable(Type type)
+        void Damage(Harmony h, string? after, string before)
         {
-            Hook(type, nameof(CollectibleBehaviorWearable.GetStatModifiers), nameof(WearableStats));
-            Hook(type, nameof(CollectibleBehaviorWearable.GetFootStepSounds), nameof(ArmorSounds));
-            Hook(type, nameof(CollectibleBehaviorWearable.GetMaxWarmth), nameof(Warmth));
+            Hook(h, item, nameof(CollectibleObject.DamageItem), after, before);
+            if (wearable.Assembly.GetType("Vintagestory.GameContent.CollectibleBehaviorCombinedArmor") is {} armor)
+                Hook(h, armor, "DamageArmor", after, before);
         }
-        HookWearable(wearable);
-        Hook(wearable, nameof(CollectibleBehaviorWearable.ChangeCondition), nameof(AfterCondition), nameof(BeforeCondition));
-        Hook(typeof(ItemSlot), nameof(ItemSlot.GetStackDescription), nameof(Describe));
-        Hook(typeof(ItemSlot), nameof(ItemSlot.MarkDirty), nameof(Dirty));
-        if (wearable.Assembly.GetType("Vintagestory.GameContent.CollectibleBehaviorCombinedStats") is {} stats)
-            HookWearable(stats);
-        if (wearable.Assembly.GetType("Vintagestory.GameContent.CollectibleBehaviorCombinedArmor") is {} armor)
-            Hook(armor, "DamageArmor", nameof(AfterDamage), nameof(BeforeDamage));
+        void Wearable(Action<Type> patch)
+        {
+            patch(wearable);
+            if (wearable.Assembly.GetType("Vintagestory.GameContent.CollectibleBehaviorCombinedStats") is {} stats)
+                patch(stats);
+        }
+        groups.Install("deflection", h =>
+        {
+            IncomingHit.Patch(h);
+            Damage(h, null, nameof(IdentifyArmor));
+        });
+        groups.Install("heldparticles", h =>
+        {
+            var render = AccessTools.GetDeclaredMethods(typeof(EntityShapeRenderer))
+                .Single(m => m.Name=="RenderItem" && m.GetParameters().Length==5);
+            h.Patch(render,postfix:new HarmonyMethod(typeof(ItemHooks),nameof(AfterHeld)));
+        });
+        groups.Install("itemappearance", h => h.Patch(AccessTools.DeclaredMethod(item,nameof(CollectibleObject.OnBeforeRender)),
+            postfix:new HarmonyMethod(typeof(ItemHooks),nameof(AfterRenderInfo)) { priority=Priority.Last }));
+        groups.Install("lighting", EntityModifiers.PatchLighting);
+        groups.Install("oxygen", EntityModifiers.PatchOxygen);
+        groups.Install("stability", EntityModifiers.PatchStability);
+        groups.Install("smithing", SmithingSpeed.Patch);
+        groups.Install("stepping", Stepping.Patch);
+        groups.Install("climbing", Climbing.Patch);
+        groups.Install("fallgravity", FallGravity.Patch);
+        groups.Install("falldamage", h => h.Patch(AccessTools.DeclaredMethod(typeof(EntityBehaviorHealth), nameof(EntityBehaviorHealth.OnFallToGround)),
+            prefix: new HarmonyMethod(typeof(FallDamage), nameof(FallDamage.BeforeLanding))));
+        groups.Install("regeneration", h => h.Patch(AccessTools.DeclaredMethod(typeof(EntityBehaviorHealth), "ApplyRegenAndHunger"),
+            prefix: new HarmonyMethod(typeof(ItemHooks), nameof(BeforeRegen)),
+            finalizer: new HarmonyMethod(typeof(ItemHooks), nameof(AfterRegen))));
+        groups.Install("hotitems", h => h.Patch(AccessTools.DeclaredMethod(typeof(InventoryBase), nameof(InventoryBase.DropSlotIfHot)),
+            prefix: new HarmonyMethod(typeof(ItemHooks), nameof(BeforeDropSlotIfHot)) { priority = Priority.Last }));
+        // Resolve the private side accessor inside each dependent group. A changed field
+        // must never prevent unrelated hooks from initializing.
+        void StackGroup(string name, Action<Harmony> install) => groups.Install(name, h =>
+        {
+            _ = Api.Value;
+            install(h);
+        });
+        StackGroup("itemstats", h =>
+        {
+            Hook(h,item, nameof(CollectibleObject.GetAttackPower), nameof(Attack));
+            Hook(h,item, nameof(CollectibleObject.GetAttackRange), nameof(Range));
+            Hook(h,item, nameof(CollectibleObject.GetMiningSpeed), nameof(Mine));
+            Hook(h,item, nameof(CollectibleObject.GetToolTier), nameof(Tier));
+            Hook(h,item, nameof(CollectibleObject.GetMaxDurability), nameof(Maximum));
+            if (item.GetMethod("GetKnockbackStrength", [typeof(ItemStack)]) is {} knockback)
+                h.Patch(knockback, postfix:new HarmonyMethod(typeof(ItemHooks),nameof(Knockback)));
+        });
+        StackGroup("wearablestats", h => Wearable(type =>
+        {
+            Hook(h,type, nameof(CollectibleBehaviorWearable.GetStatModifiers), nameof(WearableStats));
+            Hook(h,type, nameof(CollectibleBehaviorWearable.GetMaxWarmth), nameof(Warmth));
+        }));
+        StackGroup("armorstep", h => Wearable(type =>
+            Hook(h,type, nameof(CollectibleBehaviorWearable.GetFootStepSounds), nameof(ArmorSounds))));
+        StackGroup("durability", h =>
+        {
+            Damage(h, nameof(AfterDamage), nameof(BeforeDamage));
+            Hook(h,wearable, nameof(CollectibleBehaviorWearable.ChangeCondition), nameof(AfterCondition), nameof(BeforeCondition));
+        });
+        groups.Install("tooltips", h => Hook(h,typeof(ItemSlot), nameof(ItemSlot.GetStackDescription), nameof(Describe)));
+        StackGroup("inventory", h => Hook(h,typeof(ItemSlot), nameof(ItemSlot.MarkDirty), nameof(Dirty)));
     }
+
+    private static void IdentifyArmor(ItemSlot __2) => IncomingHit.Wear(__2);
 
     private static void Describe(ItemSlot __instance, Vintagestory.API.Client.IClientWorldAccessor __0, ref string __result)
     {
@@ -123,7 +190,7 @@ internal sealed class ItemHooks : IDisposable
     private static ItemHooks? For(ItemStack? stack)
     {
         if (stack?.Attributes?.HasAttribute(EffectStorage.Key) != true || stack.Collectible == null) return null;
-        var hooks = Api(stack.Collectible)?.Side == EnumAppSide.Client ? client : server;
+        var hooks = Api.Value(stack.Collectible)?.Side == EnumAppSide.Client ? client : server;
         return hooks?.runtime?.Disabled == true ? null : hooks;
     }
 
@@ -239,7 +306,12 @@ internal sealed class ItemHooks : IDisposable
         {
             if (server == this) server = null;
             if (client == this) client = null;
-            if (server == null && client == null) new Harmony(Id).UnpatchAll(Id);
+            if (server == null && client == null)
+            {
+                Patches.Remove();
+                Patches = new();
+                ItemModifiers.ResetCache();
+            }
         }
     }
 }

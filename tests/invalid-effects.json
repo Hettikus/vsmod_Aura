@@ -1,0 +1,21 @@
+{
+  "unknown root": {"code":"test:x","durationMs":1,"operations":[{"type":"aura:modifyHealth","value":2}]},
+  "unknown builtin": {"code":"test:x","operations":[{"type":"aura:healNow"}]},
+  "extra parameter": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:modifyStat","stat":"example","value":1,"typo":1}]},
+  "period": {"code":"test:x","duration":{"type":"time","value":2,"unit":"ticks"},"operations":[{"type":"aura:emitLight"}]},
+  "trigger": {"code":"test:x","duration":{"type":"permanent"},"trigger":{"type":"interval","unit":"seconds","value":1,"missedExecution":"repeat"},"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "item stat": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:modifyItemStat","stat":"notAStat","value":1}]},
+  "exponent": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:modifyStat","stat":"walkspeed","value":1,"scaling":{"source":"altitude","exponent":0}}]},
+  "bad bound": {"code":"test:x","conditions":[{"any":[{"source":"light","min":"bright"}]}],"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "stacking": {"code":"test:x","duration":{"type":"permanent"},"stacking":{"buff":-1},"operations":[{"type":"aura:emitLight"}]},
+  "activation": {"code":"test:x","activation":{"location":"held"},"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "wearer": {"code":"test:coat","duration":{"type":"permanent"},"wearerEffects":[{"code":"test:bonus","duration":{"type":"permanent"},"operations":[{"type":"aura:stepUpSpeed","value":-1}]}]},
+  "sound": {"code":"test:x","presentation":{"onCast":[{"type":"aura:sound","sound":"test:sounds/bad.mp3"}]},"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "visual": {"code":"test:x","presentation":{"onCast":[{"type":"aura:tint","opacity":1.1}]},"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "hit chance": {"code":"test:x","trigger":{"type":"onHitReceived","chance":2},"duration":{"type":"permanent"},"operations":[{"type":"aura:deflect"}]},
+  "instant duration": {"code":"test:x","operations":[{"type":"aura:modifyStat","stat":"walkspeed","value":0.2}]},
+  "obsolete hot item flags": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:heatResistantHands","allowHolding":true}]},
+  "hold takes no parameters": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:heatResistHold","allowCrafting":true}]},
+  "craft takes no parameters": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:heatResistCraft","allowHolding":false}]},
+  "health duration": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:modifyHealth","value":1}]}
+}

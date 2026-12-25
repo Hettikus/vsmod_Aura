@@ -7,9 +7,15 @@
     <GameDir Condition="'$(GameDir)' == ''">$(MSBuildProjectDirectory)/../.refs/1.22.8/vintagestory</GameDir>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../examples/ProviderUsage.cs" />
+    <Compile Include="../examples/MinimalProvider/Stride.cs" />
+    <EmbeddedResource Include="../contracts/public-api-v1.txt" LogicalName="public-api-v1.txt" />
+    <EmbeddedResource Include="../contracts/save-v1.json" LogicalName="save-v1.json" />
+    <None Update="invalid-effects.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../assets/aura/**/*.json" CopyToOutputDirectory="PreserveNewest" Link="assets/aura/%(RecursiveDir)%(Filename)%(Extension)" />
     <None Include="../examples/hud/*.json" CopyToOutputDirectory="PreserveNewest" Link="hud/%(Filename)%(Extension)" />
     <None Include="../examples/specs/*.json" CopyToOutputDirectory="PreserveNewest" Link="specs/%(Filename)%(Extension)" />
+    <None Include="../examples/areas/*.json" CopyToOutputDirectory="PreserveNewest" Link="areas/%(Filename)%(Extension)" />
     <ProjectReference Include="../Aura.csproj" />
     <Reference Include="VintagestoryAPI" HintPath="$(GameDir)/VintagestoryAPI.dll" />
     <Reference Include="VSEssentials" HintPath="$(GameDir)/Mods/VSEssentials.dll" />

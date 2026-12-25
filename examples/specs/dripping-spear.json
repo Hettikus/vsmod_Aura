@@ -1,0 +1,27 @@
+{
+  "code": "example:dripping-spear",
+  "duration": { "type": "time", "value": 60, "unit": "seconds" },
+  "operations": [
+    { "type": "aura:modifyItemStat", "stat": "attackPower", "operation": "add", "value": 2 }
+  ],
+  "presentation": {
+    "whileActive": [
+      {
+        "type": "aura:particles",
+        "model": "cube",
+        "attachment": "item",
+        "anchor": "blade",
+        "distribution": "surface",
+        "face": "down",
+        "faceSpace": "world",
+        "quantity": [1, 3],
+        "interval": 0.15,
+        "color": "#FF6600",
+        "glow": 255,
+        "size": [0.08, 0.15],
+        "gravity": 0.6,
+        "lifetime": 0.8
+      }
+    ]
+  }
+}

@@ -8,7 +8,35 @@ using Vintagestory.GameContent;
 
 namespace Aura;
 
-internal sealed class StatusHud : HudElement
+// This stage runs after the held-item matrices are available, even with the GUI hidden.
+internal sealed class WorldPresentationRenderer(System.Func<long> now,System.Func<bool> paused,Action update) : IRenderer
+{
+    internal const EnumRenderStage Stage=EnumRenderStage.AfterBlit;
+    public double RenderOrder => 0.9;
+    public int RenderRange => 1;
+    internal bool Ready { get; private set; }
+    internal long Elapsed { get; private set; }
+    private long previous;
+
+    internal void Start()
+    {
+        previous=now();
+        Ready=true;
+    }
+
+    public void OnRenderFrame(float dt,EnumRenderStage stage)
+    {
+        if (!Ready || stage!=Stage) return;
+        long current=now();
+        if (!paused()) Elapsed+=Math.Max(0,current-previous);
+        previous=current;
+        update();
+    }
+
+    public void Dispose() => Ready=false;
+}
+
+internal sealed partial class StatusHud : HudElement
 {
     private const string FileName = "aura-hud.json";
     private readonly string path = Path.Combine(GamePaths.ModConfig, FileName);
@@ -17,16 +45,22 @@ internal sealed class StatusHud : HudElement
     private HudStatus[] items = [];
     private List<HudSlot> slots = [];
     private readonly Dictionary<string, (int Id, int Width, int Height)> icons = new();
+    private readonly Dictionary<(string Name, IconRegion Region), MeshRef?> regions = new();
     private readonly Dictionary<(string Text, int Size), LoadedTexture> labels = new();
     private readonly Dictionary<HudStatus, string> timers = new();
     private (int Width, double MapLeft, double Scale) geometry;
     internal HudConfig Config => config;
     internal long Elapsed => clock;
-    private long clock, lastFrame, received, lastSecond = -1;
+    private readonly WorldPresentationRenderer worldRenderer;
+    private long clock => worldRenderer.Elapsed;
+    private long received, lastSecond = -1, nextConfigCheck;
     private bool dirty = true, disposed;
 
     public StatusHud(ICoreClientAPI api) : base(api)
     {
+        worldRenderer=new(()=>api.ElapsedMilliseconds,()=>api.IsGamePaused,UpdateWorld);
+        api.Event.RegisterRenderer(worldRenderer,WorldPresentationRenderer.Stage,"aura-world-effects");
+        WatchVisuals();
         ReadConfig();
         api.Event.LevelFinalize += Open;
         api.Event.LeaveWorld += Leave;
@@ -41,7 +75,8 @@ internal sealed class StatusHud : HudElement
 
     private void Open()
     {
-        lastFrame = capi.World.ElapsedMilliseconds;
+        worldRenderer.Start();
+        tools.Load(capi);
         TryOpen(false);
     }
 
@@ -69,14 +104,18 @@ internal sealed class StatusHud : HudElement
             if (raw != null)
             {
                 bool changed = false;
-                foreach (string key in new[] { nameof(HudConfig.UseGameTime), nameof(HudConfig.ShowItemTooltips) })
-                {
-                    if (raw.TryGetValue(key, StringComparison.OrdinalIgnoreCase, out _)) continue;
-                    raw[key] = true;
-                    changed = true;
-                }
+                var defaults=JObject.FromObject(next);
+                foreach (string key in new[]{nameof(HudConfig.ShowEffectNotifications),nameof(HudConfig.EnableContinuousEffects),
+                    nameof(HudConfig.UseGameTime),nameof(HudConfig.ShowItemTooltips),nameof(HudConfig.ShowScreenEffects),
+                    nameof(HudConfig.ShowCastParticles),nameof(HudConfig.SoundVolume),nameof(HudConfig.ContinuousParticleBudget),nameof(HudConfig.ParticleLodStart)})
+                    if (!raw.TryGetValue(key,StringComparison.OrdinalIgnoreCase,out _))
+                    {
+                        raw[key] = defaults[key];
+                        changed = true;
+                    }
                 if (changed) capi.StoreModConfig(raw, FileName);
             }
+            ClearHover();
             config = next;
             dirty = true;
         }
@@ -87,7 +126,11 @@ internal sealed class StatusHud : HudElement
     internal void Receive(HudSnapshot snapshot)
     {
         if (disposed) return;
-        items = snapshot.Items ?? [];
+        ClearHover();
+        SetActive(snapshot);
+        var next = snapshot.Items ?? [];
+        NotifyChanges(next);
+        items = next;
         received = clock;
         lastSecond = -1;
         dirty = true;
@@ -115,12 +158,16 @@ internal sealed class StatusHud : HudElement
             var text = HudLayout.Timer(item.Paused ? duration : duration - (clock - received), rate)!;
             timers[item] = text;
         }
-        // Only retain text for the current minute and visible fallback initials.
+        // Only retain text for the current minute and fallback text.
         var needed = new HashSet<(string,int)>();
         foreach (var slot in slots)
         {
             if (timers.TryGetValue(slot.Status, out var time)) needed.Add((time,slot.TextSize));
-            needed.Add((Initials(slot.Status.Code),slot.TextSize));
+            if (slot.Status.Charges is int charges) needed.Add((charges.ToString(),slot.TextSize));
+            long left = slot.Status.CooldownLeft(clock - received);
+            if (left > 0)
+                needed.Add((Math.Ceiling(left / 1000d).ToString(),slot.TextSize));
+            needed.Add(("?",slot.TextSize));
         }
         foreach (var key in labels.Keys.Where(k => !needed.Contains(k)).ToArray())
         {
@@ -129,15 +176,22 @@ internal sealed class StatusHud : HudElement
         }
     }
 
+    private void UpdateWorld()
+    {
+        if (clock>=nextConfigCheck)
+        {
+            nextConfigCheck=clock+1000;
+            if (File.GetLastWriteTimeUtc(path)!=lastWrite) ReadConfig();
+        }
+        UpdateContinuous();
+        UpdateCastParticles();
+    }
+
     public override void OnRenderGUI(float deltaTime)
     {
-        if (disposed) return;
-        long now = capi.World.ElapsedMilliseconds;
-        if (!capi.IsGamePaused) clock += Math.Max(0, now - lastFrame);
-        lastFrame = now;
+        if (disposed || capi.HideGuis) return;
         long second = (clock - received) / 1000;
         bool tick = second != lastSecond;
-        if (tick && File.GetLastWriteTimeUtc(path) != lastWrite) ReadConfig();
         int width = capi.Render.FrameWidth;
         double scale = RuntimeEnv.GUIScale;
         double mapLeft = MapLeft(width);
@@ -154,30 +208,51 @@ internal sealed class StatusHud : HudElement
             lastSecond = second;
             UpdateTimers();
         }
-        if (capi.HideGuis || slots.Count == 0) return;
+        DrawContinuousScreens();
+        DrawCastScreens();
+        if (slots.Count == 0) { ClearHover(); return; }
         foreach (var slot in slots)
         {
             var icon = Icon(slot.Status.Icon);
+            var region = slot.Status.IconUV;
+            MeshRef? mesh = null;
+            if (icon.Id <= 0 || (region != null &&
+                (mesh = RegionMesh(slot.Status.Icon!, region, icon.Width, icon.Height)) == null))
+            {
+                icon = Icon(FallbackIcon);
+                region = null;
+            }
             if (icon.Id > 0)
             {
-                var (w,h) = HudLayout.Fit(icon.Width,icon.Height,slot.Size);
-                capi.Render.Render2DTexture(icon.Id, (float)(slot.X+(slot.Size-w)/2),
-                    (float)(slot.Y+(slot.Size-h)/2), (float)w, (float)h);
+                var (w,h) = HudLayout.Fit(region?.Width ?? icon.Width, region?.Height ?? icon.Height, slot.Size);
+                float x = (float)(slot.X+(slot.Size-w)/2), y = (float)(slot.Y+(slot.Size-h)/2);
+                if (mesh == null) capi.Render.Render2DTexture(icon.Id, x, y, (float)w, (float)h);
+                else capi.Render.Render2DTexture(mesh, icon.Id, x, y, (float)w, (float)h);
             }
             else
             {
                 capi.Render.RenderRectangle((float)slot.X,(float)slot.Y,50,slot.Size,slot.Size,-1);
-                Text(Initials(slot.Status.Code),slot,slot.Y,slot.Size);
+                Text("?",slot,slot.Y,slot.Size);
+            }
+            long left = slot.Status.CooldownLeft(clock - received);
+            if (left > 0)
+            {
+                float height = slot.Size * Math.Min(1f, (float)left / Math.Max(1, slot.Status.CooldownMs));
+                capi.Render.RenderRectangle((float)slot.X,(float)(slot.Y + slot.Size - height),51,slot.Size,height,unchecked((int)0x99000000));
+                Text(Math.Ceiling(left / 1000d).ToString(),slot,slot.Y + slot.Size * 0.25,Math.Max(1,slot.Size / 2));
+            }
+            if (slot.Status.Charges is int charges)
+            {
+                int badgeWidth = Math.Max(1,slot.Size / 2);
+                Text(charges.ToString(),slot with { X = slot.X + slot.Size - badgeWidth, Size = badgeWidth },
+                    slot.Y,Math.Max(1,slot.Size / 3));
             }
             if (timers.TryGetValue(slot.Status,out var label)) Text(label,slot,slot.Y+slot.Size,slot.TextHeight);
         }
+        DrawHover(second,scale);
     }
 
-    private static string Initials(string code)
-    {
-        string local = code[(code.IndexOf(':')+1)..];
-        return local[..Math.Min(2,local.Length)].ToUpperInvariant();
-    }
+    internal const string FallbackIcon = "aura:textures/effects/question.png";
 
     private void Text(string text, HudSlot slot, double top, int height)
     {
@@ -215,8 +290,21 @@ internal sealed class StatusHud : HudElement
         }
     }
 
+    private MeshRef? RegionMesh(string name, IconRegion region, int width, int height)
+    {
+        var key = (name, region);
+        if (regions.TryGetValue(key, out var cached)) return cached;
+        try { return regions[key] = capi.Render.UploadMesh(region.Quad(width, height)); }
+        catch (Exception ex)
+        {
+            capi.Logger.Warning("[Aura] Cannot display icon region on {0}: {1}", name, ex.Message);
+            return regions[key] = null;
+        }
+    }
+
     private void ClearText()
     {
+        ClearHover();
         foreach (var texture in labels.Values) texture.Dispose();
         labels.Clear();
     }
@@ -224,14 +312,27 @@ internal sealed class StatusHud : HudElement
     private void Invalidate()
     {
         ClearText();
+        foreach (var mesh in regions.Values) mesh?.Dispose();
+        regions.Clear();
         icons.Clear();
+        appearances.Clear();
+        if (!disposed && worldRenderer.Ready) tools.Load(capi);
+        foreach (var mask in masks.Values) mask.Dispose();
+        masks.Clear();
         dirty = true;
     }
 
     private void Leave()
     {
+        worldRenderer.Dispose();
         if (IsOpened()) TryClose();
         items = [];
+        receivedBaseline = false;
+        overlays.Clear();
+        streams.Clear();
+        planes.Clear();
+        ClearActive();
+        ClearSounds();
         slots.Clear();
         timers.Clear();
         Invalidate();
@@ -245,6 +346,8 @@ internal sealed class StatusHud : HudElement
         capi.Event.LeaveWorld -= Leave;
         capi.Event.ReloadTextures -= Invalidate;
         capi.Event.UnregisterEventBusListener(OnSettings);
+        capi.Event.UnregisterRenderer(worldRenderer,WorldPresentationRenderer.Stage);
+        UnwatchVisuals();
         Leave();
         base.Dispose();
     }

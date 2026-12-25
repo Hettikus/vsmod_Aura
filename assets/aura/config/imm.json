@@ -5,10 +5,24 @@
     "ConfigSource": "ModConfig",
     "ConfigSide": "Client",
     "Settings": [
-      { "Type": "Boolean", "Label": "aura:item-tooltips", "Description": "aura:item-tooltips-help", "Map": "ShowItemTooltips" },
-      { "Type": "Boolean", "Label": "aura:game-time", "Description": "aura:game-time-help", "Map": "UseGameTime" },
-      { "Type": "String", "Label": "aura:buff-tags", "Description": "aura:buff-help", "Map": "Filters.Buffs" },
-      { "Type": "String", "Label": "aura:debuff-tags", "Description": "aura:debuff-help", "Map": "Filters.Debuffs" }
+      {"Type": "Boolean", "Label": "aura:game-time", "Description": "aura:game-time-help", "Map": "UseGameTime"},
+      {"Type": "String", "Label": "aura:buff-tags", "Description": "aura:buff-help", "Map": "Filters.Buffs"},
+      {"Type": "String", "Label": "aura:debuff-tags", "Description": "aura:debuff-help", "Map": "Filters.Debuffs"},
+      {"Type": "Boolean", "Label": "aura:notifications", "Description": "aura:notifications-help", "Map": "ShowEffectNotifications"},
+      {"Type": "Boolean", "Label": "aura:item-tooltips", "Description": "aura:item-tooltips-help", "Map": "ShowItemTooltips"}
+    ]
+  }, {
+    "ConfigFile": "aura-hud.json",
+    "ConfigLabel": "aura:visuals",
+    "ConfigSource": "ModConfig",
+    "ConfigSide": "Client",
+    "Settings": [
+      {"Type": "Boolean", "Label": "aura:screen-effects", "Description": "aura:screen-effects-help", "Map": "ShowScreenEffects"},
+      {"Type": "Boolean", "Label": "aura:cast-particles", "Description": "aura:cast-particles-help", "Map": "ShowCastParticles"},
+      {"Type": "Boolean", "Label": "aura:continuous", "Description": "aura:continuous-help", "Map": "EnableContinuousEffects"},
+      {"Type": "Slider", "Label": "aura:particle-budget", "Description": "aura:particle-budget-help", "Map": "ContinuousParticleBudget", "Min": 0, "Max": 2048, "Step": 16},
+      {"Type": "Slider", "Label": "aura:lod-start", "Description": "aura:lod-start-help", "Map": "ParticleLodStart", "Min": 1, "Max": 128, "Step": 1},
+      {"Type": "Slider", "Label": "aura:sound-volume", "Description": "aura:sound-volume-help", "Map": "SoundVolume", "Min": 0, "Max": 100, "Step": 1}
     ]
   }, {
     "ConfigFile": "aura-server.json",
@@ -16,10 +30,38 @@
     "ConfigSource": "ModConfig",
     "ConfigSide": "Server",
     "Settings": [
-      { "Type": "Boolean", "Label": "aura:polling", "Description": "aura:polling-help", "Map": "EnablePollingEffects" },
-      { "Type": "Boolean", "Label": "aura:properties", "Description": "aura:properties-help", "Map": "EnableEntityPropertyEffects" },
-      { "Type": "Boolean", "Label": "aura:testing", "Description": "aura:testing-help", "Map": "EnableTestingCommands" },
-      { "Type": "Boolean", "Label": "aura:timing", "Description": "aura:timing-help", "Map": "EnableTimingDiagnostics" }
+      {"Type": "Boolean", "Label": "aura:polling", "Description": "aura:polling-help", "Map": "EnablePollingEffects"},
+      {"Type": "String", "Label": "aura:defer-watched", "Description": "aura:defer-watched-help", "Map": "DeferredWatchedAttributes"},
+      {"Type": "Boolean", "Label": "aura:defer-external", "Description": "aura:defer-external-help", "Map": "DeferExternalNotifications"},
+      {"Type": "Slider", "Label": "aura:nearby-range", "Description": "aura:nearby-range-help", "Map": "NearbyRange", "Min": 1, "Max": 256, "Step": 1},
+      {"Type": "Boolean", "Label": "aura:properties", "Description": "aura:properties-help", "Map": "EnableEntityPropertyEffects"}
+    ]
+  }, {
+    "ConfigFile": "aura-server.json",
+    "ConfigLabel": "aura:movement",
+    "ConfigSource": "ModConfig",
+    "ConfigSide": "Server",
+    "Settings": [
+      {"Type": "Boolean", "Label": "aura:stepping", "Description": "aura:stepping-help", "Map": "EnableSteppingEffects"},
+      {"Type": "Boolean", "Label": "aura:climbing", "Description": "aura:climbing-help", "Map": "EnableClimbingEffects"},
+      {"Type": "String", "Label": "aura:wall-exclusions", "Description": "aura:wall-exclusions-help", "Map": "WallClimbingExclusions"},
+      {"Type": "Boolean", "Label": "aura:velocity-fall-damage", "Description": "aura:velocity-fall-damage-help", "Map": "EnableVelocityFallDamage"},
+      {"Type": "Boolean", "Label": "aura:action-speed", "Description": "aura:action-speed-help", "Map": "EnableActionSpeedEffects"}
+    ]
+  }, {
+    "ConfigFile": "aura-server.json",
+    "ConfigLabel": "aura:debug-section",
+    "ConfigSource": "ModConfig",
+    "ConfigSide": "Server",
+    "Settings": [
+      {"Type": "Boolean", "Label": "aura:testing", "Description": "aura:testing-help", "Map": "EnableTestingCommands"},
+      {"Type": "Boolean", "Label": "aura:reports", "Description": "aura:reports-help", "Map": "EnableDetailedApplicationReports"},
+      {"Type": "Boolean", "Label": "aura:patches", "Description": "aura:patches-help", "Map": "EnablePatchDiagnostics"},
+      {"Type": "Boolean", "Label": "aura:timing", "Description": "aura:timing-help", "Map": "EnableTimingDiagnostics"},
+      {"Type": "Boolean", "Label": "aura:watched-profile", "Description": "aura:watched-profile-help", "Map": "EnableWatchedAttributeDiagnostics"},
+      {"Type": "Boolean", "Label": "aura:watched-entities", "Description": "aura:watched-entities-help", "Map": "WatchedAttributeIncludeNonPlayers"},
+      {"Type": "Slider", "Label": "aura:watched-threshold", "Description": "aura:watched-threshold-help", "Map": "WatchedAttributeThreshold", "Min": 0, "Max": 1000, "Step": 1},
+      {"Type": "Slider", "Label": "aura:watched-interval", "Description": "aura:watched-interval-help", "Map": "WatchedAttributeReportInterval", "Min": 1, "Max": 3600, "Step": 1}
     ]
   }]
 }

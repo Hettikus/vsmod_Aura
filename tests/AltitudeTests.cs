@@ -105,6 +105,23 @@ internal static class AltitudeTests
         check(effects.Schedule.First==now+2000 && Near(player.Stats.GetBlended("miningSpeedMul"),1.5),
             "respawn immediately samples the new height");
         effects.Detach(player);
+        player.Pos.Y=201;
+        effects.Apply(player,mine,"lower",1,true);
+        player.Pos.Y=356;
+        effects.Apply(player,high,"upper",1,true);
+        player.Pos.Y=201;
+        Tick(now+2000);
+        check(Near(player.Stats.GetBlended("walkspeed"),1) && effects.Positions.Count==1,
+            "returning to previous height corrects mid-interval grant");
+        player.Pos.X+=64;
+        reads=0;
+        Tick(now+2000);
+        check(reads==0,"horizontal chunk crossing skips altitude work");
+        player.Pos.Dimension++;
+        Tick(now+2000);
+        check(reads==1,"dimension changes refresh altitude at same height");
+        effects.Detach(player);
+        check(effects.Positions.Count==0 && effects.Schedule.First==null, "detach releases player tracker");
         sea=0;
         effects.Apply(host,mine,"invalid",1,false);
         check(Near(Mining(),1),"invalid sea level stays neutral");

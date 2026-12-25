@@ -50,7 +50,13 @@ internal sealed partial class Effects
 {
     internal int Cleanse(Entity host, CleanseOperation request)
     {
-        if (Disabled || !active.TryGetValue(host, out var map)) return 0;
+        var victims = CleanseCandidates(host, request);
+        return victims.Length == 0 ? 0 : RemoveBatch(victims, "cleansed");
+    }
+
+    private Effect[] CleanseCandidates(Entity host, CleanseOperation request)
+    {
+        if (Disabled || !active.TryGetValue(host, out var map)) return [];
         long now = clock();
         var candidates = map.Values.Where(e => e.Enabled && !e.Expired(now) &&
             (e.Definition.Spec.Dispellable ?? (!e.Grant && e.Timer.End.HasValue)) &&
@@ -60,7 +66,6 @@ internal sealed partial class Effects
         if (request.Count is int count)
             candidates = candidates.OrderBy(e => e.Count == 0)
                 .ThenBy(e => e.Remaining(now) ?? long.MaxValue).Take(count);
-        var victims = candidates.ToArray();
-        return victims.Length == 0 ? 0 : RemoveBatch(victims, "cleansed");
+        return candidates.ToArray();
     }
 }

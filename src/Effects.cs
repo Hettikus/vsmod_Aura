@@ -1,15 +1,20 @@
 using Vintagestory.API.Common.Entities;
 using Vintagestory.API.Datastructures;
 
+using static Aura.EffectApplicationResult;
+
 namespace Aura;
 
 public sealed record EffectStatus(string Id, string Code, string Source, int Tier, bool Enabled,
     long? RemainingMs, IReadOnlyList<string> Tags, string? Icon)
 {
+    public int? RemainingCharges { get; init; }
+    public long CooldownRemainingMs { get; init; }
     public required EffectSpec Spec { get; init; }
     public float MagnitudeFactor { get; init; } = 1;
     public double DurationRate { get; init; } = 1;
     public long? BaseRemainingMs { get; init; }
+    public string? PatchFailure { get; init; }
     public bool IsImmuneSuppressed { get; init; }
     public bool IsPaused { get; init; }
     public bool IsSuppressed => Enabled && StackCount == 0 && RemainingMs != 0;
@@ -24,6 +29,7 @@ internal sealed class Effect
 {
     internal required Definition Definition;
     internal required string Id;
+    internal bool Transient;
     internal required string Source;
     internal required int Tier;
     internal required bool Enabled;
@@ -31,8 +37,11 @@ internal sealed class Effect
     internal EffectOrigin? Origin;
     internal float? MaxHealthSnapshot;
     internal bool Reserved;
+    internal int? FailedConditionIndex;
     internal string? Cycle;
     internal Response Response = Response.Normal;
+    internal object? ResponseVersion;
+    internal Response CachedResponse;
     internal double Rate = 1;
     // Fraction of the final rounded-up millisecond that is outside the budget.
     internal double Rounding;
@@ -46,6 +55,9 @@ internal sealed class Effect
     }
     internal bool SetRate(double rate, long now)
     {
+#if AURA_PROFILE
+        using var phaseProbe = new PhaseProbe.Scope(Phase.Rate);
+#endif
         if (Link != null) rate = 1;
         if (Rate == rate) return false;
         long anchor = PausedAt ?? now;
@@ -69,11 +81,16 @@ internal sealed class Effect
     internal long Displaced;
     internal StorageLink? Link;
     internal List<Action>? Listeners;
+    internal Dictionary<MovementModifier,double>? MovementValues;
+    internal Dictionary<ActionSpeed,double>? ActionValues;
     internal Dictionary<ModifyEntityProperty,double>? PropertyValues;
     internal Dictionary<string,float>? ScaledValues;
     internal required TimerState Timer;
     internal required Entity Host;
     internal required Action<long> Wake;
+    internal HitBudget? Budget;
+    internal int? ChargesLeft => Definition.Hit?.Charges - Budget?.Spent;
+    internal long CooldownLeft(long now) => Math.Max(0, (Budget?.Until ?? 0) - (PausedAt ?? now));
     internal long? PausedAt;
     internal bool Expired(long now) => Timer.End <= (PausedAt ?? now);
     internal long? Remaining(long now) => Timer.End is long end ? Math.Max(0, end - (PausedAt ?? now)) : null;
@@ -81,7 +98,8 @@ internal sealed class Effect
 
     internal EffectStatus Snapshot(long now) => new(Id, Definition.Code, Source, Tier, Enabled,
         Remaining(now), Array.AsReadOnly(Definition.Tags), Definition.Icon)
-        { MagnitudeFactor = Response.Magnitude, DurationRate = Rate, IsImmuneSuppressed = Response.Immune,
+        { RemainingCharges = ChargesLeft, CooldownRemainingMs = CooldownLeft(now),
+            PatchFailure = Definition.PatchFailure, MagnitudeFactor = Response.Magnitude, DurationRate = Rate, IsImmuneSuppressed = Response.Immune,
             BaseRemainingMs = Rate == 1 && Rounding == 0 ? Remaining(now) : BaseRemaining(now) is double ms ? CeilMs(ms) : null,
             Spec = Definition.Spec, IsPaused = PausedAt != null, IsGrant = Grant, Origin = Origin, StackCount = Count, StackLimit = Limit };
 
@@ -90,7 +108,7 @@ internal sealed class Effect
         for (int i = 0; i < Definition.Operations.Length; i++)
         {
             try { step(Definition.Operations[i], new(Host, $"aura-{Id}-{i}", Tier) {
-                MagnitudeFactor = Response.Magnitude, Stack = Link?.Stack, MaxHealthSnapshot = MaxHealthSnapshot,
+                MagnitudeFactor = Response.Magnitude, Equipment = Link?.Wearer == true, Stack = Link?.Stack, MaxHealthSnapshot = MaxHealthSnapshot,
                 ScaledValues = Definition.Operations[i] is ModifyStat { Scale: not null } ? ScaledValues ??= new() : null,
                 Origin = Origin, StackCount = Count, StackLimit = Limit }); }
             catch (Exception ex) { error(ex); }
@@ -102,6 +120,7 @@ internal sealed class Effect
         var row = new TreeAttribute();
         if (Origin != null) row["origin"] = Origin.Save();
         if (MaxHealthSnapshot is float hp) row.SetFloat("maxHp", hp);
+        if (Link?.Wearer != true) Budget?.Write(row);
         row.SetString("code", Definition.Code);
         row.SetString("spec", Definition.Spec.Json);
         if (Definition.Spec.PersistThroughDeath) row.SetBool("persistThroughDeath", true);
@@ -131,6 +150,8 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
     Action<Exception> error, Action<EffectChange> notify, Action rearm)
 {
     internal readonly Schedule Schedule = new();
+    // Membership follows the definition. Eligibility depends on the current stacking pass.
+    private readonly Dictionary<Entity, List<Effect>> stackProviders = new();
     private readonly Dictionary<Entity, Dictionary<string, Effect>> active = new();
     internal EntityModifiers Modifiers { get; } = new();
 
@@ -153,7 +174,7 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
         if (host.Attributes.GetTreeAttribute(EffectStorage.Key) is {} passive &&
             (Disabled || passive.GetLong("generation") != Generation))
             host.Attributes.RemoveAttribute(EffectStorage.Key);
-        if (Root(host) is { } root && (Disabled || root.GetLong("generation") != Generation))
+        if (Root(host) is { } root && SaveFormat.Readable(root) && (Disabled || root.GetLong("generation") != Generation))
             host.Attributes.RemoveAttribute("aura");
     }
 
@@ -187,25 +208,33 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
     }
 
     private static bool Allowed(Entity host, Definition definition) =>
+        SupportsTarget(host, definition) && !TargetExcluded(host, definition);
+
+    private static bool TargetExcluded(Entity host, Definition definition) =>
+        definition.Exclusions.Length != 0 &&
+        host.Api.EntityTagRegistry.SlowEnumerateTagNames(host.Tags).Intersect(definition.Exclusions).Any();
+
+    private static bool SupportsTarget(Entity host, Definition definition) =>
+        (definition.Hit == null || host.GetBehavior<Vintagestory.GameContent.EntityBehaviorHealth>() != null) &&
         (!definition.HasProperties || host.Properties != null) &&
         (!definition.Operations.Any(op => op is TemporalStabilityDrain) ||
             (host is Vintagestory.API.Common.EntityPlayer && host.GetBehavior<Vintagestory.GameContent.EntityBehaviorTemporalStabilityAffected>() != null)) &&
-        (host is Vintagestory.API.Common.EntityPlayer || !definition.Operations.Any(op => op is NightVision or NightVisionProsequor or HeatResistantHands)) &&
+        (host is Vintagestory.API.Common.EntityPlayer || !definition.Operations.Any(op => op is NightVision or NightVisionProsequor or HotItemPermission or WallClimbing or ActionSpeed)) &&
         (!definition.Operations.Any(op => op is HealthPulse or ModifyMaxHealth or NaturalRegenMultiplier) ||
             host.GetBehavior<Vintagestory.GameContent.EntityBehaviorHealth>() is { MaxHealth: > 0 }) &&
         (!definition.Operations.Any(op => op is OxygenDeprivation) ||
             host.GetBehavior<Vintagestory.GameContent.EntityBehaviorBreathe>() != null) &&
-        definition.Operations.OfType<Protection>().All(op => op.Supports(host)) &&
-        (definition.Exclusions.Length == 0 ||
-        !host.Api.EntityTagRegistry.SlowEnumerateTagNames(host.Tags).Intersect(definition.Exclusions).Any());
+        definition.Operations.OfType<Protection>().All(op => op.Supports(host));
 
     private static ITreeAttribute? Root(Entity host) => host.Attributes.GetTreeAttribute("aura");
-    private static ITreeAttribute? Rows(Entity host) => Root(host)?.GetTreeAttribute("instances");
+    private static ITreeAttribute? Rows(Entity host) =>
+        Root(host) is {} root && SaveFormat.Readable(root) ? root.GetTreeAttribute("instances") : null;
 
     private void Store(Effect effect)
     {
+        if (effect.Transient) return;
         var root = effect.Host.Attributes.GetOrAddTreeAttribute("aura");
-        root.SetInt("schemaVersion", 1);
+        root.SetInt("schemaVersion", SaveFormat.EntityVersion);
         root.SetLong("generation", Generation);
         root.GetOrAddTreeAttribute("instances")[effect.Id] = effect.Save();
     }
@@ -217,6 +246,7 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
             effect.MaxHealthSnapshot ??= effect.Host.GetBehavior<Vintagestory.GameContent.EntityBehaviorHealth>()!.MaxHealth;
         if (effect.CommandId == 0) effect.CommandId = ++commandSequence;
         map.Add(effect.Id, effect);
+        if (effect.Definition.StackLimits.Length != 0) TrackStackProvider(effect);
         Bind(effect, effect.Link);
         effect.Wake = now => Dispatch(effect, now);
         WatchConditions(effect);
@@ -228,6 +258,7 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
         if (effect.Count > 0 && !effect.Definition.PollConditions) UnwatchAltitude(effect);
         if (effect.Listeners != null)
         {
+            CancelDeferredScale(effect);
             foreach (var listener in effect.Listeners) effect.Host.WatchedAttributes.UnregisterListener(listener);
             effect.Listeners = null;
         }
@@ -237,6 +268,8 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
     {
         UnwatchScaling(effect);
         effect.PropertyValues = null;
+        effect.ActionValues = null;
+        effect.MovementValues = null;
         if (effect.Count > 0) effect.Run((op, ctx) => op.Deactivate(ctx), error);
         effect.ScaledValues = null;
         effect.Count = 0;
@@ -260,21 +293,35 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
     internal int Limit(Entity host, string code) =>
         Capacity(host, code, new(null, 0, "refresh"), Participants(host));
 
+    private void TrackStackProvider(Effect effect)
+    {
+        if (!stackProviders.TryGetValue(effect.Host, out var providers))
+            stackProviders.Add(effect.Host, providers = new());
+        providers.Add(effect);
+    }
+
+    private void UntrackStackProvider(Effect effect)
+    {
+        var providers = stackProviders[effect.Host];
+        providers.Remove(effect);
+        if (providers.Count == 0) stackProviders.Remove(effect.Host);
+    }
+
     private long Bonus(Entity host, string code, bool byTag, IEnumerable<Effect>? candidates = null)
     {
         long total = 0;
         if (bonuses.TryGetValue(host, out var modifiers))
             foreach (var (key, bonus) in modifiers)
                 if (key.ByTag == byTag && key.Code == code) total += bonus;
-        if (active.TryGetValue(host, out var map))
+        if (stackProviders.TryGetValue(host, out var providers))
         {
             long now = clock();
-            foreach (var e in map.Values)
+            foreach (var e in providers)
             {
                 if (!e.Enabled || !e.MeetsConditions || e.Expired(now)) continue;
                 if (!(candidates?.Contains(e) ?? e.Count > 0)) continue;
-                foreach (var op in e.Definition.Operations)
-                    if (op is ModifyStackLimit modifier && modifier.ByTag == byTag && modifier.Code == code) total += modifier.Bonus(e.Tier);
+                foreach (var modifier in e.Definition.StackLimits)
+                    if (modifier.ByTag == byTag && modifier.Code == code) total += modifier.Bonus(e.Tier);
             }
         }
         return total;
@@ -298,13 +345,14 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
         return true;
     }
 
-    private void Commit(Effect effect, string reason)
+    private ApplicationChanges Commit(Effect effect, string reason, bool details = false)
     {
         Store(effect);
         Schedule.Set(effect.Wake, effect.Due);
-        Balance(effect.Host, effect);
+        var changes = Balance(effect.Host, effect, detailed: details);
         rearm();
         if (Present(effect)) notify(new(effect.Host, reason, effect.Snapshot(clock())));
+        return changes;
     }
 
     private void Dispatch(Effect effect, long now)
@@ -332,40 +380,71 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
     private static string? SavedId(Entity host, string source) =>
         Rows(host)?.FirstOrDefault(pair => (pair.Value as ITreeAttribute)?.GetString("source") == source).Key;
 
-    internal bool Apply(Entity host, Definition def, string source, int tier, bool grant,
-        EffectOrigin? origin = null, StorageLink? link = null)
+    private static bool RestoringGrant(Entity host, Definition def, string source, int tier, bool grant) =>
+        grant && SavedId(host, source) is string id && Rows(host)?.GetTreeAttribute(id) is {} row &&
+        row.GetBool("grant") && row.GetInt("tier") == tier && row.GetString("spec") == def.Spec.Json;
+
+    internal EffectApplicationResult Apply(Entity host, Definition def, string source, int tier, bool grant,
+        EffectOrigin? origin = null, StorageLink? link = null, bool transient = false, bool details = false)
     {
-        if (Disabled || def.IsItem || (def.Wear != null && link == null) ||
-            (link?.Stack == null && def.NeedsStack)) return false;
+        details |= DetailedReports;
+        if (Disabled) return Reject(ApplicationFailure.Disabled);
+        if (def.IsItem) return Reject(ApplicationFailure.InvalidTarget);
+        if ((def.Wear != null && link == null) || (link?.Stack == null && def.NeedsStack))
+            return Reject(ApplicationFailure.InvalidHost);
         DiscardInvalid(host);
-        if (string.IsNullOrWhiteSpace(source) || tier < 0 ||
-            Root(host) is { } stored && stored.GetInt("schemaVersion") != 1) return false;
+        if (string.IsNullOrWhiteSpace(source)) return Reject(ApplicationFailure.InvalidSource);
+        if (tier < 0 || (!grant && tier == 0)) return Reject(ApplicationFailure.InvalidTier);
+        if (Root(host) is { } stored && !SaveFormat.Readable(stored))
+            return Reject(ApplicationFailure.InvalidStorage);
         if (grant && tier == 0)
         {
-            if (SavedId(host, source) is not string id) return true;
+            if (SavedId(host, source) is not string id) return Accept(ApplicationOutcome.Unchanged);
             var existing = Rows(host)!.GetTreeAttribute(id)!;
-            return existing.GetBool("grant") && existing.GetString("code") == def.Code && Remove(host, source);
+            return existing.GetBool("grant") && existing.GetString("code") == def.Code && Remove(host, source)
+                ? Accept(ApplicationOutcome.Removed, id) : Reject(ApplicationFailure.SourceConflict);
         }
-        if (tier == 0 || (grant && def.Lifetime != null) || !Allowed(host, def)) return false;
+        if (def.PatchFailure != null && !RestoringGrant(host, def, source, tier, grant))
+            return Reject(ApplicationFailure.Unavailable);
+        if (grant && def.Lifetime != null) return Reject(ApplicationFailure.InvalidGrant);
+        if (!SupportsTarget(host, def)) return Reject(ApplicationFailure.InvalidTarget);
+        if (TargetExcluded(host, def)) return Reject(ApplicationFailure.TargetExcluded);
         var operation = def.Operations[0];
         if (!Definition.IsInstant(operation))
-            return ApplyIndependent(host, def, source, tier, grant, origin, link);
-        if (grant || !Passes(def, host, link?.Stack, def.PollConditions ? new() : null)) return false;
-        var response = Incoming(host, def);
-        if (response.Immune) return false;
-        if (operation is CleanseOperation cleanse)
+            return ApplyIndependent(host, def, source, tier, grant, origin, link, transient, details);
+        if (grant) return Reject(ApplicationFailure.InvalidGrant);
+        EnvironmentSample? sample = def.PollConditions ? new() : null;
+        if (def.ExternalKeys.Length > 0)
         {
-            if (Cleanse(host, cleanse) == 0) return false;
+            sample!.External = new(catalog, host, error);
+            sample.External.Acquire(def.ExternalKeys, false);
+        }
+        if (FailedCondition(def, host, link?.Stack, sample) is int index)
+            return Reject(ApplicationFailure.ConditionsFailed, details: details, condition: index);
+        var response = Incoming(host, def);
+        if (response.Immune) return Reject(ApplicationFailure.Immune);
+        if (operation is ModifyWatchedAttribute write)
+        {
+            if (!write.TryApply(host, response.Magnitude)) return Reject(ApplicationFailure.OperationRejected);
+        }
+        else if (operation is Teleport teleport)
+        {
+            if (!teleport.TryApply(host)) return Reject(ApplicationFailure.DestinationUnavailable);
+        }
+        else if (operation is CleanseOperation cleanse)
+        {
+            if (Cleanse(host, cleanse) == 0) return Reject(ApplicationFailure.NoApplicableEffect);
         }
         else
         {
             var instant = (IInstantOperation)operation;
-            if (!instant.CanApply(host)) return false;
+            if (!instant.CanApply(host))
+                return Reject(ApplicationFailure.OperationRejected, (instant as IInstantRejectionReason)?.GetRejectionReason(host));
             instant.ApplyOnce(host, response.Magnitude);
         }
         notify(new(host, "instant", new(Guid.NewGuid().ToString("N"), def.Code, source, tier,
             false, 0, Array.AsReadOnly(def.Tags), def.Icon) { Spec = def.Spec, Origin = origin, MagnitudeFactor = response.Magnitude }));
-        return true;
+        return Accept(ApplicationOutcome.Executed);
     }
 
     internal bool Enable(Entity host, string source, bool enabled)
@@ -385,17 +464,25 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
         return true;
     }
 
-    internal bool Remove(Entity host, string source, string reason = "removed")
+    internal int RemoveMatching(Entity host, Func<Effect, bool> match, bool includeExpired = false)
     {
+        if (!active.TryGetValue(host, out var map)) return 0;
+        long now = clock();
+        var matches = map.Values.Where(e => (includeExpired || !e.Expired(now)) && match(e)).ToArray();
+        return matches.Length == 0 ? 0 : RemoveBatch(matches, "removed");
+    }
+
+    internal bool Remove(Entity host, string source) => RemoveBySource(host, source) > 0;
+
+    internal int RemoveBySource(Entity host, string source)
+    {
+        if (string.IsNullOrWhiteSpace(source)) return 0;
         var matches = active.GetValueOrDefault(host)?.Values.Where(e => e.Source == source).ToArray() ?? [];
-        if (matches.Length == 0)
-        {
-            if (SavedId(host, source) is not string saved) return false;
-            Rows(host)!.RemoveAttribute(saved);
-            return true;
-        }
-        RemoveBatch(matches, reason);
-        return true;
+        if (matches.Length != 0) return RemoveBatch(matches, "removed");
+        // Grants remain in the save until their provider confirms or withdraws them after load.
+        if (SavedId(host, source) is not string saved) return 0;
+        Rows(host)!.RemoveAttribute(saved);
+        return 1;
     }
 
     internal bool RemoveInstance(Entity host, string id, string reason = "removed")
@@ -410,6 +497,8 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
         var host = effect.Host;
         var map = active[host];
         map.Remove(effect.Id);
+        if (effect.Definition.Defenses.Length != 0) defenseGraphs.Remove(host);
+        if (effect.Definition.StackLimits.Length != 0) UntrackStackProvider(effect);
         if (map.Count == 0) active.Remove(host);
         Rows(host)?.RemoveAttribute(effect.Id);
         var snapshot = effect.Snapshot(clock());
@@ -458,7 +547,7 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
                     else entry.SetLong("end", checked(deadline + elapsed));
                 }
         }
-        if (Disabled || active.ContainsKey(host) || Root(host) is not { } root || root.GetInt("schemaVersion") != 1 ||
+        if (Disabled || active.ContainsKey(host) || Root(host) is not { } root || !SaveFormat.Readable(root) ||
             Rows(host) is not { } rows) return;
         long now = clock();
         long shift = player ? now - root.GetLong("checkpoint", now) : 0;
@@ -473,6 +562,8 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
                 long? pausedAt = Read("pausedAt");
                 var timer = new TimerState(Read("duration"), Read("end"), Read("interval"), Read("next"))
                     .Shift(pausedAt.HasValue ? now - pausedAt.Value : shift);
+                if (row.TryGetLong("cooldownUntil") is long until && until > 0)
+                    row.SetLong("cooldownUntil", until + (pausedAt.HasValue ? now - pausedAt.Value : shift));
                 if (pausedAt != null)
                 {
                     if (host.Alive) { row.RemoveAttribute("pausedAt"); pausedAt = null; }
@@ -486,12 +577,13 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
                 if (row.GetString("spec") is not string json) { rows.RemoveAttribute(id); continue; }
                 if (row.GetBool("grant") || row.GetString("source") is not string source) continue;
                 var def = catalog.Compile(EffectSpec.Parse(json));
-                if (def.Code != row.GetString("code") || !Allowed(host, def) ||
+                if (def.IsItem || def.Code != row.GetString("code") || !Allowed(host, def) ||
                     Definition.IsInstant(def.Operations[0]) ||
                     timer.Interval <= 0 || timer.Interval.HasValue != timer.Next.HasValue ||
                     timer.Interval.HasValue != def.Interval.HasValue || timer.End.HasValue != timer.Duration.HasValue) continue;
                 Add(new Effect
                 {
+                    Budget = HitBudget.Load(def, row, null, calendar),
                     Host = host, Definition = def, Id = id, Source = source, Tier = row.GetInt("tier"),
                     Rate = row.GetDouble("durationRate", 1), Rounding = row.GetDouble("rounding"),
                     Enabled = true, Grant = false, Timer = timer, PausedAt = pausedAt, Wake = null!, Displaced = row.GetLong("displaced"),
@@ -508,10 +600,18 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
     internal void Detach(Entity host)
     {
         Modifiers.Sync(host, []);
+        ActiveLayer.Publish(host, []);
+        Stepping.Publish(host);
+        Climbing.Clear(host);
+        FallGravity.Publish(host);
+        if (host is Vintagestory.API.Common.EntityPlayer) SmithingSpeed.Publish(host, 1);
+        reactions.Remove(host);
         bonuses.Remove(host);
         if (propertyStates.Remove(host, out var state)) state.Resolve(host, null);
         else PropertyOverrides.ClearSaved(host);
         if (!active.Remove(host, out var map)) return;
+        stackProviders.Remove(host);
+        defenseGraphs.Remove(host);
         foreach (var effect in map.Values) { Bind(effect, null); Stop(effect); }
         rearm();
     }

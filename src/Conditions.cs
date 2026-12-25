@@ -9,10 +9,12 @@ namespace Aura;
 // Per recipient, never on a shared definition. New branches read lazily on first use.
 internal sealed class EnvironmentSample
 {
+    internal ExternalValues? External;
     private readonly Dictionary<string, double> numbers = new();
     private string? liquid;
     internal void Reset() { numbers.Clear(); liquid = null; }
     internal double Read(NumericInput input, Entity host) =>
+        input.Source == "external" ? input.ExternalValue(External) :
         numbers.TryGetValue(input.Source, out double n) ? n : numbers[input.Source] = input.Value(host, null);
 
     internal string? Liquid(Entity host)
@@ -43,6 +45,10 @@ internal sealed class Condition
     private Condition[] children = [];
     internal Condition[] Children => children;
     internal bool FromStack { get; private init; }
+    internal IEnumerable<string> ExternalKeys => children.Length > 0 ?
+        children.SelectMany(c => c.ExternalKeys) : input?.ExternalKeys ?? [];
+    internal bool UsesAltitude => input?.Source == "altitude" || children.Any(c => c.UsesAltitude);
+    internal bool Environmental => Polled && (children.Length == 0 ? input?.Source is not ("altitude" or "external") : children.Any(c => c.Environmental));
     internal bool Polled { get; private init; }
     internal string[] WatchKeys { get; private init; } = [];
 
@@ -56,13 +62,13 @@ internal sealed class Condition
     internal static Condition[] Read(JToken? token, IAuraOperation[] ops)
     {
         if (token == null) return [];
-        if (token is not JArray rows) throw new ArgumentException("Expected a conditions array");
+        if (token is not JArray rows) throw AuraValidationException.At(token, "A conditions array");
         return rows.Select(row => Parse(row, ops, 0)).ToArray();
     }
 
     private static double Bound(JToken? value, double fallback) => value == null ? fallback :
         value.Type is JTokenType.Float or JTokenType.Integer && double.IsFinite((double)value)
-        ? (double)value : throw new ArgumentException("Expected a finite condition bound");
+        ? (double)value : throw AuraValidationException.At(value, "A finite condition bound");
 
     private static string[] Codes(JToken? token)
     {
@@ -75,6 +81,13 @@ internal sealed class Condition
 
     private static Condition Parse(JToken row, IAuraOperation[] ops, int depth)
     {
+        try { return ParseCore(row, ops, depth); }
+        catch (Exception ex) when (AuraValidationException.IsInput(ex) && ex is not AuraValidationException)
+        { throw AuraValidationException.At(row, ex.Message, ex); }
+    }
+
+    private static Condition ParseCore(JToken row, IAuraOperation[] ops, int depth)
+    {
         if (row is not JObject obj || depth > 16) throw new ArgumentException("Invalid or overly nested condition");
         if (obj["any"] != null || obj["all"] != null)
         {
@@ -84,14 +97,14 @@ internal sealed class Condition
             return new() { children = parts, any = obj["any"] != null, FromStack = parts.Any(c => c.FromStack),
                 Polled = parts.Any(c => c.Polled), WatchKeys = parts.SelectMany(c => c.WatchKeys).Distinct().ToArray() };
         }
-        if (obj["source"]?.Type != JTokenType.String) throw new ArgumentException("Expected a condition source");
+        if (obj["source"]?.Type != JTokenType.String) throw AuraValidationException.ForField(obj, "source", "Expected a condition source");
         string source = (string)obj["source"]!;
-        if (obj["negate"] is { Type: not JTokenType.Boolean }) throw new ArgumentException("Expected boolean negate");
+        if (obj["negate"] is { Type: not JTokenType.Boolean }) throw AuraValidationException.ForField(obj, "negate", "Expected boolean negate");
         bool negate = (bool?)obj["negate"] ?? false;
         if (source is "underwater" or "trait" or "characterClass")
         {
             bool water = source == "underwater";
-            if (ops[0] is IItemOperation || obj["value"]?.Type != JTokenType.Boolean ||
+            if ((ops.Length == 0 || ops[0] is IItemOperation) || obj["value"]?.Type != JTokenType.Boolean ||
                 obj.Properties().Any(p => p.Name is not ("source" or "value" or "negate") && p.Name != (water ? "liquids" : "key")))
                 throw new ArgumentException("Expected a boolean condition for an entity");
             return new() { source = source, expected = (bool)obj["value"]! != negate, Polled = water,
@@ -111,8 +124,8 @@ internal sealed class Condition
         var c = new Condition { input = input, comparison = comparison, negate = negate, FromStack = input.FromStack, Polled = input.Polled,
             WatchKeys = input.WatchKeys, min = Bound(obj["min"], double.NegativeInfinity),
             max = Bound(obj["max"], double.PositiveInfinity) };
-        if (c.min > c.max) throw new ArgumentException("Invalid condition range");
-        if (ops[0] is IItemOperation && (!c.FromStack || (input.Source == "durability" &&
+        if (c.min > c.max) throw AuraValidationException.ForField(obj, "max", "A maximum greater than or equal to min");
+        if ((ops.Length == 0 || ops[0] is IItemOperation) && (!c.FromStack || (input.Source == "durability" &&
             ops.OfType<ModifyItemStat>().Any(op => op.Stat == "maxDurability"))))
             throw new ArgumentException("Item conditions require item inputs and cannot depend on their own max durability");
         return c;
@@ -162,21 +175,28 @@ internal sealed class Condition
 
 internal sealed partial class Effects
 {
-    private static bool Passes(Definition def, Entity host, ItemStack? stack, EnvironmentSample? sample)
+    private static int? FailedCondition(Definition def, Entity host, ItemStack? stack, EnvironmentSample? sample)
     {
-        foreach (var c in def.Conditions)
-            if (!c.Test(host, stack, sample)) return false;
-        return true;
+        for (int i = 0; i < def.Conditions.Length; i++)
+            if (!def.Conditions[i].Test(host, stack, sample)) return i;
+        return null;
     }
+
+    private bool OperationsEnabled(Definition def) => !def.SwitchableOnly ||
+        (propertiesEnabled && def.HasProperties) || (actionSpeedEnabled && def.HasActionSpeed) ||
+        (steppingEnabled && def.HasStepping) || (climbingEnabled && def.HasClimbing);
 
     private void WatchConditions(Effect effect)
     {
-        effect.MeetsConditions = propertiesEnabled || !effect.Definition.PropertiesOnly;
+        effect.FailedConditionIndex = null;
+        effect.MeetsConditions = effect.Definition.PatchFailure == null && OperationsEnabled(effect.Definition);
         if (!effect.MeetsConditions) return;
         if (!effect.Enabled || effect.Definition.Conditions.Length == 0) return;
-        effect.Environment = pollingEnabled && effect.Definition.PollConditions ? new() : null;
-        effect.MeetsConditions = Passes(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment);
         if (effect.Definition.PollConditions) WatchAltitude(effect);
+        effect.Environment = pollingEnabled && effect.Definition.PollConditions
+            ? new() { External = altitudes[effect.Host].External } : null;
+        effect.FailedConditionIndex = FailedCondition(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment);
+        effect.MeetsConditions = effect.FailedConditionIndex == null;
         foreach (var key in effect.Definition.Conditions.SelectMany(c => c.WatchKeys).Distinct())
         {
             Action listener = () => Recheck(effect);
@@ -195,9 +215,10 @@ internal sealed partial class Effects
 
     private void Recheck(Effect effect, bool refresh = false, EnvironmentSample? sample = null)
     {
-        if ((!propertiesEnabled && effect.Definition.PropertiesOnly) || !effect.Enabled || !Present(effect) || effect.Expired(clock())) return;
+        if (effect.Definition.PatchFailure != null || !OperationsEnabled(effect.Definition) || !effect.Enabled || !Present(effect) || effect.Expired(clock())) return;
         if (refresh) effect.Environment = sample;
-        bool pass = Passes(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment);
+        effect.FailedConditionIndex = FailedCondition(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment);
+        bool pass = effect.FailedConditionIndex == null;
         if (pass == effect.MeetsConditions) return;
         effect.MeetsConditions = pass;
         // An operation can change its own input during activation (e.g. warming).

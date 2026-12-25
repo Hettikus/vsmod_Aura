@@ -14,7 +14,7 @@ internal sealed record WearDuration(double Value, bool Fraction)
         if (settings.Count != 2 || token?.Type is not (JTokenType.Integer or JTokenType.Float) ||
             !double.IsFinite((double)token) || (double)token <= 0 ||
             (fraction ? (double)token > 1 : token.Type != JTokenType.Integer || (double)token > int.MaxValue))
-            throw new ArgumentException("Durability requires positive integer value or fraction in (0,1]");
+            throw AuraValidationException.ForField(settings, fraction ? "fraction" : "value", "Durability requires positive integer value or fraction in (0,1]");
         return new((double)token, fraction);
     }
 
@@ -50,22 +50,25 @@ internal sealed class ModifyItemStat : IItemOperation
     public void Configure(JObject settings, bool periodic)
     {
         Stat = (string?)settings["stat"] ?? "";
-        if (periodic || !Wearable(Stat) && Stat is not ("attackPower" or "warmth" or "durabilityLoss" or "attackRange" or
-            "miningSpeed" or "toolTier" or "knockbackStrength" or "maxDurability") ||
-            settings.Properties().Any(p => p.Name is not ("type" or "stat" or "operation" or "value" or "scaling")))
+        if (!Wearable(Stat) && Stat is not ("attackPower" or "warmth" or "durabilityLoss" or "attackRange" or
+            "miningSpeed" or "toolTier" or "knockbackStrength" or "maxDurability"))
+            throw AuraValidationException.ForField(settings, "stat", "A supported item stat");
+        if (periodic || settings.Properties().Any(p => p.Name is not ("type" or "stat" or "operation" or "value" or "scaling")))
             throw new ArgumentException("Invalid continuous item modifier");
         multiply = ((string?)settings["operation"] ?? "add") switch
         {
-            "add" => false, "multiply" => true, _ => throw new ArgumentException("Expected add or multiply")
+            "add" => false, "multiply" => true, _ => throw AuraValidationException.ForField(settings, "operation", "Expected add or multiply")
         };
-        Definition.Number(settings["value"]);
+        Definition.Number(settings, "value");
         value = (double)settings["value"]!;
         if (Stat == "durabilityLoss" && (!multiply || value < 0))
-            throw new ArgumentException("durabilityLoss requires a nonnegative multiplier");
+            throw AuraValidationException.ForField(settings, multiply ? "value" : "operation", "durabilityLoss requires a nonnegative multiplier");
         scale = Scaling.Read(settings["scaling"]);
         if (scale is { FromStack: false } || (Stat == "maxDurability" && scale?.Source == "durability"))
-            throw new ArgumentException("Item modifiers require item sources, maximum durability cannot scale with itself");
+            throw AuraValidationException.ForField((JObject)settings["scaling"]!, "source", "An item source independent of the modified maximum durability");
     }
+
+    internal double Preview(ItemStack stack) => Apply(stack, multiply ? 1 : 0);
 
     internal double Apply(ItemStack stack, double input)
     {
@@ -79,7 +82,8 @@ internal sealed class ModifyItemStat : IItemOperation
 // Rows are immutable with respect to their spec. Never key rolled data by item or effect code.
 internal static class ItemModifiers
 {
-    private sealed record Cached(long From, long? Until, (IItemOperation Op, Condition[] Conditions)[] Operations);
+    private sealed record Cached(ItemCandidate[] Wearers, Definition[] Visuals, long From, long? Until, (IItemOperation Op, Condition[] Conditions)[] Operations);
+    internal static void ResetCache() => cache.Clear();
     internal static void Invalidate(ITreeAttribute rows) => cache.Remove(rows);
     private static readonly ConditionalWeakTable<ITreeAttribute, Cached> cache = new();
     private static readonly Catalog builtins = CreateCatalog();
@@ -98,7 +102,7 @@ internal static class ItemModifiers
         try
         {
             var spec = EffectSpec.Parse(json);
-            def = builtins.Compile(spec);
+            def = builtins.Compile(spec, itemSnapshot: true);
         }
         catch (Exception ex) when (ex is ArgumentException or Newtonsoft.Json.JsonException or
             InvalidOperationException or InvalidCastException or OverflowException or FormatException) { }
@@ -136,11 +140,14 @@ internal static class ItemModifiers
             entry = Resolve(root, rows, now);
             cache.AddOrUpdate(rows, entry);
         }
-        return new(stack, entry.Operations);
+        return new(stack, entry.Operations, entry.Visuals, entry.Wearers);
     }
 
-    internal readonly struct Snapshot(ItemStack stack, (IItemOperation Op, Condition[] Conditions)[] operations)
+    internal readonly struct Snapshot(ItemStack stack, (IItemOperation Op, Condition[] Conditions)[] operations, Definition[] visuals, ItemCandidate[] wearers)
     {
+        internal ReadOnlySpan<ItemCandidate> Wearers => wearers;
+        internal ReadOnlySpan<Definition> Visuals => visuals;
+
         public bool Silent()
         {
             if (operations != null)
@@ -149,7 +156,7 @@ internal static class ItemModifiers
             return false;
         }
 
-        private bool Passes(Condition[] conditions)
+        internal bool Passes(Condition[] conditions)
         {
             foreach (var condition in conditions)
                 if (!condition.Test(null, stack)) return false;
@@ -167,19 +174,38 @@ internal static class ItemModifiers
         }
     }
 
+    internal static List<ItemCandidate> Candidates(ITreeAttribute root, ITreeAttribute rows, long now, bool includeUnavailable = false)
+    {
+        List<ItemCandidate> result = [];
+        foreach (var pair in rows.Where(p => p.Value is ITreeAttribute r &&
+            r.GetBool("item") && r.GetBool("enabled") && !Expired(root, r, now))
+            .OrderByDescending(p => ((ITreeAttribute)p.Value).GetLong("order")))
+        {
+            var row = (ITreeAttribute)pair.Value;
+            if (Read(row) is { IsItem: true } def && (includeUnavailable || def.PatchFailure == null))
+                result.Add(new(pair.Key, def, row.HasAttribute("end") || row.HasAttribute("wearEnd")));
+        }
+        return result;
+    }
+
+    internal static HashSet<string> Select(IEnumerable<ItemCandidate> items)
+    {
+        List<Definition> chosen = [];
+        HashSet<string> ids = [];
+        foreach (var item in items)
+            if (Fits(chosen, item.Def)) { chosen.Add(item.Def); ids.Add(item.Id); }
+        return ids;
+    }
+
     private static Cached Resolve(ITreeAttribute root, ITreeAttribute rows, long now)
     {
-        long? until = null;
-        var chosen = new List<Definition>();
-        foreach (var row in rows.Select(p => p.Value).OfType<ITreeAttribute>()
-            .Where(r => r.GetBool("item") && r.GetBool("enabled") && !Expired(root, r, now))
-            .OrderByDescending(r => r.GetLong("order")))
-        {
-            if (row.TryGetLong("end") is long end && (until == null || end < until)) until = end;
-            if (Read(row) is { IsItem: true } def && Fits(chosen, def)) chosen.Add(def);
-        }
+        var items = Candidates(root, rows, now);
+        var selected = Select(items);
+        long? until = items.Select(i => rows.GetTreeAttribute(i.Id)!.TryGetLong("end")).Min();
+        var chosen = items.Where(i => selected.Contains(i.Id)).Select(i => i.Def).ToList();
         chosen.Reverse();
-        return new(now, until, chosen.SelectMany(d => d.Operations.Cast<IItemOperation>().Select(op => (op, d.Conditions))).ToArray());
+        return new(items.Where(i => selected.Contains(i.Id) && i.Def.WearerEffects.Length > 0).ToArray(),
+            chosen.Where(d=>d.Spec.Continuous.Length>0).ToArray(),now, until, chosen.SelectMany(d => d.Operations.Cast<IItemOperation>().Select(op => (op, d.Conditions))).ToArray());
     }
 
     internal static int AdjustWear(ITreeAttribute root, int amount, double multiplier)

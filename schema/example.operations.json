@@ -1,0 +1,11 @@
+{
+  "example:restoreHealth": {
+    "type": "object",
+    "required": ["type", "amount"],
+    "additionalProperties": false,
+    "properties": {
+      "type": { "const": "example:restoreHealth" },
+      "amount": { "type": "integer", "description": "Health points restored by the provider." }
+    }
+  }
+}

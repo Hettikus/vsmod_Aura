@@ -10,8 +10,18 @@ internal sealed class NumericInput
 {
     internal string Source { get; }
     internal bool FromStack => Source is "stackAttribute" or "collectibleAttribute" or "durability";
-    internal bool Polled => Source is "altitude" or "light" or "sunlight" or "daylight" or "blockLight" or "maxLight" or "temperature" or "hourOfDay" or "month" or "dayOfYear";
+    internal bool Polled => Source is "external" or "altitude" or "light" or "sunlight" or "daylight" or "blockLight" or "maxLight" or "temperature" or "hourOfDay" or "month" or "dayOfYear";
     internal string[] WatchKeys { get; } = [];
+
+    internal string[] ExternalKeys { get; } = [];
+    internal double ExternalValue(ExternalValues? values)
+    {
+        if (values == null) return double.NaN;
+        double n = values.Get(ExternalKeys[0]);
+        if (ExternalKeys.Length == 1) return n;
+        double divisor = values.Get(ExternalKeys[1]);
+        return divisor > 0 ? n / divisor : double.NaN;
+    }
 
     private readonly string[]? key;
     private readonly string[]? relativeTo;
@@ -21,18 +31,27 @@ internal sealed class NumericInput
     {
         Source = source;
         if (path == null) return;
-        key = Parse(path);
-        relativeTo = divisor == null ? null : Parse(divisor);
+        if (source == "external")
+        {
+            if (!Catalog.ValidSource(path) || (divisor != null && !Catalog.ValidSource(divisor)))
+                throw new ArgumentException("External keys require behavior:Property");
+            ExternalKeys = divisor == null ? [path] : [path, divisor];
+            return;
+        }
+        key = ParsePath(path);
+        relativeTo = divisor == null ? null : ParsePath(divisor);
         percentage = percent;
         if (source == "watchedAttribute")
         {
             if (key[0] == "stats" || relativeTo?[0] == "stats")
                 throw new ArgumentException("The watched stats tree is reserved");
+            if (key[0] is SmithingSpeed.Key or Stepping.Key or Climbing.Key or Climbing.SpeedKey or FallGravity.Key || relativeTo?[0] is SmithingSpeed.Key or Stepping.Key or Climbing.Key or Climbing.SpeedKey or FallGravity.Key)
+                throw new ArgumentException("Resolved movement and smithing modifiers cannot be used as an effect input");
             WatchKeys = relativeTo != null && relativeTo[0] != key[0] ? [key[0], relativeTo[0]] : [key[0]];
         }
     }
 
-    private static string[] Parse(string path)
+    internal static string[] ParsePath(string path)
     {
         var segments = path.Split('.');
         if (segments.Any(string.IsNullOrWhiteSpace))
@@ -42,18 +61,28 @@ internal sealed class NumericInput
 
     internal static NumericInput Read(JObject obj, bool condition)
     {
-        if (obj["source"]?.Type != JTokenType.String) throw new ArgumentException("Expected numeric source");
+        if (obj["source"]?.Type != JTokenType.String) throw AuraValidationException.ForField(obj, "source", "Expected numeric source");
         string source = (string)obj["source"]!;
-        if (source is "watchedAttribute" or "entityAttribute" or "stackAttribute" or "collectibleAttribute")
+        if (source is "external" or "watchedAttribute" or "entityAttribute" or "stackAttribute" or "collectibleAttribute")
         {
             if (obj["key"]?.Type != JTokenType.String || obj["relativeTo"] is { Type: not JTokenType.String })
-                throw new ArgumentException("Expected a key path and optional relativeTo path");
-            return new(source, (string)obj["key"]!, (string?)obj["relativeTo"]);
+                throw AuraValidationException.ForField(obj, obj["key"]?.Type != JTokenType.String ? "key" : "relativeTo", "A numeric input path");
+            try { return new(source, (string)obj["key"]!, (string?)obj["relativeTo"]); }
+            catch (ArgumentException ex)
+            {
+                if (obj["relativeTo"] != null)
+                {
+                    try { _ = new NumericInput(source, (string)obj["key"]!); }
+                    catch (ArgumentException) { throw AuraValidationException.ForField(obj, "key", ex.Message); }
+                    throw AuraValidationException.ForField(obj, "relativeTo", ex.Message);
+                }
+                throw AuraValidationException.ForField(obj, "key", ex.Message);
+            }
         }
         if (obj["key"] != null || obj["relativeTo"] != null)
-            throw new ArgumentException("Only attribute inputs accept key and relativeTo");
+            throw AuraValidationException.At((obj["key"] ?? obj["relativeTo"])!, "Only attribute and external inputs accept key and relativeTo");
         if (source is "durability" or "altitude") return new(source);
-        if (!condition) throw new ArgumentException("Unknown scaling source");
+        if (!condition) throw AuraValidationException.ForField(obj, "source", "A supported scaling source");
         return source switch
         {
             "healthPercent" => new("watchedAttribute", "health.currenthealth", "health.maxhealth", true),
@@ -61,7 +90,7 @@ internal sealed class NumericInput
             "temporalStability" => new("watchedAttribute", source),
             "bodyTemperature" => new("watchedAttribute", "bodyTemp.bodytemp"),
             "light" or "sunlight" or "daylight" or "blockLight" or "maxLight" or "temperature" or "hourOfDay" or "month" or "dayOfYear" => new(source),
-            _ => throw new ArgumentException("Unknown condition source")
+            _ => throw AuraValidationException.ForField(obj, "source", "A supported condition source")
         };
     }
 

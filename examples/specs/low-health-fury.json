@@ -1,0 +1,20 @@
+{
+  "code": "example:low-health-fury",
+  "duration": { "type": "permanent" },
+  "operations": [
+    {
+      "type": "aura:modifyStat",
+      "stat": "meleeWeaponsDamage",
+      "operation": "add",
+      "value": 0.5,
+      "scaling": {
+        "source": "watchedAttribute",
+        "key": "health.currenthealth",
+        "relativeTo": "health.maxhealth",
+        "zeroEffectAt": 1,
+        "fullEffectAt": 0,
+        "exponent": 2
+      }
+    }
+  ]
+}

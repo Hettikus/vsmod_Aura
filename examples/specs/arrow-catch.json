@@ -1,0 +1,20 @@
+{
+  "code": "example:arrow-catch",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "conditions": [{ "source": "saturationPercent", "max": 25 }],
+  "charges": 5,
+  "trigger": {
+    "type": "onHitReceived",
+    "attackType": "projectile",
+    "chance": 0.5,
+    "cooldown": { "value": 10, "unit": "seconds" }
+  },
+  "operations": [{ "type": "aura:deflect" }],
+  "presentation": {
+    "onTrigger": [
+      { "type": "aura:particles", "shape": "burst", "model": "cube", "quantity": 12,
+        "color": "#CAF4FF", "size": [0.1, 0.2], "lifetime": [0.2, 0.5], "speed": 1.5 }
+    ]
+  }
+}

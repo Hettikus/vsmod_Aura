@@ -29,6 +29,11 @@ internal static class TooltipTests
         var root = stack.Attributes.GetTreeAttribute(EffectStorage.Key)!;
         var rows = root.GetTreeAttribute("effects")!;
         string Show(long generation=0) => ItemTooltips.Append("Vanilla",root,generation,now,config,new(30,24,30,360),Localize);
+        storage.Add("light",EffectSpec.Parse(Sample("default-light")));
+        check(Show().Contains("HSV 0, 0, 10"),"tooltip includes default light");
+        storage.Set(new("light",EffectSpec.Parse(Sample("stacking-light"))));
+        check(Show().Contains("+ HSV 7, 7, 7"),"tooltip distinguishes additive light");
+        storage.Remove("light");
         string first = Show();
         check(config.ShowItemTooltips && first.StartsWith("Vanilla") && first.Contains("Flexibility") &&
             first.Contains("Walking speed ×0.75") && first.Contains("Durability loss ×1.3") &&
@@ -84,6 +89,23 @@ internal static class TooltipTests
             !Show().Contains("Walking speed") && Show().Contains("Wear remaining"),"provider titles and operation replacements preserve metadata");
         root.SetDouble("wear",100);
         check(Show()=="Vanilla","spent wear hidden");
+        var coating = JObject.Parse(Sample("deflecting-armor"));
+        coating["duration"] = JObject.Parse("{type:'durability',fraction:0.1}");
+        var children = (JArray)coating["wearerEffects"]!;
+        children.Insert(0,JToken.Parse(Sample("talent")));
+        storage.Add("guard",new(coating));
+        var guard = rows.GetTreeAttribute("guard")!;
+        check(Show().Contains("Armor deflection · Charges 3") && Show().Contains("Wear remaining 100") &&
+            !guard.HasAttribute("hit1"),"new coating shows wear and full charges without modifying the stack");
+        guard.GetOrAddTreeAttribute("hit1").SetInt("spent",2);
+        storage.RecordLoss(13);
+        labels["example:aura-description-deflecting-armor"]="Custom guard";
+        check(Show().Contains("Custom guard") && Show().Contains("Armor deflection · Charges 1") &&
+            Show().Contains("Wear remaining 87"),"localized tooltip preserves independent charge and wear counters");
+        guard.GetTreeAttribute("hit1")!.SetInt("spent",3);
+        check(Show().Contains("Armor deflection · Charges 0") && Show().Contains("Wear remaining 87"),
+            "exhausted reaction shows zero while coating remains");
+        storage.Remove("guard");
         var test=rows.GetOrAddTreeAttribute("test");
         test.SetString("spec","{");
         check(Show()=="Vanilla","malformed record ignored");

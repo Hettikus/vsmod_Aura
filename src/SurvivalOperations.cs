@@ -12,11 +12,11 @@ internal abstract class PercentChange : IInstantOperation
 
     public virtual void Configure(JObject settings, bool periodic)
     {
-        float percent = Definition.Number(settings["percent"]);
+        float percent = Definition.Number(settings, "percent");
         if (periodic || percent == 0 || Math.Abs(percent) > 100 ||
             settings.Properties().Any(p => p.Name is not ("type" or "percent") &&
                 !(this is ModifyHealthPercent && p.Name == "damageTypes")))
-            throw new ArgumentException("Expected an instant signed percent from -100 to 100, excluding zero");
+            throw AuraValidationException.ForField(settings, "percent", "Expected an instant signed percent from -100 to 100, excluding zero");
         Fraction = percent / 100f;
     }
 
@@ -36,7 +36,7 @@ internal static class HealthChange
     {
         if (settings["damageTypes"] is not {} token) return null;
         if (amount >= 0 || token is not JArray { Count: > 0 } names)
-            throw new ArgumentException("damageTypes requires negative HP and a nonempty array");
+            throw AuraValidationException.At(token, "A nonempty damageTypes array with negative HP");
         var types = DamageModifier.ParseTypes(names);
         if (types.Count == 0 || types.Contains(EnumDamageType.Heal))
             throw new ArgumentException("Specify a supported damage type and exclude Heal");
@@ -61,10 +61,10 @@ internal sealed class ModifyHealth : IInstantOperation
     private EnumDamageType[]? types;
     public void Configure(JObject settings, bool periodic)
     {
-        amount = Definition.Number(settings["value"]);
+        amount = Definition.Number(settings, "value");
         types = HealthChange.ParseDamageTypes(settings, amount);
         if (settings.Count != (types == null ? 2 : 3) || amount == 0 || periodic)
-            throw new ArgumentException("Expected a nonzero signed HP value");
+            throw AuraValidationException.ForField(settings, "value", "Expected a nonzero signed HP value");
     }
 
     public bool CanApply(Entity host) => HealthChange.CanApply(host, amount);
@@ -122,12 +122,12 @@ internal abstract class Protection : IAuraOperation
     }
 
     internal abstract bool Supports(Entity host);
-    protected abstract Action Subscribe(Entity host, float magnitude);
+    protected abstract Action Subscribe(Entity host, float magnitude, bool equipment);
 
     public void Activate(EffectContext context)
     {
         if (!subscriptions.ContainsKey(context.Key))
-            subscriptions.Add(context.Key, Subscribe(context.Host, context.MagnitudeFactor));
+            subscriptions.Add(context.Key, Subscribe(context.Host, context.MagnitudeFactor, context.Equipment));
     }
 
     public void Deactivate(EffectContext context)
@@ -198,7 +198,7 @@ internal sealed class WaterBreathing : Protection
         if (!breath.HasAir && Submerged(host)) breath.HasAir = true;
     }
 
-    protected override Action Subscribe(Entity host, float magnitude)
+    protected override Action Subscribe(Entity host, float magnitude, bool equipment)
     {
         var breath = host.GetBehavior<EntityBehaviorBreathe>()!;
         void Supply() => SupplyAir(host, breath);
@@ -221,7 +221,7 @@ internal sealed class PreventFreezing : Protection
     internal static float FilterCold(float damage, DamageSource source) =>
         source.Source == EnumDamageSource.Weather && source.Type == EnumDamageType.Frost ? 0 : damage;
 
-    protected override Action Subscribe(Entity host, float magnitude)
+    protected override Action Subscribe(Entity host, float magnitude, bool equipment)
     {
         var temperature = host.GetBehavior<EntityBehaviorBodyTemperature>()!;
         var health = host.GetBehavior<EntityBehaviorHealth>();
@@ -250,9 +250,9 @@ internal class ModifyMaxHealth : IAuraOperation
 
     public void Configure(JObject settings, bool periodic)
     {
-        amount = Definition.Number(settings[Percentage ? "percent" : "value"]);
+        amount = Definition.Number(settings, Percentage ? "percent" : "value");
         if (settings.Count != 2 || periodic || amount <= 0)
-            throw new ArgumentException("Expected a positive continuous max HP bonus");
+            throw AuraValidationException.ForField(settings, Percentage ? "percent" : "value", "A positive continuous max HP bonus");
     }
 
     public void Activate(EffectContext context)

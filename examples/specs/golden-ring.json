@@ -1,0 +1,22 @@
+{
+  "code": "example:golden-ring",
+  "operations": [{ "type": "aura:modifyHealth", "value": 4 }],
+  "presentation": {
+    "onCast": [
+      {
+        "type": "aura:particles",
+        "shape": "ring",
+        "model": "quad",
+        "position": "feet",
+        "quantity": [40, 64],
+        "radius": [0.7, 0.9],
+        "offset": { "y": [0.2, 0.6] },
+        "velocity": { "y": 0.8 },
+        "color": "#FFD700",
+        "glow": 255,
+        "size": [0.1, 0.3],
+        "lifetime": 1.5
+      }
+    ]
+  }
+}

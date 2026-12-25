@@ -40,7 +40,7 @@ internal sealed class ModifyEntityProperty : IAuraOperation
         if (periodic || settings.Properties().Any(p => p.Name is not
             ("type" or "property" or "operation" or "value" or "valueByTier" or "scaling")) ||
             !PropertyField.Fields.TryGetValue((string?)settings["property"] ?? "", out var field))
-            throw new ArgumentException("Expected a continuous entity property modifier with a supported property");
+            throw AuraValidationException.ForField(settings, "property", "Expected a continuous entity property modifier with a supported property");
         Field = field;
         string operation = (string?)settings["operation"] ?? (field.Boolean ? "set" : "add");
         if (field.Boolean ? operation != "set" || settings["scaling"] != null : operation is not ("add" or "multiply"))
@@ -51,7 +51,7 @@ internal sealed class ModifyEntityProperty : IAuraOperation
         {
             if (field.Boolean)
             {
-                if (token?.Type != JTokenType.Boolean) throw new ArgumentException("Expected a boolean property value");
+                if (token?.Type != JTokenType.Boolean) throw AuraValidationException.At(token ?? settings, "A boolean property value");
                 return (bool)token ? 1 : 0;
             }
             Definition.Number(token);
@@ -275,22 +275,29 @@ internal sealed partial class Effects
     {
         if (propertiesEnabled == enabled) return;
         propertiesEnabled = enabled;
+        RefreshSwitch(e => e.HasProperties);
+    }
+
+    private void RefreshSwitch(System.Func<Definition,bool> affectedBySwitch)
+    {
         foreach (var (host,map) in active.ToArray())
         {
             bool affected = false;
             foreach (var e in map.Values)
             {
-                if (!e.Enabled || !e.Definition.HasProperties) continue;
+                if (!e.Enabled || !affectedBySwitch(e.Definition)) continue;
                 affected = true;
-                if (e.Definition.PropertiesOnly)
+                if (e.Definition.SwitchableOnly)
                 {
                     UnwatchConditions(e);
                     WatchConditions(e);
                 }
-                else if (e.Count > 0)
+                if (e.Count > 0 && e.MeetsConditions)
                 {
                     UnwatchScaling(e);
                     e.PropertyValues = null;
+                    e.ActionValues = null;
+                    e.MovementValues = null;
                     Watch(e);
                 }
             }
@@ -301,6 +308,8 @@ internal sealed partial class Effects
 
     internal void ClearStaleProperties(Entity host)
     {
+        if (!active.ContainsKey(host)) { Stepping.Publish(host); Climbing.Clear(host); FallGravity.Publish(host); }
+        if (host is EntityPlayer && !active.ContainsKey(host)) SmithingSpeed.Publish(host, 1);
         if (!propertyStates.ContainsKey(host)) PropertyOverrides.ClearSaved(host);
     }
 }

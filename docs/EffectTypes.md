@@ -1,6 +1,10 @@
-# Aura 0.5.29 effect reference
+# Aura effect reference
 
-Aura provides **twenty-six built-in operations**. Your mod supplies each effect’s `code` and chooses one or more operations by `type`. For example, a speed brew and a pair of boots can both use `aura:modifyStat` with different values, durations and stacking rules.
+[Editor schema](../schema/aura-effect.schema.json) · [Validation diagnostics, sample commands and third-party extensions](Validation.md)
+
+Check [operation availability](DEVELOPERS.md#operation-discovery) with the server API or `/aura types <operation>` before relying on an optional integration.
+
+Aura provides **thirty-six built-in operations**. Your mod supplies each effect’s `code` and chooses one or more operations by `type`. For example, a speed brew and a pair of boots can both use `aura:modifyStat` with different values, durations and stacking rules.
 
 **Looking for `aura:modifyStat` values?** [Jump to the 28 vanilla stat keys](#vanilla-stat-keys).
 
@@ -10,6 +14,15 @@ Aura provides **twenty-six built-in operations**. Your mod supplies each effect�
 
 | Operation | Status | Duration | What it does |
 |---|---|---|---|
+| [`aura:teleport`](#teleport) | Implemented | Instant | Recall a player to spawn or their last death within the normal world. |
+| [`aura:deflect`](#hit-deflection) | Implemented | On hit | Cancel remaining attack damage after armor. |
+| [`aura:modifyWatchedAttribute`](#modify-watched-attribute) | Implemented | Instant only | Change an existing watched number or set a boolean once. No automatic reversal. |
+| [`aura:fallGravity`](#fall-gravity) | Implemented | Continuous | Multiply gravitational acceleration during descent. |
+| [`aura:wallClimbing`](#climbing) | Implemented | Continuous | Let players grip ordinary walls under configurable conditions. |
+| [`aura:climbingSpeed`](#climbing) | Implemented | Continuous | Multiply vertical climbing speed on ladders and walls. |
+| [`aura:stepHeight`](#stepping) | Implemented | Continuous | Add blocks to automatic step height or multiply it. |
+| [`aura:stepUpSpeed`](#stepping) | Implemented | Continuous | Multiply upward speed during automatic steps. |
+| [`aura:actionSpeed`](#action-speed) | Implemented | Continuous | Change a player's hand hammer speed at an anvil, including welding. |
 | [`aura:effectImmunity`](#effect-immunity-and-resistance) | Implemented | Continuous | Reject or suppress statuses matching the tag filter. |
 | [`aura:effectResistance`](#effect-immunity-and-resistance) | Implemented | Continuous | Adjust the strength and timer speed of matching effects independently. |
 | [`aura:cleanse`](#cleansing) | Implemented | Instant | Remove all eligible statuses or up to a specified number, filtered by effect tags. |
@@ -27,7 +40,8 @@ Aura provides **twenty-six built-in operations**. Your mod supplies each effect�
 | [`aura:naturalRegenMultiplier`](#natural-regeneration) | Implemented | Timed or permanent | Scales passive HP recovery and its vanilla saturation cost. |
 | [`aura:oxygenDeprivation`](#oxygen-deprivation) | Implemented | Timed or permanent | Stop the air supply. Water breathing overrides this effect. |
 | [`aura:waterBreathing`](#water-breathing) | Implemented | Timed or permanent | Supplies air while the target’s eyes are underwater. |
-| [`aura:heatResistantHands`](#heat-resistant-hands) | Implemented | Timed or permanent | Allow a player to handle hot items, craft with them or both. |
+| [`aura:heatResistHold`](#heat-resistant-hands) | Implemented | Timed or permanent | Hold hot items without tongs outside the crafting grid. |
+| [`aura:heatResistCraft`](#heat-resistant-hands) | Implemented | Timed or permanent | Use hot items in the crafting grid without tongs. |
 | [`aura:preventFreezing`](#freeze-protection) | Implemented | Timed or permanent | Maintains normal body temperature and prevents weather frost damage. |
 | [`aura:nightVision`](#night-vision) | Implemented | Timed or permanent | Sets a minimum strength for the vanilla goggles shader. |
 | [`aura:nightVisionProsequor`](#night-vision) | Implemented, requires Prosequor for visuals | Timed or permanent | Sets adaptive Cat Eyes capacity using the player's Perception plus a signed bonus. |
@@ -37,14 +51,378 @@ Aura provides **twenty-six built-in operations**. Your mod supplies each effect�
 | [`aura:modifyStat`](#stat-contribution) | Implemented | Timed, permanent or wear-limited link | Adds a signed contribution to a named entity stat. |
 | [`aura:modifyStackLimit`](#stack-limit-modifier) | Implemented | Timed or permanent | Changes capacity for one effect code or one stacking category. |
 
+## Continuous presentation
+
+Use [`presentation.whileActive`](VisualsandSound.md#continuous-presentations) for recurring particles, lasting screen layers and looping or repeated sounds. See [active halo](../examples/specs/active-halo.json) and [dripping spear](../examples/specs/dripping-spear.json). Static held items use [logical anchors](VisualsandSound.md#tool-anchors). [`aura:itemAppearance`](VisualsandSound.md#item-appearance) replaces textures and sets native face glow on active item modifiers. See the [gilded spear](../examples/specs/gilded-spear.json). Client IMM settings control ongoing playback, particles per second and LOD start distance.
+
+## Cast presentation
+
+Add `presentation.onCast` alongside `operations` in an entity effect. It accepts 1–8 layers. See the [complete frost cast](../examples/specs/frost-cast.json). Screen layers draw in list order on the affected player's client. Particles appear in the world at the recipient's position at cast time. The screen envelope and particle lifetime are independent of gameplay duration.
+
+```json
+{
+  "code": "example:healing-light",
+  "operations": [{ "type": "aura:modifyHealth", "value": 4 }],
+  "presentation": {
+    "onCast": [
+      { "type": "aura:vignette", "color": "#45E894", "opacity": 0.55, "fadeIn": 0.12, "hold": 0.25, "fadeOut": 0.9 },
+      { "type": "aura:particles", "color": "#98FFC5", "shape": "ring", "position": "feet", "quantity": 24, "velocity": { "y": [0.6, 1.2] } }
+    ]
+  }
+}
+```
+
+Successful instant operations and active direct applications, new stacks and reapplication refreshes play once. A successful operation can have no visible gameplay change, such as healing a player at full HP. Rejections, suppressed applications, grants, equipment links, periodic pulses, condition changes, timer edits and restoration do not play casts. Item-only modifiers cannot carry this section. A stored dose can carry it on its entity effect. Malformed definitions fail validation. A missing texture skips that layer and never reverses gameplay.
+
+### Cast sounds
+
+Use `aura:sound` inside `presentation.onCast`. One layer plays one positional sound. Add more layers for simultaneous or delayed sounds. See [splash-cast.json](../examples/specs/splash-cast.json) for a working specification using vanilla assets.
+
+```json
+{
+  "type": "aura:sound",
+  "sound": ["game:sounds/effect/water-fill", "game:sounds/effect/water-pour"],
+  "volume": [0.7, 0.9],
+  "pitch": [0.95, 1.05],
+  "rangeMultiplier": 0.5,
+  "audience": "nearby",
+  "position": "head",
+  "delay": 0.1
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `sound` | Required lowercase namespaced path or nonempty array. Ship `assets/example/sounds/effect/healing.ogg` as `example:sounds/effect/healing`. Omit the extension. |
+| `volume` | 0–1, default 1. A fixed number or ordered [min, max] pair. |
+| `pitch` | 0.1–4, default 1. A fixed number or ordered [min, max] pair. |
+| `position` | `feet`, `center` (default) or `head` at 0%, 50% or 90% of the target's selection box height. |
+| `delay` | 0–60 seconds after receipt, default 0. The sound stays at the cast location. Leaving the world cancels pending sounds. |
+| `audience`, `rangeMultiplier` | Shared with particles, described below. |
+
+The server chooses the variant, volume and pitch once per layer per cast. Clients play the chosen sound through vanilla audio. The client IMM slider **Aura sound volume (%)** (`SoundVolume` in `ModConfig/aura-hud.json`) multiplies all Aura sounds by 0–100%, default 100%. Zero mutes playback. Vanilla distance attenuation and audio settings still apply.
+
+Only the client checks whether the selected OGG exists. A missing sound skips that layer and produces one Aura warning per path per world session in `client-main.log`. There is no server asset check, report or charge refund. The server still validates JSON structure and path syntax.
+
+### Nearby range for particles and sounds
+
+**IMM → Effect processing → Nearby range (blocks)** controls `NearbyRange` in `ModConfig/aura-server.json`. The default is 50 blocks, adjustable from 1 to 256. New casts use the current setting. Each sound or particle layer may set `rangeMultiplier` from 0.01 to 10, default 1. At the default baseline, 0.5 reaches 25 blocks and 1.5 reaches 75. Choose large multipliers carefully as more observers receive packets.
+
+- `nearby` (default) includes the player recipient and observers in the same dimension inside the layer's radius, including the boundary.
+- `others` excludes the recipient. `self` reaches only the affected player.
+- Distance is measured in 3D from the entity at cast time. The server queries once at the widest public radius and groups observers by eligible layers. Private casts need no proximity search.
+- The sound radius also sets the vanilla attenuation range, where volume falls to about 1%. Screen layers always remain private.
+
+### Screen layers
+
+| Type | Appearance |
+| --- | --- |
+| `aura:tint` | Uniform full-screen color |
+| `aura:screenFlash` | Tint with instant onset by default |
+| `aura:vignette` | Smooth tinted edges fading to a clear center |
+| `aura:frost` | Procedural icy edge pattern, pale blue by default. Leaves vanilla temperature, shivering and frost rendering alone. |
+| `aura:texture` | A provider PNG with optional color tint and a fitting mode |
+
+Colors use `#RRGGBB` or `#RRGGBBAA`, default white except for frost (`#C6E9FF`). Screen `opacity` (0–1, default 0.35) multiplies the color and texture alpha. The linear envelope uses seconds of unpaused client time. Defaults are `fadeIn` 0.15 (0 for flash), `hold` 0.15 and `fadeOut` 0.6. Each accepts 0–10 seconds and the total must be positive. Avoid repeated flashes. HUD hiding also hides overlays.
+
+### Fullscreen texture preparation
+
+```json
+{ "type": "aura:texture", "texture": "example:textures/effects/mist.png", "fit": "cover", "opacity": 0.6 }
+```
+
+Ship this example's art as `assets/example/textures/effects/mist.png`. Use a lowercase namespaced PNG path. Use RGBA with transparency wherever the scene should show through. The 64 px icon guideline does not apply. Start with 1920×1080 for soft artwork or 2560×1440 for fine detail. These are recommendations. A 1920×1080 RGBA texture occupies about 8 MiB uncompressed before mipmaps. Reuse art with different tints when possible.
+
+| Fit | Behavior | Best use |
+| --- | --- | --- |
+| `cover` (default) | Scale uniformly to fill, crop equally on opposite sides | Clouds, mist and other art with expendable edges |
+| `contain` | Scale uniformly to fit, leave the rest of the scene visible | Symbols or artwork that must stay complete |
+| `stretch` | Fit width and height independently | Soft borders that must reach all four edges |
+
+For 16:9 art in `cover` mode, keep important details inside the middle 70% of the width and 50% of the height for screens from 4:3 to 32:9. At 4:3 only 75% of the width survives. At 32:9 only half the height survives. For a simple tinted border the built-in vignette needs no image.
+
+### Cast particles
+
+The [golden ring example](../examples/specs/golden-ring.json) scatters 40–64 quads around the recipient. Each quad starts 0.7–0.9 blocks from the ring axis and 0.2–0.6 blocks above the feet, then rises at the same speed.
+
+```json
+{
+  "type": "aura:particles",
+  "shape": "ring",
+  "model": "quad",
+  "position": "feet",
+  "quantity": [40, 64],
+  "radius": [0.7, 0.9],
+  "offset": { "y": [0.2, 0.6] },
+  "velocity": { "y": 0.8 }
+}
+```
+
+Except for paired streams, each client rolls the count once per layer, then samples each particle's radius and offsets independently. Ring angles stay evenly spaced even if the remaining particle budget reduces the count. Use a fixed radius for a thin circle. Use only a Y offset to preserve the chosen horizontal radius. X and Z offsets shift the particle horizontally as well.
+
+| Field | Values and defaults |
+| --- | --- |
+| `audience`, `rangeMultiplier` | [Shared range settings](#nearby-range-for-particles-and-sounds), default `nearby` and 1. |
+| `model`, `color` | `quad` (default) or `cube`. One hex color per layer. |
+| `quantity` | Integer or inclusive [min, max] integer pair from 1 to 128. Default 20. |
+| `position` | `center` (default), `head` (90% of height), `body` (random height), `feet` or `ground` (both at the base, no terrain search) |
+| `shape` | `burst` (default) flies outward in all three dimensions from the origin or a [starting shell](VisualsandSound.md#starting-a-burst-outside-the-wearer). `implosion` flies inward from a spherical shell. `point`, `sphere`, `box`, `ring` and `spiral` place particles at once. The spiral rises two turns over one recipient height. [`plane`](VisualsandSound.md#directional-plane) emits from a rectangle using `width`, `height`, `direction`, optional `normal`, `duration`, `attachment` and optional `attachmentPoint`. [`twinStreams`](VisualsandSound.md#translocator-warm-up) emits a pair of rotating, descending streams with its own defaults. |
+| `radius` | Number or [min, max] from 0 to 8 blocks, default 0 for burst and 0.45 otherwise. Sets the starting radius for burst, ring, spiral and implosion. For box and sphere it sets the sampled outer extent, so particles may appear closer to the center. Point ignores radius. Plane rejects it. |
+| `offset` | Optional object with world-axis `x`, `y`, `z` spawn offsets in blocks. Each accepts a number or [min, max] from −8 to 8, default 0. Applies to every shape without changing velocity. |
+| `speed` | Burst, implosion and plane speed 0–20, default 1. Plane also accepts a range. |
+| `velocity` | Optional object with `x`, `y`, `z` components added to radial motion. Each accepts a number or [min, max] from −20 to 20, default 0. |
+| `size`, `lifetime` | Number or [min, max]. Size 0.01–8, default 0.3. Lifetime 0.01–10 seconds, default 0.7. |
+| `gravity`, `windInfluence`, `sizeChange` | Vanilla particle gravity and linear size change −10 to 10, wind 0–1. All default to 0. |
+| `glow` | Integer 0–255, default 0. Brightens particles without casting light. |
+| `fadeOut`, `terrainCollision` | Booleans, default true and false respectively. Particle fade uses the particle lifetime. |
+
+Each client keeps the newest 12 screen layers and accepts up to 256 cast particles per one-second budget window. Particle positions can vary across clients. Toggle `ShowScreenEffects` and `ShowCastParticles` separately in IMM or `ModConfig/aura-hud.json`. Both default to true.
+
+## Teleport
+
+Use one operation per instant effect. See [spawn](../examples/specs/recall-spawn.json) and [last death](../examples/specs/recall-last-death.json).
+
+```json
+{ "type": "aura:teleport", "destination": "spawn" }
+```
+
+| Destination | Server lookup |
+|---|---|
+| `spawn` | Personal spawn or the global fallback. Preserves limited respawn uses. |
+| `lastDeath` | The last position recorded by the vanilla corpse return teleporter. Leaves the record intact. |
+
+Requires a living server player. The player, mount if present and destination must be in the normal world when requested. Vanilla handles the mount and asynchronous chunk loading. Aura uses the exact position without checking whether the landing is safe.
+
+A missing player record in a working death tracker rejects last-death recall and preserves the dose. Other failures after eligibility checks, including blocked dimension changes and tracker errors, spend the dose. A successful application signals consumption and can play cast effects even if movement fails. Providers should consume the item once on acceptance.
+
+## Modify watched attribute
+
+**Instant only. Aura never undoes this write.** A watched attribute can change again through ordinary gameplay or another mod. Restoring an old snapshot would erase those later changes. For example, if a player eats after a protein dose, resetting protein to its earlier value would discard that meal's contribution. Expiration, cleansing, death cleanup and uninstall do not restore the previous value. Vanilla can still recalculate or reset the field.
+
+[Protein dose](../examples/specs/protein-dose.json) adds 100 points to the recipient's existing protein level.
+
+```json
+{
+  "code": "example:protein-dose",
+  "operations": [
+    { "type": "aura:modifyWatchedAttribute", "key": "hunger.proteinLevel", "operation": "add", "value": 100 }
+  ]
+}
+```
+
+Look up case-sensitive paths in the [vanilla watched attribute reference](#watched-attributes). Use exactly one operation and omit duration and trigger. This operation accepts no scaling object or interval.
+
+| Operation | Value | Example with a starting value of 100 |
+| --- | --- | --- |
+| `add` | Signed number | `-20` gives 80 |
+| `multiply` | Numeric factor | `1.5` gives 150 |
+| `set` | Number or matching boolean | `30` gives 30 |
+
+- Aura preserves the existing VS type. Supported numbers are int, long, float and double. Boolean targets accept only `set` with `true` or `false`. Missing paths, mismatched types, strings, arrays, trees, overflows and unchanged results fail without consuming an Aura storage charge. The `stats` tree and `aura:` roots are reserved.
+- Normal instant conditions and effect immunity apply. Magnitude resistance scales the numerical **change** from the old value. At 50% resistance, setting 100 to 30 gives 65. Integer changes round to the nearest whole number with halves away from zero. Boolean writes are unaffected by magnitude.
+- A successful write marks the top-level watched key dirty so clients and condition listeners receive the change. It creates no timer or HUD entry.
+- **Direct writes bypass gameplay rules.** Aura enforces [known vanilla limits](#automatic-watched-attribute-limits), but adding protein skips food consumption logic. Changing `health.currenthealth` directly skips the normal damage and healing pipeline. Prefer [health operations](#health), [temporal stability](#temporal-stability) and [stat contributions](#stat-contribution) when they cover the intended behavior. Never depend on a raw life-state flag to perform a death or revive.
+
+## Fall gravity
+
+```json
+{ "type": "aura:fallGravity", "operation": "multiply", "value": 0.5 }
+```
+
+This halves the downward acceleration added by vanilla gravity at the apex and during descent. It preserves jump ascent, horizontal motion, drag and knockback impulses. An entity already falling fast keeps that momentum when the effect starts. Expiry restores normal gravity from the current velocity.
+
+Use a positive `value`. The only operation is `multiply` and it can be omitted. Values above 1 accelerate falls. [Scaling](#scaling) and magnitude resistance move each factor toward 1 as strength falls. Aura multiplies active factors and clamps their product to **0.05–3.0×**. A 0.5× effect and a 1.5× effect yield 0.75×.
+
+Players and creatures using vanilla [controlled gravity](https://github.com/anegostudios/vsapi/blob/63d33f7001/Common/Entity/Physics/Normal/PModuleGravity.cs#L39-L50) are supported. Grounded entities, upward motion, feet in liquid, swimming, climbing, flying and gliding are excluded. Apply the effect directly to a mount to change its descent. Dropped items and projectiles using separate physics are outside this operation's scope.
+
+[Feather falling](../examples/specs/feather-falling.json) couples 0.5× gravity with a separate −0.5 contribution to `fallDamageFactor` for 60 seconds. Remove the stat operation to change acceleration alone. The [server landing formula](#velocity-based-fall-damage) can already reduce damage for a slower impact. The stat combines additively with other modifiers such as Prosequor Resilience. Gravity damage resistance would also affect void damage.
+
+## Velocity-based fall damage
+
+**Enabled by default for the whole server.** In IMM, open **Movement and actions** and toggle **Use impact speed for fall damage**. Saving the setting changes subsequent landings, including for entities already in the air. To restore vanilla landing calculations using the server file, set `"EnableVelocityFallDamage": false` in `ModConfig/aura-server.json` and restart. Neither option disables `aura:fallGravity`. The two settings below illustrate the difference.
+
+| Server switch | Landing damage input | Effect on falling motion |
+|---|---|---|
+| On | Downward impact speed converted to an equivalent vanilla fall height | None |
+| Off | Actual height fallen and downward impact speed, as in vanilla | None |
+
+This covers all entities using vanilla health's landing callback, even without an Aura effect. Gliders keep the original vanilla calculation. Aura substitutes the distance only inside the server health callback, leaving other landing behaviors, the recorded fall origin and void damage alone. Vanilla still applies its damage checks, modifiers and normal Gravity damage pipeline. This preserves [fall protection](#choosing-fall-protection) and stat bonuses such as Prosequor's Resilience. A hard downward launch can cause damage even after a short drop. Applying feather falling late can still leave enough speed to take damage.
+
+### Formula
+
+Use the downward speed supplied at landing, `v = max(0, -60 × withYMotion)`, in blocks per second. Vanilla takes the faster downward sample of the two preceding physics ticks. For a standard fall from rest at 60 Hz, the recurrence is `vNext = 0.983^(33/60) × (v + 0.37 + 0.015 × v/60)`. Inverting this sequence and summing travel gives the equivalent vanilla height below. The estimate includes half the next tick's displacement for the landing tick. The reference stays fixed when actual gravity changes.
+
+```text
+v = 0             h = 0
+0 < v < 39.8      h = -72.81517828 × ln(1 - v / 40.10842904) - 1.79888048 × v + 0.00305439
+v >= 39.8         h = 282.86097577 + 234.28517304 × (v - 39.8)
+```
+
+The final segment follows the tangent to the height curve at 39.8 blocks/s. It preserves the slope there and avoids a logarithm of zero or a negative number at or above terminal speed. There is no damage cap. The steep slope means impacts above vanilla terminal speed can deal thousands of HP.
+
+For ordinary landings, let `T` be the blended `fallDamageThreshold`, `M` the entity's `FallDamageMultiplier` and `F` the blended `fallDamageFactor`. All default to 1. The game skips damage if the entity has fall damage disabled, `h < 3.5 × T` or `v < 11.4 × T`. Otherwise it calculates the following before any downstream resistance.
+
+```text
+x = max(0, h × M - 3.5 × T)
+loss = max(0, 0.041 × x^0.75 + 0.22 - v/60)
+damage = max(0, x - 20 × loss) × F
+```
+
+Source references include [gravity](https://github.com/anegostudios/vsapi/blob/63d33f7001/Common/Entity/Physics/Normal/PModuleGravity.cs#L39-L50), [drag](https://github.com/anegostudios/vsapi/blob/63d33f7001/Common/Entity/Physics/Normal/PModuleMotionDrag.cs#L26-L45), [landing samples](https://github.com/anegostudios/vsessentialsmod/blob/06673b6731/Entity/Behavior/BehaviorControlledPhysics.cs#L532-L543) and health calculations in [1.22](https://github.com/anegostudios/vsessentialsmod/blob/06673b6731/Entity/Behavior/BehaviorHealth.cs#L372-L424) and [1.23-pre.4](https://github.com/anegostudios/vsessentialsmod/blob/81c063ad72/Entity/Behavior/BehaviorHealth.cs#L394-L447).
+
+### Ordinary falls at default gravity
+
+The tables are calculated estimates with unmodified stats, no armor effects, no gliding and no additional impulses. Distance examples assume an uninterrupted fall from rest onto solid ground at 60 Hz. Server position sampling and physics timing can change the measured impact speed. Values are rounded after calculation.
+
+| Drop (blocks) | Speed (blocks/s) | Vanilla (HP) | Velocity formula (HP) |
+|---:|---:|---:|---:|
+| 4 | 11.551 | 0.00 | 0.00 |
+| 5 | 12.832 | 0.27 | 0.26 |
+| 6 | 13.816 | 1.07 | 1.02 |
+| 8 | 15.678 | 2.79 | 2.73 |
+| 10 | 17.408 | 4.56 | 4.65 |
+| 15 | 20.328 | 8.76 | 8.69 |
+| 20 | 22.714 | 12.96 | 12.94 |
+| 25 | 24.671 | 17.14 | 17.24 |
+| 30 | 26.153 | 21.24 | 21.12 |
+| 50 | 30.618 | 37.70 | 37.61 |
+| 100 | 35.916 | 78.83 | 78.70 |
+| 200 | 39.126 | 162.11 | 161.84 |
+| 283 | 39.799 | 232.31 | 232.06 |
+
+### Impact speed reference
+
+| Speed (blocks/s) | km/h at 1 m/block | Equivalent height (blocks) | Damage (HP) |
+|---:|---:|---:|---:|
+| 11.4000 | 41.04 | 3.84 | 0.00 |
+| 12.4500 | 44.82 | 4.67 | 0.00 |
+| 15.0000 | 54.00 | 7.13 | 2.07 |
+| 20.0000 | 72.00 | 14.30 | 8.18 |
+| 25.0000 | 90.00 | 26.12 | 18.05 |
+| 30.0000 | 108.00 | 46.39 | 34.75 |
+| 35.0000 | 126.00 | 87.09 | 68.19 |
+| 39.0000 | 140.40 | 191.15 | 154.68 |
+| 39.8000 | 143.28 | 282.86 | 232.20 |
+| 40.0000 | 144.00 | 329.72 | 272.21 |
+| 40.1084 | 144.39 | 355.12 | 294.01 |
+| 41.0000 | 147.60 | 564.00 | 475.31 |
+| 45.0000 | 162.00 | 1501.14 | 1310.83 |
+
+### Gravity multipliers over a 100-block drop
+
+Only `aura:fallGravity` changes here. The optional landing protection in the feather-falling sample is excluded.
+
+| Gravity | Terminal speed (blocks/s) | Impact speed (blocks/s) | Vanilla (HP) | Velocity formula (HP) |
+|---:|---:|---:|---:|---:|
+| 0.10× | 3.92 | 3.92 | 0.00 | 0.00 |
+| 0.25× | 9.83 | 9.82 | 0.00 | 0.00 |
+| 0.28× | 11.02 | 10.99 | 0.00 | 0.00 |
+| 0.29× | 11.41 | 11.38 | 0.00 | 0.00 |
+| 0.30× | 11.81 | 11.77 | 70.78 | 0.00 |
+| 0.31× | 12.21 | 12.16 | 70.91 | 0.00 |
+| 0.32× | 12.60 | 12.55 | 71.04 | 0.06 |
+| 0.50× | 19.79 | 19.34 | 73.30 | 7.19 |
+| 0.75× | 29.88 | 28.03 | 76.20 | 27.00 |
+| 1.00× | 40.11 | 35.92 | 78.83 | 78.70 |
+| 1.50× | 60.99 | 49.87 | 83.48 | 2349.88 |
+| 2.00× | 82.45 | 61.98 | 87.51 | 4969.99 |
+| 3.00× | 127.22 | 83.10 | 94.55 | 9601.74 |
+
+At default stats the vanilla velocity check begins at 11.4 blocks/s. The velocity formula yields positive damage above approximately 12.454 blocks/s after vanilla's motion correction. At 60 Hz the corresponding gravity multipliers for a fall from rest are about 0.290× and 0.316× respectively. Prior momentum or a downward impulse can exceed these speeds.
+
+## Climbing
+
+[Wall climber](../examples/specs/wall-climber.json) combines the following independent operations. Either can appear alone in a continuous effect.
+
+```json
+[
+  {
+    "type": "aura:wallClimbing",
+    "requireJump": true,
+    "requireForward": true,
+    "touchDistance": 0.1,
+    "allowFallCatch": false,
+    "allowHanging": true
+  },
+  { "type": "aura:climbingSpeed", "operation": "multiply", "value": 1.5 }
+]
+```
+
+**Wall climbing** applies to players. All options above show their defaults. Hold Forward towards a wall and press Jump to grip it. Hold Jump to ascend, release it to hang, use Sneak to descend and move backwards to let go. Losing contact, losing the effect or disabling the server switch can cause a fall. The player must have vanilla `canClimb` enabled, as vanilla players do by default.
+
+| Field | Behavior |
+|---|---|
+| `requireJump` | Require Jump when starting a grip. |
+| `requireForward` | Require Forward and movement towards the surface when starting. Disabling both input requirements allows passive attachment. |
+| `touchDistance` | Maximum horizontal gap in blocks from the player's collision box to the wall face, from 0 to 1. Zero requires contact within collision tolerance. |
+| `allowFallCatch` | Allow starting a grip while descending in midair. Consider the fall damage implications before enabling this. |
+| `allowHanging` | Stay attached without Jump or Sneak. When false, release both to let go. |
+
+When multiple wall effects are active, any one qualifying rule can allow the grip. A grip uses the vanilla climbing state, so enhanced stepping pauses while climbing. Vanilla ladder detection takes priority and retains its usual reach. Avoid combining this effect with `canClimbAnywhere`. That property independently enables unrestricted vanilla climbing and bypasses Aura's wall rules.
+
+**Climbing speed** takes a positive `value`. Its only operation is `multiply`, which can be omitted. Aura multiplies active factors and limits the combined result to 0.5–2.0×. This applies to vanilla ascent, descent and upward ladder collision movement, including modded ladders using these paths. It grants no wall access. Wall climbing alone preserves normal speed. Speed supports [scaling](#scaling) and magnitude resistance around 1.
+
+### Server wall exclusions
+
+In **Movement and actions** in IMM, **Enable climbing effects** (`EnableClimbingEffects`, on by default) controls both operations independently of the stepping and entity property switches. **Blocks excluded from wall climbing** (`WallClimbingExclusions` in `aura-server.json`) accepts a comma-separated string. Saving a new list replaces the old one and updates active wall grants. Append your entries to retain the defaults.
+
+```text
+game:rockpolished-*, game:polishedrockold-*, game:polishedrockslab-*, game:lichenrockpolished-*, game:mossyrockpolished-*, game:ice-*, game:lakeice, game:glacierice, game:packedglacierice, game:glass-*, game:glassslab-*, game:glasspane-*, game:metalblock-*, game:metalsheet-*, game:tile-*, game:tileslab-*
+```
+
+Matching uses the entire block code, ignoring case. `*` matches any sequence and `?` matches one character. Omitted domains default to `game:`. Use `mymod:ceramic-*` for one mod or `*:ceramic-*` across domains. An empty string clears the list. A single `*` excludes every Aura wall while preserving ladders. Aura caches matches by block type. Chiseled blocks and custom surfaces use their registered block codes, regardless of the visible texture.
+
+## Stepping
+
+[High step](../examples/specs/high-step.json) gives a vanilla player a 1.1-block step and 50% faster ascent. Both operations apply while sneaking, walking and sprinting. They affect automatic steps on the recipient. To change a mount's movement, apply the effect to the mount.
+
+```json
+[
+  { "type": "aura:stepHeight", "operation": "add", "value": 0.5 },
+  { "type": "aura:stepUpSpeed", "operation": "multiply", "value": 1.5 }
+]
+```
+
+### Vanilla player reference
+
+| Movement | Step height (blocks) | Base ascent (blocks/s) | Ascent at ×1.5 (blocks/s) |
+|---|---:|---:|---:|
+| Sneaking | 0.6 | 1.5 | 2.25 |
+| Walking | 0.6 | 3 | 4.5 |
+| Sprinting | 0.6 | 6 | 9 |
+
+The table shows nominal upward rates during a step. Clearance and the remaining rise can shorten the movement. Vanilla uses the same height limit and different speed factors in [1.22](https://github.com/anegostudios/vsessentialsmod/blob/06673b6731/Entity/Behavior/BehaviorPlayerPhysics.cs#L428-L544) and [1.23-pre.4](https://github.com/anegostudios/vsessentialsmod/blob/81c063ad72/Entity/Behavior/BehaviorPlayerPhysics.cs#L736-L779). Other entities using controlled physics can have their own base values.
+
+- `stepHeight` accepts `add` (default, signed blocks) or `multiply` (nonnegative factor). Aura computes `(current height + sum of additions) × product of multipliers` and clamps the result to 0–3.1251 blocks. Adding 0.5 works across all three modes.
+- `stepUpSpeed` accepts only `multiply` (default). Use a positive `value`. Aura clamps the product of its speed factors to 0.5–2.0× and applies it to the current ascent rate. This preserves the relative speeds of all three modes.
+- Both operations support [scaling](#scaling) and effect resistance. Multipliers approach 1 as strength falls. The server-only IMM switch **Enable stepping effects** (`EnableSteppingEffects` in `aura-server.json`) defaults to on. Disabling it suspends stepping bonuses and penalties while timers continue.
+- Aura leaves climbing and vanilla edge protection in place. Enhanced height excludes climbable block candidates. On 1.23, height also affects steps onto dynamic colliders. Vanilla controls slope traversal.
+- Aura restores the live physics fields after each step calculation. A height bonus can exceed another mod's configured cap or reintroduce a bonus where StepUp Advanced reduced height. Verify mod combinations in-world.
+
+## Action speed
+
+[Master smith](../examples/specs/master-smith.json) changes how quickly a player swings a hand hammer while working a piece or welding an anvil. Hammer attacks against creatures, breaking blocks and mechanical helve hammers are unaffected.
+
+```json
+{ "type": "aura:actionSpeed", "actions": ["smithing"], "multiplier": 1.5 }
+```
+
+- Use a lasting effect with `whileEnabled`. The required `actions` array currently accepts only `"smithing"`. Empty arrays, duplicates and unknown actions are rejected.
+- Supply a finite positive `multiplier`. At 1.5× speed a swing takes about two thirds of its original time. At 0.5× it takes twice as long.
+- Optional [scaling](#scaling) and magnitude resistance adjust the difference from 1. A 1.5× bonus at half strength gives 1.25×. Multiply active contributions together, then clamp Aura's combined multiplier to **0.5× through 2×**. The limit applies to Aura's contribution only. Ordinary stacking rules still decide which effects participate.
+- Each swing uses the synchronized multiplier at its start. Gaining or losing a bonus during a swing affects the next swing. Vanilla schedules the sound and impact by animation frame and handles the workpiece and tool wear.
+- In IMM, **Movement and actions → Enable action speed effects** maps to `EnableActionSpeedEffects` in `ModConfig/aura-server.json` and defaults to true. Turning it off suppresses speed-only effects while their durations continue. Other enabled operations in a mixed effect still work.
+- Fixed values add no polling. Altitude scaling uses the existing polling switch. The synchronized output `aura:smithingSpeed` is reserved to prevent feedback through conditions or scaling. Mods that replace vanilla anvil interactions may bypass Aura's hook.
+
 ## Self-contained specifications
 
 Complete specifications have a top-level `code`. Place individual operation examples inside `operations`. Pass it to `EffectSpec.Parse` and use the [developer guide](DEVELOPERS.md) to store, link or apply it. The example codes belong to the sample provider. Aura does not register them automatically.
 
 - **Instant effects** use exactly one operation. Omit `duration`, `trigger` and `stacking`. They execute once and leave no HUD icon or timer.
+- [**Hit reactions**](#hit-deflection) use `onHitReceived` with a timed or permanent status.
 - **Continuous effects** require a `duration` of `time`, `permanent` or, for items and equipment links, `durability`. The trigger defaults to `whileEnabled`. Multiple continuous operations can share one effect, deadline, icon and stacking decision. Health changes support interval execution. Providers can also register periodic operations.
 - **Player death** dispels player-owned effects by default. Put `"persistThroughDeath": true` alongside `code` to retain the effect and pause its timer until respawn. External item and block effects stay with their hosts. See [player death](DEVELOPERS.md#player-death).
-- **HUD visibility** depends on the active effect’s descriptive `tags`. The default bars match `buff` and `debuff`. Add a top-level `icon` such as `"icon": "example:textures/effects/diving.png"` and ship the PNG to clients. Missing art uses initials. Timed entries show `HH:MM` rounded up to the next minute. IMM defaults to in-game time and lets each player switch all bars to real time. Permanent entries have no countdown. See [status bars](DEVELOPERS.md#status-bars).
+- **HUD visibility** depends on the active effect’s descriptive `tags`. The default bars match `buff` and `debuff`. Add a top-level `icon` such as `"icon": "example:textures/effects/diving.png"` and ship the PNG to clients. Optional `iconUV` selects `[left, top, right, bottom]` in pixels from the top left, excluding the right and bottom edges. Omitted or unavailable art uses the bundled question mark. Timed entries show `HH:MM` rounded up to the next minute. IMM defaults to in-game time and lets each player switch all bars to real time. Permanent entries have no countdown. See [status bars](DEVELOPERS.md#status-bars).
 - **Stacking** uses a separate `stacking` dictionary. Each retained code starts with one identity slot. Category keys such as `brew` are provider-defined. See [stacking policies](DEVELOPERS.md#stacking).
 - **Eligibility** can be restricted with `excludedHostTags` and `excludedTargetTags`. A target must support every protection in a combined effect.
 
@@ -86,7 +464,7 @@ Scaling and conditions share a numeric reader for `watchedAttribute`, `entityAtt
 
 - **Units.** The ratio is the raw quotient, so 0.5 means half. Scaling clamps the resulting strength to 0–1. Conditions compare the raw quotient against inclusive bounds. The named `healthPercent` and `saturationPercent` conditions retain their 0–100 units.
 - **Invalid input.** Missing paths, nonnumeric or nonfinite values, and zero or negative divisors fail conditions and give zero scaling strength, even on reversed curves. A multiplier then contributes 1. A valid numerator of zero still follows the curve.
-- **Updates.** Aura listens to each distinct watched parent used by a ratio. When writing nested watched values, mark the root dirty, for example `entity.WatchedAttributes.MarkPathDirty("hunger")`. Vanilla already does this for nutrient updates. For private entity data, call `NotifyAttributeChanged(entity, key)` with a changed leaf or parent path. For linked item data call `NotifyAttributeChanged(slot)`. No additional polling is required.
+- **Updates.** Aura listens to each distinct watched parent used by a ratio. When writing nested watched values, mark the root dirty, for example `entity.WatchedAttributes.MarkPathDirty("hunger")`. Vanilla already does this for nutrient updates. By default, [deferred watched attributes](Server.md#deferred-watched-attributes) combine scaling updates for `hunger` and `temporalStability` over one second. Conditions remain immediate. For private entity data, call `NotifyAttributeChanged(entity, key)` with a changed leaf or parent path. For linked item data call `NotifyAttributeChanged(slot)`. No additional polling is required.
 
 ## Attribute comparisons
 
@@ -135,7 +513,7 @@ Add a top-level `conditions` array. Attribute conditions support [nested keys an
 }
 ```
 
-[Recovery](../examples/specs/recovery.json) heals 5% of maximum HP every two seconds while HP is at or below half. Above half, the effect keeps its deadline and stacking slots. It stops contributing bonuses, disappears from the HUD and skips pulses until eligible again. It resumes on its original interval boundaries. An instant effect that fails returns false and keeps its charge.
+[Recovery](../examples/specs/recovery.json) heals 5% of maximum HP every two seconds while HP is at or below half. Above half, the effect keeps its deadline and stacking slots. It stops contributing bonuses, disappears from the HUD and skips pulses until eligible again. It resumes on its original interval boundaries. A failed instant condition reports `ConditionsFailed` and preserves the charge.
 
 | Source | Units or key | When evaluated for lasting effects |
 |---|---|---|
@@ -147,6 +525,7 @@ Add a top-level `conditions` array. Attribute conditions support [nested keys an
 | `collectibleAttribute` | Required `key` in the item or block definition’s attributes | Sampled with the item |
 | `stackAttribute` | Required `key` in item attributes | Provider calls `NotifyAttributeChanged(slot)` for linked items |
 | `durability` | 0–1 remaining, falling back to clothing condition | Wear or a slot notification |
+| `external` | Public numeric behavior property, e.g. `thirst:CurrentHydration`. Optional `relativeTo` uses the same syntax. | [Shared two-second samples](DEVELOPERS.md#external-numeric-sources) for lasting effects, with optional immediate notifications. Instant conditions read once. |
 | `altitude` | −1 at bottom, 0 at sea level, 1 at top | Polling-based |
 | `light` | Block light or daylight adjusted for time of day, whichever is brighter, one block above the feet | Polling-based |
 | `sunlight` | Sky light independent of time. Zero means no sky light, including inside sealed buildings | Polling-based |
@@ -178,7 +557,7 @@ Add a top-level `conditions` array. Attribute conditions support [nested keys an
 - **Lighting.** Use `{"source":"light","min":10}` for illumination from either daylight or blocks. These are [vanilla light readings](https://apidocs.vintagestory.at/api/Vintagestory.API.Common.EnumLightLevelType.html) one block above the feet. A torch-lit cave can pass both `sunlight` at zero and `light` at ten or higher. Dynamic light rendered by the client may differ. These inputs are conditions only.
 - **Submersion.** Aura checks the liquid surface against standing or swimming eye height, independently of oxygen and water breathing. The default list is `["water","saltwater","boilingwater"]`. Supply `liquids` to replace it with a single liquid code or a nonempty list. A false value requires the eyes to be outside the selected liquids.
 - **Players.** Use `{"source":"characterClass","key":["hunter","malefactor"],"value":true}` to allow either class. Use `{"source":"trait","key":"frail","value":false}` to exclude a trait. Codes are case-sensitive. True requires at least one match, false requires none. Both checks fail on nonplayers and before class selection. Providers changing `extraTraits` must call `WatchedAttributes.MarkPathDirty("extraTraits")` after writing the array. A trait acquired separately can pass a trait check without changing the class.
-- **Polling.** Lasting effects share a two-second scheduler entry per recipient. Each environmental reading is reused across effects within a poll. With [polling disabled](Readme.md#server-polling-switch), every polling-based leaf fails, including negative checks. Other alternatives remain live. Instant actions still sample once. Calendar ranges use normal numeric ordering. Use `any` with two hour ranges across midnight.
+- **Polling.** Lasting effects share a two-second scheduler entry per recipient. Each environmental reading is reused across effects within a poll. With [polling disabled](Server.md#server-polling-switch), every polling-based leaf fails, including negative checks. Other alternatives remain live. Instant actions still sample once. Calendar ranges use normal numeric ordering. Use `any` with two hour ranges across midnight.
 - **Items.** Pure item operations only accept `durability`, `stackAttribute` and `collectibleAttribute` leaves, even in nested groups. Durability cannot gate maximum durability. Consuming a dose freezes the item branches. A failed item check rejects the dose only if it makes the whole condition impossible. Remaining recipient branches stay live. Equipment links keep both inputs live.
 
 See [Cave diver](../examples/specs/cave-diver.json) for a complete nested example.
@@ -244,7 +623,7 @@ Tags match exactly and are case-sensitive. Any included tag qualifies. A matchin
 
 **Protection.** Set the optional top-level boolean `dispellable` on the effect being removed. Only independently applied timed effects are dispellable by default. Permanent effects, talent grants and live links are protected. Set `"dispellable": true` to allow cleansing a protected effect or `"dispellable": false` to protect a timed effect. Cleansing a link leaves its storage intact. A provider can grant or link it again. Cleansing never edits stored items, passive definitions or item modifiers. Death uses the separate `persistThroughDeath` flag.
 
-**Result.** An instant cleanse succeeds if it removes at least one instance. A stored dose spends one charge on success, regardless of the count. No match returns false and keeps the charge. The provider handles any physical consumable. See the [C# API](DEVELOPERS.md#cleansing).
+**Result.** An instant cleanse succeeds if it removes at least one instance. A stored dose spends one charge on success, regardless of the count. No match reports `NoApplicableEffect` and keeps the charge. The provider handles any physical consumable. See the [C# API](DEVELOPERS.md#cleansing).
 
 ### Character selection
 
@@ -307,7 +686,52 @@ Both contribute to `maxhealthExtraPoints`. Adding the same bonus with `modifySta
 }
 ```
 
+### Hit deflection
+
+Use [arrow catch](../examples/specs/arrow-catch.json) for a player talent or status and [deflecting armor](../examples/specs/deflecting-armor.json) for an item coating. The following status gets five attempts. At 25% saturation or less, a qualifying projectile has a 50% chance of dealing zero HP damage.
+
+```json
+{
+  "code": "example:arrow-catch",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "charges": 5,
+  "conditions": [{ "source": "saturationPercent", "max": 25 }],
+  "trigger": {
+    "type": "onHitReceived",
+    "attackType": "projectile",
+    "chance": 0.5,
+    "cooldown": { "value": 10, "unit": "seconds" }
+  },
+  "operations": [{ "type": "aura:deflect" }]
+}
+```
+
+Use exactly one operation. All trigger fields except `type` are optional.
+
+| Field | Default | Meaning |
+|---|---|---|
+| `attackType` | `any` | `projectile` uses an `IProjectile` source. `melee` uses a direct non-projectile agent. `any` accepts either. |
+| `damageTypes` | All attack types | Nonempty list of [damage names](#damage-resistance-and-immunity), e.g. `["PiercingAttack"]`. Healing is excluded. |
+| `minimumDamage`, `maximumDamage` | 0 and unbounded | Inclusive damage bounds before the health delegate chain applies shields, armor and resistances. |
+| `chance` | 1 | Probability from 0 to 1. Zero always fails and still costs an attempt. |
+| `priority` | 0 | Integer. Higher goes first within a stage, then application order. |
+| `cooldown` | None | Positive duration using the usual time units. Calendar units resolve to milliseconds at creation. |
+| Top-level `charges` | Unlimited | Positive integer attempts per instance. Separate from a stored consumable's application doses. |
+
+**Resolution order.** The server handles direct player or entity attacks that reach the vanilla health delegates. Vanilla shields and armor resolve normally, including wear. Zero remaining damage costs nothing. Equipment damage immunity then prevents all rolls. Only the struck armor piece can attempt its wearer effects. Personal damage immunity comes next, followed by personal effects. A matching Aura damage multiplier of zero counts as immunity. Other damage modifiers retain their usual delegate order.
+
+Each eligible effect rolls once per damage event until one succeeds. Both outcomes spend one charge and start that effect's cooldown. A failed armor roll lets a talent try. Separate projectile damage events resolve independently. Cooldowns, false conditions, suppression and nonmatching filters skip the attempt entirely. Deflection cancels the remaining HP damage. It leaves projectile handling, knockback and item wear to the game. Damage that bypasses the health delegates cannot trigger this operation.
+
+**Armor.** Put the reaction in `wearerEffects`. Aura observes the [1.22 armor wear call](https://github.com/anegostudios/vssurvivalmod/blob/849fa8cad9/Systems/WearableStats.cs) or [1.23 finished armor wear call](https://github.com/anegostudios/vssurvivalmod/blob/7870ec0f3e/Systems/WearableStats.cs). Without a matching wear call and a still-active wearer effect, armor cannot roll. Set `stacking.sameEffect` to 2 to allow all three pieces to be active simultaneously. The struck piece still has to match. A shield with [held activation](DEVELOPERS.md#item-activation) supplies a personal reaction. Vanilla blocking still resolves first.
+
+**State.** Charges and cooldowns survive suppression and refresh. Player timers pause offline. Wearer budgets stay with the coating across transfers and use world time. The last attempt removes the reaction, even on failure. If all wearer effects have spent their charges and the coating has no item operations, Aura removes the coating immediately and frees its stacking slot. A suppressed coating can then resume. Remaining charges, unlimited wearer effects or independent item operations keep a mixed coating in place. Its normal wear or time limit still ends the entire coating. Reapplying a fresh coating or granting a new instance supplies a new budget. For a permanent talent with recurring attempts, omit `charges`. Area emitters do not accept hit triggers.
+
+**Feedback.** Inspect `EffectStatus.RemainingCharges` and `CooldownRemainingMs`. [Item tooltips](DEVELOPERS.md#item-tooltips) show remaining attempts per wearer effect alongside any remaining coating wear. The HUD draws the charge count in the upper right, a shrinking shaded overlay and cooldown seconds over the icon. The duration label stays below. Cooldowns use deadline comparisons without polling or countdown packets. Providers receive `attempted` for failure and `triggered` for success. The last attempt also produces `depleted`. Only success plays `presentation.onTrigger` layers.
+
 ### Damage resistance and immunity
+
+Use the [read-only resistance queries](DEVELOPERS.md#resistance-queries) to inspect active Aura multipliers or select the least resisted type.
 
 [Fire resistance](../examples/specs/damage-resistance.json) turns 8 points of matching damage into 2. [Poison immunity](../examples/specs/damage-immunity.json) blocks poison HP loss. Each operation below can go in a timed or permanent spec.
 
@@ -341,11 +765,11 @@ On 1.22.7, `Tearing` and `Lava` are ignored. If these are the only entries, the 
 | Control | When to use it |
 |---|---|
 | `aura:modifyStat` → `fallDamageFactor` | Adjust the damage calculated for a landing. Contributions add to the existing factor. |
-| `aura:modifyStat` → `fallDamageThreshold` | Change the minimum fall distance and downward speed required to take damage. |
+| `aura:modifyStat` → `fallDamageThreshold` | Change the distance and speed thresholds. The [velocity formula](#velocity-based-fall-damage) uses equivalent distance. |
 | `aura:damageResistance` → `Gravity` | Multiply all incoming Gravity damage, including falling into the void. |
 | `aura:damageImmunity` → `Gravity` | Block all incoming Gravity damage, including void damage. |
-| Vanilla `EntityProperties.FallDamage` | Enables or disables the landing damage calculation. Requires the [entity property switch](Readme.md#entity-property-switch). |
-| Vanilla `EntityProperties.FallDamageMultiplier` | Scales effective distance after the initial checks and before threshold subtraction. The result can differ from scaling damage by the same percentage. Requires the [entity property switch](Readme.md#entity-property-switch). |
+| Vanilla `EntityProperties.FallDamage` | Enables or disables the landing damage calculation. Requires the [entity property switch](Server.md#entity-property-switch). |
+| Vanilla `EntityProperties.FallDamageMultiplier` | Scales effective distance after the initial checks and before threshold subtraction. The result can differ from scaling damage by the same percentage. Requires the [entity property switch](Server.md#entity-property-switch). |
 
 Compare the landing calculation and void damage in [1.22.7 landing](https://github.com/anegostudios/vsessentialsmod/blob/06673b6731/Entity/Behavior/BehaviorHealth.cs#L372-L425), [1.22.7 void](https://github.com/anegostudios/vsessentialsmod/blob/06673b6731/Entity/Behavior/BehaviorHealth.cs#L582-L592), [1.23 pre.4 landing](https://github.com/anegostudios/vsessentialsmod/blob/81c063ad72/Entity/Behavior/BehaviorHealth.cs#L394-L447) and [1.23 pre.4 void](https://github.com/anegostudios/vsessentialsmod/blob/81c063ad72/Entity/Behavior/BehaviorHealth.cs#L620-L630).
 
@@ -417,7 +841,29 @@ Active multipliers combine multiplicatively. [Prosequor’s Adaptation patch](ht
 }
 ```
 
-The exact key is `lightHSV`. Supply three integers in Vintage Story light units. Aura accepts hue 0–63, saturation 0–7 and brightness 0–31. A brightness of 0 contributes no light. Active sources are combined in application order using [ColorUtil.MergeLightHSV](https://github.com/anegostudios/vsapi/blob/63d33f7001/Math/ColorUtil.cs#L456-L471). Colors blend and the brighter level wins. The result merges with existing entity and held light. Removing the effect preserves other lights. Spectator players stay dark. Clients receive the combined Aura light through watched attributes, independently of HUD filters.
+| Operation | Behavior |
+|---|---|
+| `"operation": "set"` (default) | Brightest active set source supplies the base level. |
+| `"operation": "add"` with `lightHSV` | Adds the specified brightness and contributes color. |
+| `"operation": "add"` with `value` | Adds 0–31 whole brightness levels without changing color. Requires another active Aura light. |
+
+Omitting both `lightHSV` and `value` gives [white light at brightness 10](../examples/specs/default-light.json) (`[0, 0, 10]`) in either mode. Explicit `lightHSV` requires three integers in Vintage Story light units (hue 0–63, saturation 0–7, brightness 0–31). Zero brightness contributes nothing. Only `add` accepts `value`. Choose either `value` or `lightHSV` per operation.
+
+[Stacking light](../examples/specs/stacking-light.json) works as a wearer effect on multiple pieces of equipment. With `"stacking": {"sameEffect": 2}`, three independent active copies can each contribute 7 for a total of 21. Give each copy a distinct source. The operation controls how active lights combine. It does not grant extra stacking slots.
+
+```json
+{ "type": "aura:emitLight", "operation": "add", "lightHSV": [7, 7, 7] }
+```
+
+A talent can enhance existing Aura lights with a brightness-only operation.
+
+```json
+{ "type": "aura:emitLight", "operation": "add", "value": 5 }
+```
+
+After magnitude modifiers, Aura takes the highest set brightness, adds the additive contributions and caps the result at 31. With a positive additive light source, Aura blends the colors of all contributing set and additive lights in RGB, weighted by individual brightness before the cap. A brightness-only boost has no color weight. Without additive color sources, set colors use [ColorUtil.MergeLightHSV](https://github.com/anegostudios/vsapi/blob/63d33f7001/Math/ColorUtil.cs#L456-L471) in application order.
+
+The final Aura result merges with existing entity and held light using vanilla rules. A boost alone cannot brighten a held torch. Removing a source recalculates the result from the remaining sources. Spectator players stay dark. Clients receive the combined Aura light through watched attributes, independently of HUD filters.
 
 ### Oxygen deprivation
 
@@ -463,22 +909,38 @@ The implementation uses the game's [breathing check](https://github.com/anegostu
 
 ### Heat-resistant hands
 
-[Smith’s hands](../examples/specs/heat-resistant-hands.json) grants hot item handling to a player. Enable both permissions for a smith who can also use hot ingredients in the crafting grid.
+Both operations require a player and a timed or permanent `whileEnabled` effect. Each takes only its `type`. For two items, put the [holding effect](../examples/specs/heat-resist-hold.json) in the first item's `wearerEffects` and the [crafting effect](../examples/specs/heat-resist-craft.json) in the second.
 
 ```json
 {
-  "type": "aura:heatResistantHands",
-  "allowHolding": true,
-  "allowCrafting": true
+  "code": "example:heat-resist-hold",
+  "duration": { "type": "permanent" },
+  "operations": [{ "type": "aura:heatResistHold" }]
 }
 ```
 
-Each omitted flag defaults to false. Enable at least one. Active sources combine independently. Removing a source leaves any permission granted by another active source intact.
+```json
+{
+  "code": "example:heat-resist-craft",
+  "duration": { "type": "permanent" },
+  "operations": [{ "type": "aura:heatResistCraft" }]
+}
+```
 
-| Flag | Vanilla check bypassed |
-|---|---|
-| `allowHolding` | Hot-item checks outside the crafting grid, including the offhand tongs requirement. |
-| `allowCrafting` | Hot-item checks in the crafting grid, even when the player has no tongs. Other slots still use the holding rule. |
+The distinct effect codes let both items work together with default stacking. Reusing the same wearer effect code makes the two grants compete for the same slot even when their operations differ. Removing an item withdraws only the permissions it supplied. Another active source can still grant the same permission.
+
+Holding covers hot-item checks outside the grid, including the offhand tongs check. Crafting covers only the grid. A player with only crafting permission may still need tongs to carry a hot ingredient to the grid. To grant both together from one item or talent, include both operations in the same effect.
+
+```json
+{
+  "code": "example:smith-hands",
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:heatResistHold" },
+    { "type": "aura:heatResistCraft" }
+  ]
+}
+```
 
 Aura skips the server’s `InventoryBase.DropSlotIfHot` for permitted slots. That prevents the heat warning, contact damage and forced drop together. See [1.22.7](https://github.com/anegostudios/vsapi/blob/63d33f7001/Common/Inventory/InventoryBase.cs#L709-L730) and [1.23-pre.4](https://github.com/anegostudios/vsapi/blob/d0919cfa0a/Common/Inventory/InventoryBase.cs#L724-L745). The operation leaves item temperature, recipe requirements, separate interaction checks and other fire damage unchanged. It does not retrieve dropped items or eject held items when a grant ends. Subsequent checks use the current permissions.
 
@@ -510,7 +972,7 @@ The [permanent example](../examples/specs/night-vision-prosequor.json) can coexi
 
 ## Entity property modifiers
 
-**Off by default.** Turn on [Enable entity property effects](Readme.md#entity-property-switch) on the server. Use the exact case-sensitive names below with `aura:modifyEntityProperty`. Supply a continuous duration such as time, permanent or wear-limited equipment. Use `value` or `valueByTier`. The latter maps positive tier numbers to values. A missing tier contributes nothing.
+**Off by default.** Turn on [Enable entity property effects](Server.md#entity-property-switch) on the server. Use the exact case-sensitive names below with `aura:modifyEntityProperty`. Supply a continuous duration such as time, permanent or wear-limited equipment. Use `value` or `valueByTier`. The latter maps positive tier numbers to values. A missing tier contributes nothing.
 
 ```json
 {
@@ -551,7 +1013,9 @@ Booleans accept only `set` (default) and JSON `true` or `false`. Scaling is unav
 
 ## Item stat modifiers
 
-Use `aura.Storage(slot).Add(id, spec)` on the server. An enabled item modifier applies directly to the stack. It creates no player status. Put player bonuses in a separate specification and link them to the wearer. See [provider code](DEVELOPERS.md#item-modifiers).
+Use `aura.Storage(slot).Add(id, spec)` on the server. An enabled item modifier applies directly to the stack. Add [wearerEffects and activation](DEVELOPERS.md#item-activation) for automatic player bonuses from equipped armor or clothing. A wearer-only parent may omit `operations`. See [quiet coating](../examples/specs/quiet-coating.json).
+
+[Item stacking](DEVELOPERS.md#item-conflict-resolution) favors the newest application. Permanent modifiers resume when space opens. By default a newly displaced time or durability modifier is removed. Use `"overflow": "suppress"` on the incoming modifier to keep that displaced row instead.
 
 The [flexibility example](../examples/specs/flexibility.json) reduces a −20% movement modifier to −15% and increases incoming wear by 30%. A positive +20% modifier would become +15%. The provider selects eligible armor.
 
@@ -584,7 +1048,7 @@ Use a finite numeric `value` with `add` (default) or `multiply`. Keys are case-s
 | `miningSpeed` | Mining speed returned for a block and player. |
 | `toolTier` | Tool tier rounded to an integer. |
 | `maxDurability` | Changes the maximum on durable items, rounded with a minimum of 2. Does not rewrite stored current durability. Cannot scale from durability. |
-| `knockbackStrength` | Vanilla knockback getter on 1.23. No effect on 1.22.7. |
+| `knockbackStrength` | Requires the vanilla getter on 1.23. On 1.22.8 the application returns `Unavailable`. [Check the specific stat](DEVELOPERS.md#operation-discovery). |
 
 The five signed wearable modifiers follow the same rules as `walkSpeed`. Aura skips their contributions on broken armor. Multiplying a −20% penalty by 0.75 produces −15%. Use addition to introduce a contribution where the vanilla value is zero. An entity-wide `modifyStat` on the corresponding key can compound with the item contribution.
 
@@ -604,7 +1068,9 @@ Each item stores a shared cumulative loss counter. Each wear-limited row stores 
 
 ### Scaling
 
-Add `scaling` to `aura:modifyStat`, `aura:modifyItemStat` or a numeric `aura:modifyEntityProperty` operation. Omit it for constant strength. [Craftsmanship](../examples/specs/craftsmanship.json) grants +3 damage at a value of 75.
+See [Hydrate Or Diedrate compatibility](Compatibility.md#hydrate-or-diedrate) for normal and reverse scaling using player hydration.
+
+Add `scaling` to `aura:fallGravity`, `aura:climbingSpeed`, `aura:stepHeight`, `aura:stepUpSpeed`, `aura:actionSpeed`, `aura:modifyStat`, `aura:modifyItemStat` or a numeric `aura:modifyEntityProperty` operation. Omit it for constant strength. [Craftsmanship](../examples/specs/craftsmanship.json) grants +3 damage at a value of 75.
 
 ```json
 {
@@ -622,12 +1088,38 @@ Add `scaling` to `aura:modifyStat`, `aura:modifyItemStat` or a numeric `aura:mod
 | `collectibleAttribute` | A numeric path in the shared item or block attributes | Sampled with the stack |
 | `stackAttribute` | A numeric key on the individual stack | Live on item reads. Mark the slot dirty after edits for linked stats. |
 | `entityAttribute` | A numeric key in the recipient's server attributes | Call `aura.NotifyAttributeChanged(entity, key)`. See [rage](../examples/specs/rage.json). |
+| `external` | Case-sensitive `behavior:Property` on the recipient. Optional `relativeTo` divides by a positive property. | **Polling-based.** One shared read per key per recipient every two unpaused seconds. [Registered notifications](DEVELOPERS.md#optional-change-notifications) can also trigger immediate updates when [deferral](Server.md#defer-external-notifications) is off. |
 | `altitude` | Recipient’s height relative to sea level from −1 to +1. Omit `key`. | **Polling-based.** One shared check every two unpaused seconds per affected entity. |
-| `watchedAttribute` | A numeric path in the recipient’s watched attributes | Aura listens for changes to the parent keys of the numerator and optional denominator. |
+| `watchedAttribute` | A numeric path in the recipient’s watched attributes | Aura listens for changes to the parent keys of the numerator and optional denominator. The [server setting](Server.md#deferred-watched-attributes) controls scaling deferral per root. |
 
-Attribute sources support [nested keys and ratios](#nested-attribute-paths). Item modifiers can read the three item sources. Entity stat and numeric property contributions can read all six. An item source requires a stored item. `Apply` snapshots its value and `Link` tracks it live. Attribute keys accept integer, long, float or double values. A missing, nonnumeric or nonfinite input gives zero effectiveness. The watched `stats` tree is reserved. A numeric zero still uses the configured curve.
+Attribute sources support [nested keys and ratios](#nested-attribute-paths). Item modifiers can read the three item sources. Entity stat and numeric property contributions can read all seven. An item source requires a stored item. `Apply` snapshots its value and `Link` tracks it live. Attribute keys accept integer, long, float or double values. A missing, nonnumeric or nonfinite input gives zero effectiveness. The watched `stats` tree is reserved. A numeric zero still uses the configured curve.
 
-The default endpoints are 0 and 1. The endpoints must differ. Set `zeroEffectAt` above `fullEffectAt` to reverse scaling on any supported source. For example, [Unstable Fury](../examples/specs/unstable-fury.json) grants +0% melee damage at full stability, +25% at half stability and +50% at zero stability. Aura clamps `(input - zeroEffectAt) / (fullEffectAt - zeroEffectAt)` to 0–1. At factor `f`, additions use `value × f` and multipliers use `1 + (value − 1) × f`. A 0.75 multiplier becomes 0.875 at half strength. Scaling never rewrites the original value or restarts a deadline.
+The default endpoints are 0 and 1. The endpoints must differ. Set `zeroEffectAt` above `fullEffectAt` to reverse scaling on any supported source. For example, [Unstable Fury](../examples/specs/unstable-fury.json) grants +0% melee damage at full stability, +25% at half stability and +50% at zero stability. Aura clamps `(input - zeroEffectAt) / (fullEffectAt - zeroEffectAt)` to 0–1, then raises the result to `exponent` to obtain the final factor. At factor `f`, additions use `value × f` and multipliers use `1 + (value − 1) × f`. A 0.75 multiplier becomes 0.875 at half strength. Scaling never rewrites the original value or restarts a deadline.
+
+#### Power scaling
+
+Set `scaling.exponent` to a positive finite JSON number. Omit it or use `1` for linear scaling. Values below 1 give more strength early in the range. Values above 1 concentrate the bonus near `fullEffectAt`. The same rule works with reversed endpoints. Missing or invalid inputs still contribute zero strength. Conditions use the original input.
+
+| Progress from zero to full effect | Exponent 0.5 | Exponent 1 | Exponent 2 | Exponent 3 |
+|---:|---:|---:|---:|---:|
+| 0% | 0% | 0% | 0% | 0% |
+| 25% | 50% | 25% | 6.25% | 1.56% |
+| 50% | 70.71% | 50% | 25% | 12.5% |
+| 75% | 86.60% | 75% | 56.25% | 42.19% |
+| 100% | 100% | 100% | 100% | 100% |
+
+[Low Health Fury](../examples/specs/low-health-fury.json) uses this scaling object for a maximum melee damage bonus of 50%. At half health the player gains 12.5% melee damage. At one quarter health the bonus reaches 28.125%.
+
+```json
+{
+  "source": "watchedAttribute",
+  "key": "health.currenthealth",
+  "relativeTo": "health.maxhealth",
+  "zeroEffectAt": 1,
+  "fullEffectAt": 0,
+  "exponent": 2
+}
+```
 
 #### Altitude scaling
 
@@ -644,7 +1136,7 @@ Use `altitude` with `aura:modifyStat` or numeric `aura:modifyEntityProperty`. Th
 
 [Deep Mining](../examples/specs/deep-mining.json) grants 25% at 40% depth and 50% at 80% depth or deeper. Set `fullEffectAt` to a positive height for a mountain bonus. Item links use the wearer’s elevation. Individual item properties have no recipient and cannot use altitude.
 
-**Polling-based.** The [server switch](Readme.md#server-polling-switch) controls altitude operations. Movement can take up to one two-second sampling interval to register under normal server operation. The scheduler skips missed samples, unchanged block heights and redundant stat writes. Disabled and suppressed effects release their place in the shared check. Player death suspends altitude checks until respawn. Unloading the recipient cancels the check.
+**Polling-based.** The [server switch](Server.md#server-polling-switch) controls altitude operations. Movement can take up to one two-second sampling interval to register under normal server operation. The scheduler skips missed samples, unchanged block heights and redundant stat writes. Disabled and suppressed effects release their place in the shared check. Player death suspends altitude checks until respawn. Unloading the recipient cancels the check.
 
 ## Stat and limit operations
 
@@ -807,11 +1299,34 @@ The tables cover gameplay values written by vanilla behaviors. Availability depe
 
 ### Watched attributes
 
+These keys describe known vanilla storage paths. They are also candidates for [instant watched attribute writes](#modify-watched-attribute) when a matching numeric or boolean value exists. Some are internal bookkeeping. Check the owning behavior before writing. **A direct write can be difficult to reverse and Aura never rolls it back.**
+
 Use `"source": "watchedAttribute"`. This condition passes at or below 25% of the recipient’s oxygen capacity.
 
 ```json
 { "source": "watchedAttribute", "key": "oxygen.currentoxygen", "relativeTo": "oxygen.maxoxygen", "max": 0.25 }
 ```
+
+#### Automatic watched attribute limits
+
+`aura:modifyWatchedAttribute` clamps the final result **after magnitude resistance** for these exact paths. All lower bounds are zero. The registered type is float except for `temporalStability` (double). Other paths retain the normal type and overflow checks without extra limits. This registry applies only to Aura writes.
+
+| Watched path | Inclusive upper bound |
+| --- | --- |
+| `intoxication` | 1.1 |
+| `psychedelic` | 2 |
+| `wetness`, `freezingEffectStrength`, `temporalStability` | 1 |
+| `health.currenthealth` | `health.maxhealth` |
+| `oxygen.currentoxygen` | `oxygen.maxoxygen` |
+| `hunger.currentsaturation`, `hunger.fruitLevel`, `hunger.vegetableLevel`, `hunger.grainLevel`, `hunger.proteinLevel`, `hunger.dairyLevel` | `hunger.maxsaturation` |
+
+Aura reads the recipient’s current maximum at each write. Missing, mistyped, negative or nonfinite maxima reject the write. A clamped result equal to the old value leaves the charge intact and sends no notification. For example, the [protein dose](../examples/specs/protein-dose.json) adds only 30 at 1470 of 1500 and consumes one charge. A second dose at 1500 consumes none.
+
+```json
+{ "type": "aura:modifyWatchedAttribute", "key": "intoxication", "operation": "add", "value": -0.5 }
+```
+
+With no resistance, this reduces 0.2 to zero. It has no effect on a sober player.
 
 #### Health, hunger and nutrition
 

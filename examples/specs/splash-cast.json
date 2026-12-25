@@ -1,0 +1,24 @@
+{
+  "code": "example:splash",
+  "operations": [{ "type": "aura:modifyHealth", "value": 3 }],
+  "presentation": {
+    "onCast": [
+      {
+        "type": "aura:sound",
+        "sound": ["game:sounds/effect/water-fill", "game:sounds/effect/water-pour"],
+        "volume": [0.7, 0.9],
+        "pitch": [0.95, 1.05],
+        "rangeMultiplier": 0.5,
+        "position": "head",
+        "delay": 0.1
+      },
+      {
+        "type": "aura:particles",
+        "shape": "ring",
+        "color": "#65CCFF",
+        "rangeMultiplier": 1.5,
+        "velocity": { "y": 0.8 }
+      }
+    ]
+  }
+}

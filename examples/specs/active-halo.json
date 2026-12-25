@@ -1,0 +1,17 @@
+{
+  "code": "example:active-halo",
+  "tags": ["buff"],
+  "duration": { "type": "time", "value": 30, "unit": "seconds" },
+  "operations": [{ "type": "aura:modifyStat", "stat": "walkspeed", "value": 0.1 }],
+  "presentation": {
+    "onCast": [{ "type": "aura:screenFlash", "color": "#FFD877" }],
+    "whileActive": [
+      { "type": "aura:vignette", "color": "#FFD877", "opacity": 0.18 },
+      {
+        "type": "aura:particles", "shape": "ring", "position": "feet",
+        "quantity": 6, "interval": 0.25, "radius": 0.6,
+        "color": "#FFD877", "glow": 180, "velocity": { "y": 0.6 }
+      }
+    ]
+  }
+}

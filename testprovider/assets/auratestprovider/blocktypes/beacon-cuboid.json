@@ -1,0 +1,54 @@
+{
+  "entityClass": "Generic",
+  "entityBehaviors": [
+    {
+      "name": "AuraEmitter",
+      "properties": {
+        "area": {
+          "shape": "cuboid",
+          "radius": [
+            4,
+            2,
+            4
+          ]
+        },
+        "targets": [
+          "players",
+          "creatures"
+        ],
+        "effects": [
+          {
+            "code": "auratestprovider:beacon-cuboid",
+            "tags": [
+              "buff"
+            ],
+            "duration": {
+              "type": "permanent"
+            },
+            "operations": [
+              {
+                "type": "aura:modifyStat",
+                "stat": "walkspeed",
+                "value": 0.1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "code": "beacon-cuboid",
+  "blockmaterial": "Metal",
+  "resistance": 0.2,
+  "textures": {
+    "all": {
+      "base": "game:block/metal/sheet/iron1"
+    }
+  },
+  "drops": [],
+  "lightHsv": [
+    5,
+    4,
+    8
+  ]
+}

@@ -14,7 +14,7 @@ public sealed partial class AuraSystem
 
     private void StartHudServer(ICoreServerAPI api)
     {
-        hudChannel = api.Network.RegisterChannel(Channel).RegisterMessageType<HudSnapshot>();
+        hudChannel = api.Network.RegisterChannel(Channel).RegisterMessageType<HudSnapshot>().RegisterMessageType<CastPacket>();
         api.Event.PlayerNowPlaying += Ready;
     }
 
@@ -22,6 +22,7 @@ public sealed partial class AuraSystem
     {
         EnsureOnline(player.Entity);
         TrackGear(player.Entity);
+        areas?.Join(player.Entity);
         QueueHud(player.Entity);
     }
 
@@ -35,7 +36,9 @@ public sealed partial class AuraSystem
             if (!pendingHud.Remove(player) || disposed || !online.Contains(player) ||
                 server.World.PlayerByUid(player.PlayerUID) is not IServerPlayer recipient ||
                 recipient.Entity != player) return;
-            hudChannel!.SendPacket(runtime.ClientSnapshot(player), recipient);
+            var snapshot = runtime.ClientSnapshot(player);
+            snapshot.NearbyRange = nearbyRange;
+            hudChannel!.SendPacket(snapshot, recipient);
         }, "aura-send-status");
     }
 
@@ -44,9 +47,10 @@ public sealed partial class AuraSystem
         propertyClient = new PropertyClient(api);
         hud = new StatusHud(api);
         long offset = 0;
-        itemHooks = new(null, () => offset + (hud?.Elapsed ?? 0)) { TooltipSettings = () => hud?.Config };
+        itemHooks = new(null, () => offset + (hud?.Elapsed ?? 0), new(message => api.Logger.Error(message))) { Hud = hud, TooltipSettings = () => hud?.Config };
         vision = new VisionRenderer(api);
-        api.Network.RegisterChannel(Channel).RegisterMessageType<HudSnapshot>()
+        api.Network.RegisterChannel(Channel).RegisterMessageType<HudSnapshot>().RegisterMessageType<CastPacket>()
+            .SetMessageHandler<CastPacket>(packet => api.Event.EnqueueMainThreadTask(() => hud?.Receive(packet), "aura-cast"))
             .SetMessageHandler<HudSnapshot>(packet =>
                 api.Event.EnqueueMainThreadTask(() => {
                     if (disposed || hud == null || itemHooks == null) return;

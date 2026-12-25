@@ -103,6 +103,7 @@ internal static class EntityModifierTests
         effects.Apply(target,Sample("healing-multiplier","example:boost",1.5f),"boost",1,false);
         target.ReceiveDamage(source,10);
         check(Near(hp.Health,48),"positive and negative healing modifiers multiply");
+        check(Near(new AuraSystem().GetDamageMultiplier(target,EnumDamageType.Heal),1.2),"damage query shares healing modifiers");
         float injury=.25f;
         hp.OnEntityReceiveDamage(new DamageSource { Type=EnumDamageType.Injury, Source=EnumDamageSource.Internal },ref injury);
         check(Near(hp.Health,47.75),"damage unchanged");
@@ -304,6 +305,56 @@ internal static class EntityModifierTests
         check(traveler.LightHsv.SequenceEqual(new byte[] {2,5,6}),"one light remains");
         effects.Remove(traveler,"ember");
         check(traveler.LightHsv==null,"last light clears on player");
+        var white = Sample("default-light");
+        check(effects.Apply(traveler,white,"white",1,false) &&
+            traveler.LightHsv.SequenceEqual(new byte[] {0,0,10}),"omitted lightHSV emits default white");
+        effects.Remove(traveler,"white");
+        var dark = white.Spec.ToJson();
+        dark["operations"]![0]!["lightHSV"]=new JArray(0,0,0);
+        check(effects.Apply(traveler,catalog.Compile(new(dark)),"dark",1,false) &&
+            traveler.LightHsv==null,"explicit zero brightness stays dark");
+        effects.Remove(traveler,"dark");
+        var stacking = Sample("stacking-light");
+        foreach (var piece in new[] { "head", "body", "legs" })
+            effects.Apply(traveler,stacking,piece,1,true);
+        check(traveler.LightHsv.SequenceEqual(new byte[] {7,7,21}),"three identical additive lights");
+        effects.Remove(traveler,"body");
+        check(traveler.LightHsv.SequenceEqual(new byte[] {7,7,14}),"additive light removed");
+        var boost = catalog.Compile(EffectSpec.Parse("""
+          {code:'test:boost',duration:{type:'permanent'},operations:[{type:'aura:emitLight',operation:'add',value:20}]}
+          """));
+        effects.Apply(traveler,boost,"boost",1,true);
+        check(traveler.LightHsv.SequenceEqual(new byte[] {7,7,31}),"brightness-only boost caps at 31 and preserves color");
+        effects.Remove(traveler,"head");
+        check(traveler.LightHsv.SequenceEqual(new byte[] {7,7,27}),"removal recalculates uncapped brightness");
+        effects.Remove(traveler,"legs");
+        check(traveler.LightHsv==null,"brightness boost alone stays dark");
+        effects.Remove(traveler,"boost");
+        var combined = catalog.Compile(EffectSpec.Parse("""
+          {code:'test:mix',duration:{type:'permanent'},operations:[
+            {type:'aura:emitLight',operation:'set',lightHSV:[0,0,9]},
+            {type:'aura:emitLight',lightHSV:[0,0,6]},
+            {type:'aura:emitLight',operation:'add'}]}
+          """));
+        effects.Apply(traveler,combined,"combined",1,true);
+        check(traveler.LightHsv.SequenceEqual(new byte[] {0,0,19}),"brightest set plus default additive white");
+        effects.Remove(traveler,"combined");
+        byte[] Mix(params int[][] colors)
+        {
+            var mix = new LightMix();
+            foreach(var color in colors)
+            {
+                var op = new EmitLight();
+                op.Configure(new JObject { ["type"]="aura:emitLight", ["operation"]="add", ["lightHSV"]=new JArray(color) },false);
+                mix.Include(op,1);
+            }
+            return mix.Resolve()!;
+        }
+        var wrap=Mix([0,7,8],[63,7,8]);
+        check((wrap[0]==0 || wrap[0]==63) && wrap[1]==7 && wrap[2]==16,"red hue wraps around");
+        var rgb=Mix([0,7,18],[21,7,6],[42,7,3]);
+        check(rgb.SequenceEqual(Mix([42,7,3],[21,7,6],[0,7,18])) &&
+            rgb[0]<10 && rgb[2]==27,"mixed colors weight brightness independently of order");
         var meter = traveler.Meter = new(traveler);
         AccessTools.FieldRefAccess<EntityBehaviorTemporalStabilityAffected,SystemTemporalStability>("tempStabilitySystem")(meter) = new();
         var drain = Sample("temporal-stability-drain");
@@ -331,6 +382,9 @@ internal static class EntityModifierTests
             (immune,"value",1),(fire,"value",1.01),(fire,"damageTypes",new JArray()),
             (fire,"damageTypes",new JArray("fire")),(immune,"damageTypes",new JArray("1")),
             (immune,"damageTypes",new JArray(1)),(fire,"damageTypes",new JArray("Fire, Heat")),
+            (white,"operation","multiply"),(white,"value",5),(stacking,"value",5),
+            (boost,"value",-1),(boost,"value",32),(boost,"value",1.5),
+            (white,"lightHSV",JValue.CreateNull()),(white,"lightHsv",new JArray(0,0,10)),
             (glow,"lightHSV",new JArray(64,7,10)),(glow,"lightHSV",new JArray(2,8,1)),
             (glow,"lightHSV",new JArray(1,2,32)),(glow,"lightHSV",new JArray(1,2)),
             (glow,"lightHSV",new JArray(1.5,2,3)),(heal,"value",-.2),(regen,"value",-.2),(drain,"value",1.2) })

@@ -1,0 +1,15 @@
+{
+  "code": "example:frost-cast",
+  "duration": { "type": "time", "value": 20, "unit": "seconds" },
+  "operations": [
+    { "type": "aura:modifyStat", "stat": "walkspeed", "value": -0.1 }
+  ],
+  "presentation": {
+    "onCast": [
+      { "type": "aura:frost", "opacity": 0.8, "fadeIn": 0.25, "hold": 0.5, "fadeOut": 1.25 },
+      { "type": "aura:vignette", "color": "#4488FF", "opacity": 0.45, "fadeIn": 0.1, "hold": 0.5, "fadeOut": 1 },
+      { "type": "aura:particles", "shape": "burst", "model": "cube", "quantity": 28, "radius": 1.1,
+        "color": "#CAF4FF", "size": [0.1, 0.3], "lifetime": [0.4, 1.2], "speed": 1.5, "gravity": 0.25 }
+    ]
+  }
+}

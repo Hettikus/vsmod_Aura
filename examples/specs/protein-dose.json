@@ -1,0 +1,11 @@
+{
+  "code": "example:protein-dose",
+  "operations": [
+    {
+      "type": "aura:modifyWatchedAttribute",
+      "key": "hunger.proteinLevel",
+      "operation": "add",
+      "value": 100
+    }
+  ]
+}
