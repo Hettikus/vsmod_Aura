@@ -68,7 +68,7 @@ public sealed partial class AuraSystem
                 ? new(code, OperationState.Available, ClientIntegration: "prosequor")
                 : new(code, OperationState.Unavailable, "Prosequor is not enabled on the server", "prosequor");
         }
-        return ItemHooks.Patches.Capability(code, stat) ?? catalog.ProviderCapability(code);
+        return GameHooks.Patches.Capability(code, stat) ?? catalog.ProviderCapability(code);
     }
 }
 

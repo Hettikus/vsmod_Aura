@@ -5,7 +5,6 @@ namespace Aura;
 
 public sealed partial class AuraSystem
 {
-    private ItemHooks? itemHooks;
     private readonly Dictionary<EntityPlayer, PlayerEquipment> equipment = new();
 
     private void TrackGear(EntityPlayer player)
@@ -122,7 +121,7 @@ internal sealed class GearTimers : IDisposable
             if (player != null)
                 Sync(index, !suspended && rows != null ? slot : null, rows);
             // SlotModified already reconciled membership. Avoid calling GearChanged again.
-            if (stack != null && ItemHooks.Patches.Failed("inventory")) runtime.RefreshLinkedInputs(stack);
+            if (stack != null && GameHooks.Patches.Failed("inventory")) runtime.RefreshLinkedInputs(stack);
             if (rows == null || slot == null) return;
             long now = runtime.Time;
             long? due = rows.Select(p => p.Value).OfType<ITreeAttribute>()

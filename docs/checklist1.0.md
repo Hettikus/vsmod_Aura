@@ -54,7 +54,7 @@ See the [operator and provider guide](DEVELOPERS.md#harmony-patch-isolation) and
 
 ### Inventory dependency findings
 
-[GearTimers](../src/GearTimers.cs) listens to vanilla `SlotModified` and tracks hand selection independently of the [MarkDirty postfix](../src/ItemHooks.cs). Normal equipment removal can therefore revoke grants even if the postfix fails. The postfix also runs [RefreshItem](../src/Scaling.cs) for existing links. A stack value changing in place can leave scaling or conditions stale if only the slot membership is checked.
+[GearTimers](../src/Storage/GearTimers.cs) listens to vanilla `SlotModified` and tracks hand selection independently of the [MarkDirty postfix](../src/Integration/GameHooks.cs). Normal equipment removal can therefore revoke grants even if the postfix fails. The postfix also runs [RefreshItem](../src/Scaling/Scaling.cs) for existing links. A stack value changing in place can leave scaling or conditions stale if only the slot membership is checked.
 
 The fallback refreshes linked inputs on monitored vanilla slot changes when the postfix is unavailable. It avoids re-entering equipment synchronization. [Activation tests](../tests/ActivationTests.cs) simulate attribute-only edits, resumption and removal with a failed inventory patch. A custom slot that bypasses vanilla events still needs `NotifyAttributeChanged(slot)`. Deflection identifies the struck armor through its own hook. Failure tests verify that losing either the deflection or durability group leaves the other owner installed. Include transfers, hotbar changes, custom slots and actual armor hits in step 10.
 

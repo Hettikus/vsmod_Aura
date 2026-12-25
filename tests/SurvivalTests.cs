@@ -14,7 +14,7 @@ internal static class SurvivalTests
         catalog.CloseRegistration();
         long now = 0;
         var runtime = new Effects(catalog, () => now, () => new(30,24,30,360), e => throw e, _ => {}, () => {});
-        using var hooks = new ItemHooks(runtime, () => now);
+        using var hooks = new GameHooks(runtime, () => now);
         var host = new Subject();
         Definition Sample(string name, float? percent = null)
         {

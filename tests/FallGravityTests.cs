@@ -21,7 +21,7 @@ internal static class FallGravityTests
         var catalog = new Catalog();
         catalog.RegisterBuiltins();
         var effects = new Effects(catalog,()=>now,()=>new(30,24,30,360),e=>throw e,_=>{},()=>{});
-        using var hooks = new ItemHooks(effects,()=>now);
+        using var hooks = new GameHooks(effects,()=>now);
         var player = new EntityPlayer();
         var controls = new EntityControls();
         var module = new PModuleGravity();

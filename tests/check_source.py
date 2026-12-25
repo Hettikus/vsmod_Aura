@@ -43,7 +43,7 @@ def content(versions):
     presets = json.loads(load(ROOT / "testprovider/presets.json"))
     for preset in presets.values():
         validator.validate(preset)
-    registered = set(re.findall(r'Register<\w+>\("(aura:\w+)"\)', load(ROOT / "src/Definition.cs")))
+    registered = set(re.findall(r'Register<\w+>\("(aura:\w+)"\)', load(ROOT / "src/Core/Definition.cs")))
     covered = {op for spec in presets.values() for op in operations(spec) if op.startswith("aura:")}
     if registered != covered:
         raise ValueError(f"Missing or unknown test provider operations: {registered ^ covered}")

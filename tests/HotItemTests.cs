@@ -38,7 +38,7 @@ internal static class HotItemTests
         var catalog = new Catalog();
         catalog.RegisterBuiltins();
         var effects = new Effects(catalog, () => 0, () => new(30,24,30,360), e => throw e, _ => {}, () => {});
-        using var hooks = new ItemHooks(effects, () => 0);
+        using var hooks = new GameHooks(effects, () => 0);
         var api = SurvivalTests.Stub.Create<ICoreServerAPI>(m => m == "get_Side" ? EnumAppSide.Server : null);
         var data = SurvivalTests.Stub.Create<IWorldPlayerData>(m => m == "get_CurrentGameMode" ? EnumGameMode.Survival : null);
         int drops = 0;

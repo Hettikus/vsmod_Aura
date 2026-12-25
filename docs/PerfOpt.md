@@ -21,7 +21,7 @@ Track optimization priorities, workload definitions and findings here. See [Perf
 
 Run `py -3 .\benchmarks\run.py emitter` in the 0.5.74 benchmark folder after setting the [Windows game paths](WindowsTests.md#performance-benchmarks). Upload `dist/benchmarks/aura-0.5.74-emitter.json`. This suite replaces mass expiration as the optimization priority. The separate scheduler expiration test remains available.
 
-The [benchmark](../benchmarks/AreaBenchmarks.cs) times one call to [AreaTracker.Remove](../src/AreaTracker.cs), shared by block removal and source chunk unload. Each sample starts with a registered cuboid containing simulated living creatures. The one-effect case grants +0.1 walkspeed. The five-effect case adds four separate grants for hunger rate, ranged accuracy, ranged speed and ranged damage. Each creature starts without other effects.
+The [benchmark](../benchmarks/AreaBenchmarks.cs) times one call to [AreaTracker.Remove](../src/Areas/AreaTracker.cs), shared by block removal and source chunk unload. Each sample starts with a registered cuboid containing simulated living creatures. The one-effect case grants +0.1 walkspeed. The five-effect case adds four separate grants for hunger rate, ranged accuracy, ranged speed and ranged damage. Each creature starts without other effects.
 
 | Creatures | Grants revoked in `emitter/remove-1` | Grants revoked in `emitter/remove-5` |
 |---:|---:|---:|
@@ -54,7 +54,7 @@ The Windows 0.5.73 report matched the release and runner hashes. All ten cases c
 
 At 200 creatures, five grants took about 11 times the median time and allocated 10.5 times as much as one. At 500 creatures with five grants, 21 samples per version included six and seven generation 2 collections respectively. P95 is the second slowest sample, so repeat this case before drawing conclusions about version differences.
 
-In 0.5.74, [Leave](../src/AreaTracker.cs) keeps single-grant removal unchanged. For multiple grants it selects transient grants by the emitter's unique origin reference. [RemoveBatch](../src/Effects.cs) withdraws them together, balances once per affected recipient and then sends individual removal notifications. This applies to movement, despawn, block removal, source unload and tracking shutdown. The process remains synchronous. For 200 recipients with five grants each, normal withdrawal now requests 200 balance operations across 1,000 removals. Further condition changes may trigger additional internal passes.
+In 0.5.74, [Leave](../src/Areas/AreaTracker.cs) keeps single-grant removal unchanged. For multiple grants it selects transient grants by the emitter's unique origin reference. [RemoveBatch](../src/Runtime/EffectRemoval.cs) withdraws them together, balances once per affected recipient and then sends individual removal notifications. This applies to movement, despawn, block removal, source unload and tracking shutdown. The process remains synchronous. For 200 recipients with five grants each, normal withdrawal now requests 200 balance operations across 1,000 removals. Further condition changes may trigger additional internal passes.
 
 ## Batch removal results
 
@@ -74,7 +74,7 @@ Five-grant medians fell by 60.6–64.3% and allocations fell by 47.4%. Keep remo
 
 ## Single-root deferred updates
 
-In 0.5.73 the [deferred scaling queue](../src/Scaling.cs) holds the first changed watched root by reference. Repeated notifications for that root share the entry. A second distinct root for the same effect in the same one-second window promotes the entry to a set. There is no fixed root limit. Multiple fields under `hunger` still count as one root.
+In 0.5.73 the [deferred scaling queue](../src/Scaling/Scaling.cs) holds the first changed watched root by reference. Repeated notifications for that root share the entry. A second distinct root for the same effect in the same one-second window promotes the entry to a set. There is no fixed root limit. Multiple fields under `hunger` still count as one root.
 
 Vanilla [OwnStability](https://github.com/anegostudios/vssurvivalmod/blob/849fa8cad9/Systems/TemporalStability/BehaviorTemporalStabilityAffected.cs#L43-L47) writes `temporalStability` on each [eligible tick](https://github.com/anegostudios/vssurvivalmod/blob/849fa8cad9/Systems/TemporalStability/BehaviorTemporalStabilityAffected.cs#L308-L340), even when clamping leaves the value unchanged. [SetDouble](https://github.com/anegostudios/vsapi/blob/63d33f7001/Datastructures/AttributeTree/Other/SyncedTreeAttribute.cs#L151-L155) marks that path dirty. [MarkPathDirty](https://github.com/anegostudios/vsapi/blob/63d33f7001/Datastructures/AttributeTree/Other/SyncedTreeAttribute.cs#L81-L98) checks the listener list on each call and records the path in a set. Aura coalesces its own scaling work after the notification arrives.
 
@@ -205,7 +205,7 @@ With ten ordinary grants, stacking consumed 68–69% of batch time. With ten pro
 
 ## Stack-limit provider index
 
-Version 0.5.71 compiles each definition's `modifyStackLimit` operations into an array. [Bonus](../src/Effects.cs) reads only the current entity's list of effects containing those operations. Adding, restoring, replacing or removing a provider updates the list. Removing its last provider or detaching the entity releases the list. Each effect is listed once even if it supplies several bonuses. The index is runtime-only.
+Version 0.5.71 compiles each definition's `modifyStackLimit` operations into an array. [Bonus](../src/Runtime/Effects.cs) reads only the current entity's list of effects containing those operations. Adding, restoring, replacing or removing a provider updates the list. Removing its last provider or detaching the entity releases the list. Each effect is listed once even if it supplies several bonuses. The index is runtime-only.
 
 Eligibility is evaluated during each capacity calculation. Disabled, expired and conditionally inactive providers are skipped. Stack selection checks membership in its current candidate set. Outside selection, only contributing effects count. External API bonuses and the base bonuses on individual effects still apply independently.
 
@@ -313,7 +313,7 @@ The maintainer's Windows run with runner hash beginning `64811e40c01e` completed
 
 Across both versions, going from one to three tags changed median time by at most 3.4% in any fixed provider and match configuration. At ten providers, the zero-match cases already account for 89–91% of the extra time between zero providers and ten fully matched providers. The five-match case applies the matching effects first, so its cost also reflects how often those earlier effects are reconsidered.
 
-[BalanceOnce](../src/Independent.cs) rebuilds the defense graph when providers are present and also rechecks stacking across the active population. The [equal population comparison](#equal-population-comparison) controls for the number of active grants.
+[BalanceOnce](../src/Stacking/StackResolution.cs) rebuilds the defense graph when providers are present and also rechecks stacking across the active population. The [equal population comparison](#equal-population-comparison) controls for the number of active grants.
 
 ## Earlier 188-case Windows results for 0.5.70
 

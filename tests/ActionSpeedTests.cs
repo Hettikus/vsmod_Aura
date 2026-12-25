@@ -69,7 +69,7 @@ internal static class ActionSpeedTests
             "IMM suppresses action-only effects without deleting them");
         effects.SetActionSpeed(true);
         check(Speed()==1.5f,"IMM reactivates speed");
-        using var hooks=new ItemHooks(effects,()=>now);
+        using var hooks=new GameHooks(effects,()=>now);
         var hammer=new Hammer {Code=new("example:hammer")};
         var slot=new DummySlot(new ItemStack(hammer));
         var manager=smith.TpAnimManager;

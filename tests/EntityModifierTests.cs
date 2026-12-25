@@ -56,7 +56,7 @@ internal static class EntityModifierTests
         var catalog = new Catalog();
         catalog.RegisterBuiltins();
         var effects = new Effects(catalog, () => now, () => new(30,24,30,360), e => throw e, _ => {}, () => {});
-        using var hooks = new ItemHooks(effects, () => now);
+        using var hooks = new GameHooks(effects, () => now);
         bool Near(double a, double b) => Math.Abs(a - b) < 0.00001;
         Definition Sample(string name, string? code = null, float? value = null)
         {

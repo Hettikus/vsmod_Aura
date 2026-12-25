@@ -67,7 +67,7 @@ public sealed partial class AuraSystem
         if (nearbyRange != settings.NearbyRange)
             foreach (var player in online) QueueHud(player);
         nearbyRange = settings.NearbyRange;
-        if (settings.EnablePatchDiagnostics) ItemHooks.Patches.LogInstalled(message => server.Logger.Notification(message));
+        if (settings.EnablePatchDiagnostics) GameHooks.Patches.LogInstalled(message => server.Logger.Notification(message));
         testingEnabled = settings.EnableTestingCommands;
         runtime.DetailedReports = settings.EnableDetailedApplicationReports;
         if (settings.EnableTimingDiagnostics) runtime.Schedule.Timing ??= new();

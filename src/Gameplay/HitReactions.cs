@@ -89,7 +89,7 @@ internal sealed class IncomingHit(Effects runtime, Entity host, DamageSource sou
     private static void Begin(EntityBehaviorHealth __instance, DamageSource __0, ref float __1, out IncomingHit? __state)
     {
         __state = current;
-        current = ItemHooks.ServerRuntime?.BeginHit(__instance.entity, __0, __1);
+        current = GameHooks.ServerRuntime?.BeginHit(__instance.entity, __0, __1);
     }
 
     private static void Restore(IncomingHit? __state) => current = __state;

@@ -8,13 +8,13 @@ Use one Aura build on Vintage Story 1.22.8 and 1.23.0-pre.5. The pre-release che
 
 The server restores authoritative effects from entity attributes on load. Players also need the equipment and HUD reconciliation performed at readiness. Aura uses global events without requiring a behavior patch on every creature. The server reads the unpaused world clock when available and falls back to accumulating simulation time on older builds.
 
-[HUD synchronization](../src/HudSync.cs) uses the typed `aura-status` channel on both targets. The server queues one private snapshot per changed player until the pending task runs. Clients update countdown displays locally between snapshots. Nearby cast packets, movement prediction and changes to physical properties have separate visibility and synchronization requirements. A private status can still produce publicly visible particles.
+[HUD synchronization](../src/Hud/HudSync.cs) uses the typed `aura-status` channel on both targets. The server queues one private snapshot per changed player until the pending task runs. Clients update countdown displays locally between snapshots. Nearby cast packets, movement prediction and changes to physical properties have separate visibility and synchronization requirements. A private status can still produce publicly visible particles.
 
 Aura runs on clients and servers. A gameplay provider may register its custom operation exclusively on the server. An icon or sound path does not transfer a file. Distribute provider art, audio and translations to clients that need them. See [visuals and audio](VisualsandSound.md).
 
 ### Equipment and armor
 
-[Equipment tracking](../src/GearTimers.cs) resolves the current slots and checks changes to both hands, including a change in the selected hotbar slot. A negative active index can represent an offhand or skill slot. A skill slot does not count as a held tool. Mark changed slots dirty when modifying a stack directly. See [item activation](DEVELOPERS.md#item-activation).
+[Equipment tracking](../src/Storage/GearTimers.cs) resolves the current slots and checks changes to both hands, including a change in the selected hotbar slot. A negative active index can represent an offhand or skill slot. A skill slot does not count as a held tool. Mark changed slots dirty when modifying a stack directly. See [item activation](DEVELOPERS.md#item-activation).
 
 Use the finished armor stack for durability, wearer grants and charges. Avoid targeting loose parts or the assembly stand. The 1.23 combined armor path requires its own wear hook. See the published implementation of [aggregate durability](https://github.com/anegostudios/vssurvivalmod/blob/7870ec0f3e/Systems/CombinedWearables/CollectibleBehaviors/CollectibleBehaviorCombinedWearable.cs#L114-L121) and [slot updates](https://github.com/anegostudios/vssurvivalmod/blob/7870ec0f3e/Systems/CombinedWearables/CollectibleBehaviors/CollectibleBehaviorCombinedArmor.cs#L127-L133). Check `/aura patches durability` and `/aura patches deflection` separately.
 
@@ -58,7 +58,7 @@ Stratum warns about the Harmony transpilers in `aura.climbing` and `aura.steppin
 
 ### Vanilla 1.22.8 with Tungsten
 
-[Tungsten 1.3.9](https://mods.vintagestory.at/show/mod/35001) was installed with default settings on a stock 1.22.8 server. Its [conflict detector](https://github.com/Zaldaryon/Tungsten/blob/v1.3.9/Core/PatchConflictDetector.cs) counts distinct Harmony owner IDs. It reports two prefixes on `CollectibleObject.DamageItem`. Both belong to [Aura](../src/ItemHooks.cs). The deflection hook records the armor slot and the durability hook modifies the wear amount. Neither prefix returns a decision to skip vanilla damage.
+[Tungsten 1.3.9](https://mods.vintagestory.at/show/mod/35001) was installed with default settings on a stock 1.22.8 server. Its [conflict detector](https://github.com/Zaldaryon/Tungsten/blob/v1.3.9/Core/PatchConflictDetector.cs) counts distinct Harmony owner IDs. It reports two prefixes on `CollectibleObject.DamageItem`. Both belong to [Aura](../src/Integration/GameHooks.cs). The deflection hook records the armor slot and the [durability hook](../src/Integration/DurabilityHooks.cs) modifies the wear amount. Neither prefix returns a decision to skip vanilla damage.
 
 A third Linux x64 boot with a temporary test mod found zero Aura methods shared with other Harmony owners at `RunGame`. On a synthetic 1,000-durability item, ten calls to `DamageItem` for one point each with a 1.3× wear multiplier left 987 durability and 87 of 100 coating wear. On a synthetic recipient, a brew spent one of three charges, raised walking speed by 20% and restored the baseline after expiry. This test did not simulate an actual projectile striking armor. The temporary mod is excluded from the release.
 

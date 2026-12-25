@@ -56,7 +56,7 @@ internal static class TooltipTests
         });
         try
         {
-            using var hooks = new ItemHooks(null,()=>now) { ClientGeneration=0, TooltipSettings=()=>config };
+            using var hooks = new GameHooks(null,()=>now) { ClientGeneration=0, TooltipSettings=()=>config };
             var slot = new DummySlot(stack);
             check(slot.GetStackDescription(null!,false).Contains("Wear remaining 100"),"slot hook renders localized templates");
             config.ShowItemTooltips=false;

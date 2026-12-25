@@ -150,4 +150,4 @@ A block can store entity effects. Item modifiers, wear budgets and inputs that r
 
 ## Implementation and tests
 
-See [the block behavior and storage operations](../src/Storage.cs), [host access and unlinking](../src/Applications.cs), [duration edits](../src/Durations.cs) and [storage round-trip and link tests](../tests/SpecTests.cs).
+See [the block behavior and storage operations](../src/Storage/Storage.cs), [host access and unlinking](../src/Core/Applications.cs), [duration edits](../src/Runtime/Durations.cs) and [storage round-trip and link tests](../tests/SpecTests.cs).

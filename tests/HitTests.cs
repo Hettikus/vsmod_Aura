@@ -34,7 +34,7 @@ internal static class HitTests
         catalog.RegisterBuiltins();
         var events = new List<EffectChange>();
         var runtime = new Effects(catalog, () => now, () => new(30,24,30,360), e => throw e, events.Add, () => {});
-        using var hooks = new ItemHooks(runtime, () => now);
+        using var hooks = new GameHooks(runtime, () => now);
         JObject Sample(string name) => JObject.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"specs",name+".json")));
         var spec = Sample("arrow-catch");
         var player = new Player();

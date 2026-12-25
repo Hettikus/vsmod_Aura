@@ -8,34 +8,6 @@ using Vintagestory.GameContent;
 
 namespace Aura;
 
-internal sealed class ContinuousBudget
-{
-    private readonly PriorityQueue<int,long> living = new();
-    private long window;
-    private int spent, alive;
-
-    internal static int Lod(double squared,int start)
-    {
-        double d=squared/(start*start);
-        return d<1 ? 1 : d<4 ? 2 : d<9 ? 4 : d<16 ? 8 : 0;
-    }
-
-    internal int Available(long now,int limit)
-    {
-        if (now-window>=1000) { window=now; spent=0; }
-        while (living.TryPeek(out _,out var end) && end<=now) alive-=living.Dequeue();
-        return Math.Max(0,Math.Min(limit-spent,2*limit-alive));
-    }
-
-    internal void Charge(long now,int count,float maxLife)
-    {
-        if (count<=0) return;
-        spent+=count;
-        alive+=count;
-        living.Enqueue(count,now+(long)Math.Ceiling(maxLife*1000));
-    }
-}
-
 internal sealed partial class StatusHud
 {
     private readonly ToolMaps tools=new();
@@ -262,44 +234,6 @@ internal sealed partial class StatusHud
 
     private CastPacket Location(Entity host) => new() { EntityId=host.EntityId,Dimension=host.Pos.Dimension,
         X=host.Pos.X,Y=host.Pos.InternalY,Z=host.Pos.Z,Height=host.SelectionBox?.YSize??1,NearbyRange=nearby };
-
-    private void ContinuousSound(Candidate c,Playback state,SoundLayer sound)
-    {
-        if (clock<state.AudioUpdate) return;
-        var packet=Location(c.Key.Host);
-        if (c.Layer.Interval>0)
-        {
-            var random=Random.Shared;
-            float gain=sound.Volume.Sample(random),pitch=sound.Pitch.Sample(random);
-            PlaySound(packet,sound with { Variants=[sound.Variants[random.Next(sound.Variants.Length)]],
-                Pitch=new(pitch,pitch),Volume=new(gain,gain) });
-            return;
-        }
-        state.AudioUpdate=clock+100;
-        float x=(float)packet.X,y=(float)sound.Y(packet),z=(float)packet.Z;
-        if (state.Loop==null)
-        {
-            var rng=Random.Shared;
-            string path=sound.Variants[rng.Next(sound.Variants.Length)];
-            if (!capi.Assets.Exists(new AssetLocation(path+".ogg")))
-            {
-                if (soundWarnings.Add(path)) capi.Logger.Warning("[Aura] Missing active sound {0}.ogg",path);
-                state.Next=long.MaxValue;
-                return;
-            }
-            state.Volume=sound.Volume.Sample(rng);
-            state.Loop=capi.World.LoadSound(new SoundParams(new AssetLocation(path+".ogg")) {
-                ShouldLoop=true,DisposeOnFinish=false,Position=new Vec3f(x,y,z),Pitch=sound.Pitch.Sample(rng),
-                Range=nearby*sound.RangeMultiplier,Volume=state.Volume*Math.Clamp(config.SoundVolume,0,100)/100f });
-            if (state.Loop==null) { state.Next=long.MaxValue; return; }
-            state.Loop.Start();
-        }
-        else
-        {
-            state.Loop.SetPosition(x,y,z);
-            state.Loop.SetVolume(state.Volume*Math.Clamp(config.SoundVolume,0,100)/100f);
-        }
-    }
 
     private void ContinuousParticles(Candidate c,Playback state,ParticleLayer p)
     {

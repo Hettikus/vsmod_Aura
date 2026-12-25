@@ -1291,7 +1291,7 @@ Use these case-sensitive paths as `key` in [conditions](#condition-groups) or [s
 | `stackAttribute` | `ItemStack.Attributes` | Item modifiers read on use. A consumed effect samples once. A linked effect refreshes on slot changes or `aura.NotifyAttributeChanged(slot)`. |
 | `entityAttribute` | `Entity.Attributes` | Private entity changes have no automatic listener. Call `aura.NotifyAttributeChanged(entity, key)` for a live update. |
 
-**Reading numbers.** Aura accepts stored integers, longs, floats and doubles. A missing, nonnumeric or nonfinite value fails the condition and gives zero scaling strength. Vanilla getters sometimes supply defaults that are absent from the tree. A missing key therefore fails even a `"max": 0` check. See [Aura’s numeric reader](../src/NumericInput.cs).
+**Reading numbers.** Aura accepts stored integers, longs, floats and doubles. A missing, nonnumeric or nonfinite value fails the condition and gives zero scaling strength. Vanilla getters sometimes supply defaults that are absent from the tree. A missing key therefore fails even a `"max": 0` check. See [Aura’s numeric reader](../src/Scaling/NumericInput.cs).
 
 **Reading fractions.** Set `relativeTo` to a positive numeric path in the same tree. A quotient of `0.25` means 25%. The named `healthPercent` and `saturationPercent` conditions use 0–100 instead. A stored timestamp is an absolute reading. Aura does not subtract it from the current calendar time.
 
@@ -1445,7 +1445,7 @@ Use `"source": "collectibleAttribute"` to read the shared JSON `attributes` of t
 { "source": "collectibleAttribute", "key": "backpack.quantitySlots", "min": 8 }
 ```
 
-The tables give examples from the Survival `itemtypes` and `blocktypes` assets shipped with **1.22.8** and **1.23.0-pre.4**. They are a lookup guide, not a closed list. Mods can add keys, patch values or remove them. Check the resolved variant. For example, a bow's `damageByType` becomes `damage` on the collectible. See [CollectibleObject.Attributes in 1.22](https://github.com/anegostudios/vsapi/blob/63d33f7001/Common/Collectible/Collectible.cs#L163-L165), [1.23 pre.4](https://github.com/anegostudios/vsapi/blob/d0919cfa0a/Common/Collectible/Collectible.cs#L171-L173) and [Aura's path reader](../src/NumericInput.cs).
+The tables give examples from the Survival `itemtypes` and `blocktypes` assets shipped with **1.22.8** and **1.23.0-pre.4**. They are a lookup guide, not a closed list. Mods can add keys, patch values or remove them. Check the resolved variant. For example, a bow's `damageByType` becomes `damage` on the collectible. See [CollectibleObject.Attributes in 1.22](https://github.com/anegostudios/vsapi/blob/63d33f7001/Common/Collectible/Collectible.cs#L163-L165), [1.23 pre.4](https://github.com/anegostudios/vsapi/blob/d0919cfa0a/Common/Collectible/Collectible.cs#L171-L173) and [Aura's path reader](../src/Scaling/NumericInput.cs).
 
 - **Scope.** Root definition fields such as `code`, `tags`, `tool`, `durability`, `attackPower` and `variantgroups` are outside this source. A variant named `material` does not create an attribute named `material`. Neither vanilla Survival asset set defines a general `attributes.material` key. The [tempered blade](../examples/specs/tempered-blade.json) example relies on provider data.
 - **State.** Use [stack attributes](#stack-attributes) for the individual item's current condition, remaining durability or stored temperature. A block stack exposes its definition here, not the state of a placed block entity.

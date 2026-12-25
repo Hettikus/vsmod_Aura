@@ -172,7 +172,7 @@ public sealed partial class AuraSystem
             case "schedule":
                 if (args is not ("" or "reset")) throw new ArgumentException("Expected reset or no arguments");
                 return runtime.ScheduleReport(args=="reset");
-            case "patches": return ItemHooks.Patches.Describe(args);
+            case "patches": return GameHooks.Patches.Describe(args);
             case "types":
             {
                 static string Describe(OperationCapability entry) => $"{entry.Code} {entry.State}" +

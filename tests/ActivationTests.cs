@@ -57,7 +57,7 @@ internal static class ActivationTests
         check(Count()==1,"held main with empty other hand");
         var fallback = new PatchGroups();
         fallback.Install("inventory", _ => throw new MissingMethodException());
-        using (var hooks = new ItemHooks(effects,()=>now,fallback))
+        using (var hooks = new GameHooks(effects,()=>now,fallback))
         {
             var gated = (JObject)sample.DeepClone();
             gated["wearerEffects"]![0]!["conditions"]=JArray.Parse("[{source:'stackAttribute',key:'ready',min:1}]");

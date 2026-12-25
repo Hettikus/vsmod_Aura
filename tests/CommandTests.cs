@@ -108,7 +108,7 @@ internal static class CommandTests
         now=0;
         check(Run("list","#42",user,false).Contains("only yourself"),"restrict remote inspection");
         check(Run("applyjson",json,ok:false).Contains("off") && runtime.Inspect(host).Length==0,"testing disabled");
-        using (var hooks = new ItemHooks(runtime,()=>now))
+        using (var hooks = new GameHooks(runtime,()=>now))
         {
             check(Run("patches").Contains("failed: 0") && Run("patches","smithing").Contains("startHitAction") &&
                 Run("patches","missing",ok:false).Contains("Unknown"),"admin inspects installed group targets");

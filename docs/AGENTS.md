@@ -24,49 +24,54 @@ After completing each step of an agreed checklist, update the checklist Markdown
 
 | Concern | Files |
 |---|---|
-| [Version 1 contracts](Contracts.md) | `contracts/`, `src/SaveFormat.cs`, `tests/ContractTests.cs`, `tests/PublicApi.cs`, `tests/verify_schema.py` |
-| [Specification validation](Validation.md) | `src/AuraValidationException.cs`, `schema/generate.py`, `tests/ValidationTests.cs`, `tests/verify_schema.py`. Regenerate the schema and check shared invalid fixtures when changing JSON contracts. |
-| Self-contained input, validation, translation | `src/EffectSpec.cs`, `src/Definition.cs` |
-| [Harmony patch isolation](DEVELOPERS.md#harmony-patch-isolation) | Keep owner registrations in `src/ItemHooks.cs` aligned with dependencies in `src/PatchGroups.cs`. Exercise failure and recovery in `tests/PatchIsolationTests.cs`. |
-| [Operation discovery](DEVELOPERS.md#operation-discovery) | `src/Capabilities.cs`, `src/Definition.cs`, `tests/CapabilityTests.cs`. Keep operation-wide gates aligned with server switches. |
-| [Read-only application previews](DEVELOPERS.md#application-previews) | `src/Preview.cs`, `src/PreviewValues.cs`, `src/StoragePreview.cs`, `src/ItemConflicts.cs`, `tests/PreviewTests.cs` |
-| [Application results](DEVELOPERS.md#application-results) and diagnostic fields | `src/ApplicationResults.cs`, `src/Independent.cs`, `src/Storage.cs` |
-| [Bulk removal](DEVELOPERS.md#bulk-removal) | `src/AuraSystem.cs`, `src/Effects.cs`, `src/Commands.cs`, `tests/RemovalTests.cs`. Keep administrative clear commands on the public removal path. |
-| Provider API, callbacks and world clock | `src/Applications.cs`, `src/AuraSystem.cs` |
-| Item appearance, mesh cache and UV preservation | `src/ItemAppearance.cs`, `tests/AppearanceTests.cs`, [sample](../examples/specs/gilded-spear.json) |
-| Continuous layers, watched state, emitter limits and held geometry | `src/ActiveLayers.cs`, `src/ContinuousRenderer.cs`, `src/ToolAnchors.cs`, `tests/ContinuousTests.cs`, [reference](VisualsandSound.md#continuous-presentations) |
-| Cast presentation and recipient filtering | `src/CastSound.cs`, `tests/SoundTests.cs`, `src/CastVisuals.cs`, `src/CastRenderer.cs`, `tests/CastTests.cs`, [sample](../examples/specs/frost-cast.json) |
-| Private HUD snapshots, client rendering, configurable bars | `src/HudSync.cs`, `src/StatusHud.cs`, `src/HudLayout.cs`, `tests/HudTests.cs` |
-| Item replacement, suppression, automatic wearer links | `src/ItemConflicts.cs`, `src/ItemModifiers.cs`, `src/GearTimers.cs`, [wearer tests](../tests/WearerTests.cs), [example](../examples/specs/quiet-coating.json) |
-| Stored attributes, block serialization, link bindings | `src/Storage.cs` |
-| Instant watched writes without rollback | `src/WatchedAttribute.cs`, `tests/WatchedAttributeTests.cs`, [sample](../examples/specs/protein-dose.json) |
-| Incoming attack deflection, armor precedence, cooldown and charge persistence | [Hit reactions](../src/HitReactions.cs), [tests](../tests/HitTests.cs), [specification](EffectTypes.md#hit-deflection) |
-| Server landing damage | [Formula](../src/FallDamage.cs), [vanilla comparison](../tests/FallDamageTests.cs), [tables](EffectTypes.md#velocity-based-fall-damage) |
-| Gravity during descent | [Gravity hook](../src/FallGravity.cs), [movement aggregation](../src/Stepping.cs), [physics tests](../tests/FallGravityTests.cs), [sample](../examples/specs/feather-falling.json) |
-| Wall climbing, exclusions and shared movement scaling | [Climbing](../src/Climbing.cs), [movement](../src/Stepping.cs), [climbing tests](../tests/ClimbingTests.cs), [stepping tests](../tests/SteppingTests.cs) |
-| Smithing speed and per-swing snapshots | `src/ActionSpeed.cs`, `src/Scaling.cs`, `tests/ActionSpeedTests.cs`, [sample](../examples/specs/master-smith.json) |
-| Client item tooltips and provider localization | `src/ItemTooltips.cs`, `src/ItemHooks.cs`, `tests/TooltipTests.cs`, [guide](DEVELOPERS.md#item-tooltips) |
-| Item modifiers, wear, equipped expiry and scaling | `src/ItemModifiers.cs`, `src/ItemHooks.cs`, `src/GearTimers.cs`, `src/Scaling.cs`, `tests/ItemTests.cs` |
-| Effect immunity, resistance and cycle handling | `src/EffectDefense.cs`, `src/Independent.cs`, `tests/DefenseTests.cs` |
-| Explicit duration edits and shared storage deadlines | `src/Durations.cs`, `tests/DurationTests.cs` |
-| Server commands and optional diagnostics | `src/WatchedDiagnostics.cs`, `src/Commands.cs`, `src/CommandDiagnostics.cs`, `src/CommandTiming.cs`, [tests](../tests/CommandTests.cs), [command guide](DEVELOPERS.md#server-commands) |
-| Applied instances, saves, restoration, grants, uninstall | `src/Effects.cs` |
-| Typed comparisons and static collectible inputs | `src/AttributeComparison.cs`, `src/NumericInput.cs`, `tests/AttributeTests.cs` |
-| Shared nested paths, ratios and parent notifications | `src/NumericInput.cs`, `src/Conditions.cs`, `src/Scaling.cs`, `tests/NumericInputTests.cs` |
-| Health pulses, HP snapshots and numerical gates | `src/SurvivalOperations.cs`, `src/Conditions.cs`, `src/Altitude.cs`, `tests/ConditionTests.cs` |
-| Capacity and replacement | `src/Independent.cs`, `src/Stacking.cs` |
-| Custom operation contracts and built-ins | `src/Operations.cs`, `src/SurvivalOperations.cs` |
-| Numeric and boolean entity properties, opt-in and client synchronization | `src/EntityProperties.cs`, `src/ServerSettings.cs`, `tests/PropertyTests.cs` |
-| Entity light, temporal drain and recipient healing | `src/EntityModifiers.cs`, `src/ItemHooks.cs`, `tests/EntityModifierTests.cs` |
-| Vanilla goggles uniform, optional Prosequor Cat Eyes integration | `src/NightVision.cs`, `tests/NightVisionTests.cs` |
-| Scheduling, time conversion and quantity weighting | `src/Timing.cs`, `src/StackValues.cs` |
+| [Version 1 contracts](Contracts.md) | `contracts/`, `src/Runtime/SaveFormat.cs`, `tests/ContractTests.cs`, `tests/PublicApi.cs`, `tests/verify_schema.py` |
+| [Specification validation](Validation.md) | `src/Core/AuraValidationException.cs`, `schema/generate.py`, `tests/ValidationTests.cs`, `tests/verify_schema.py`. Regenerate the schema and check shared invalid fixtures when changing JSON contracts. |
+| Self-contained input, validation, translation | `src/Core/EffectSpec.cs`, `src/Core/Definition.cs` |
+| [Harmony patch isolation](DEVELOPERS.md#harmony-patch-isolation) | Keep owner registrations in `src/Integration/GameHooks.cs` aligned with dependencies in `src/Integration/PatchGroups.cs`. Exercise failure and recovery in `tests/PatchIsolationTests.cs`. |
+| [Operation discovery](DEVELOPERS.md#operation-discovery) | `src/Core/Capabilities.cs`, `src/Core/Definition.cs`, `tests/CapabilityTests.cs`. Keep operation-wide gates aligned with server switches. |
+| [Read-only application previews](DEVELOPERS.md#application-previews) | `src/Preview/Preview.cs`, `src/Preview/PreviewValues.cs`, `src/Preview/StoragePreview.cs`, `src/Storage/ItemConflicts.cs`, `tests/PreviewTests.cs` |
+| [Application results](DEVELOPERS.md#application-results) and diagnostic fields | `src/Core/ApplicationResults.cs`, `src/Stacking/StackResolution.cs`, `src/Storage/Storage.cs` |
+| [Bulk removal](DEVELOPERS.md#bulk-removal) | `src/Core/EffectManagement.cs`, `src/Runtime/EffectRemoval.cs`, `src/Administration/Commands.cs`, `tests/RemovalTests.cs`. Keep administrative clear commands on the public removal path. |
+| Provider API, callbacks and effect queries | `src/Core/Applications.cs`, `src/Core/EffectManagement.cs`, `src/Runtime/EffectStatus.cs` |
+| Startup, entity lifecycle and world clock | `src/Core/AuraSystem.cs`, `src/Runtime/WorldClock.cs` |
+| Item appearance, mesh cache and UV preservation | `src/Presentation/ItemAppearance.cs`, `tests/AppearanceTests.cs`, [sample](../examples/specs/gilded-spear.json) |
+| World rendering, particle limits and looping audio | `src/Presentation/WorldPresentationRenderer.cs`, `src/Presentation/ContinuousBudget.cs`, `src/Presentation/ContinuousAudio.cs`, `tests/SoundTests.cs` |
+| Continuous layers, watched state and held geometry | `src/Presentation/ActiveLayers.cs`, `src/Presentation/ContinuousRenderer.cs`, `src/Presentation/ToolAnchors.cs`, `tests/ContinuousTests.cs`, [reference](VisualsandSound.md#continuous-presentations) |
+| Cast presentation and recipient filtering | `src/Presentation/CastSound.cs`, `tests/SoundTests.cs`, `src/Presentation/CastVisuals.cs`, `src/Presentation/CastRenderer.cs`, `tests/CastTests.cs`, [sample](../examples/specs/frost-cast.json) |
+| Private HUD snapshots, client rendering, configurable bars | `src/Hud/HudSync.cs`, `src/Hud/StatusHud.cs`, `src/Hud/HudLayout.cs`, `tests/HudTests.cs` |
+| Item replacement, suppression, automatic wearer links | `src/Storage/ItemConflicts.cs`, `src/Storage/ItemModifiers.cs`, `src/Storage/GearTimers.cs`, [wearer tests](../tests/WearerTests.cs), [example](../examples/specs/quiet-coating.json) |
+| Stored attributes, block serialization, link bindings | `src/Storage/Storage.cs` |
+| Instant watched writes without rollback | `src/Gameplay/WatchedAttribute.cs`, `tests/WatchedAttributeTests.cs`, [sample](../examples/specs/protein-dose.json) |
+| Incoming attack deflection, armor precedence, cooldown and charge persistence | [Hit reactions](../src/Gameplay/HitReactions.cs), [tests](../tests/HitTests.cs), [specification](EffectTypes.md#hit-deflection) |
+| Server landing damage | [Formula](../src/Movement/FallDamage.cs), [vanilla comparison](../tests/FallDamageTests.cs), [tables](EffectTypes.md#velocity-based-fall-damage) |
+| Gravity during descent | [Gravity hook](../src/Movement/FallGravity.cs), [movement aggregation](../src/Movement/Stepping.cs), [physics tests](../tests/FallGravityTests.cs), [sample](../examples/specs/feather-falling.json) |
+| Wall climbing, exclusions and shared movement scaling | [Climbing](../src/Movement/Climbing.cs), [movement](../src/Movement/Stepping.cs), [climbing tests](../tests/ClimbingTests.cs), [stepping tests](../tests/SteppingTests.cs) |
+| Smithing speed and per-swing snapshots | `src/Movement/ActionSpeed.cs`, `src/Scaling/Scaling.cs`, `tests/ActionSpeedTests.cs`, [sample](../examples/specs/master-smith.json) |
+| Client item tooltips and provider localization | `src/Hud/ItemTooltips.cs`, `src/Integration/GameHooks.cs`, `tests/TooltipTests.cs`, [guide](DEVELOPERS.md#item-tooltips) |
+| Item modifiers, wear, equipped expiry and scaling | `src/Storage/ItemModifiers.cs`, `src/Integration/ItemStatHooks.cs`, `src/Integration/DurabilityHooks.cs`, `src/Storage/GearTimers.cs`, `src/Scaling/Scaling.cs`, `tests/ItemTests.cs` |
+| Effect immunity, resistance and cycle handling | `src/Stacking/EffectDefense.cs`, `src/Stacking/StackResolution.cs`, `tests/DefenseTests.cs` |
+| Explicit duration edits and shared storage deadlines | `src/Runtime/Durations.cs`, `tests/DurationTests.cs` |
+| Server commands and optional diagnostics | `src/Administration/CommandRegistration.cs`, `src/Administration/WatchedDiagnostics.cs`, `src/Administration/Commands.cs`, `src/Administration/CommandDiagnostics.cs`, `src/Administration/CommandTiming.cs`, [tests](../tests/CommandTests.cs), [command guide](DEVELOPERS.md#server-commands) |
+| Applied instances and grants | `src/Runtime/Effect.cs`, `src/Runtime/Effects.cs` |
+| Saving, restoration and uninstall | `src/Runtime/EffectPersistence.cs`, `src/Runtime/EffectRemoval.cs`, `src/Runtime/SaveFormat.cs` |
+| Typed comparisons and static collectible inputs | `src/Scaling/AttributeComparison.cs`, `src/Scaling/NumericInput.cs`, `tests/AttributeTests.cs` |
+| Shared nested paths, ratios and parent notifications | `src/Scaling/NumericInput.cs`, `src/Scaling/Conditions.cs`, `src/Scaling/Scaling.cs`, `tests/NumericInputTests.cs` |
+| Health pulses, HP snapshots and numerical gates | `src/Gameplay/HealthOperations.cs`, `src/Scaling/Conditions.cs`, `src/Scaling/EnvironmentalPolling.cs`, `tests/ConditionTests.cs` |
+| Capacity and replacement | `src/Stacking/StackResolution.cs`, `src/Stacking/Stacking.cs` |
+| Custom operation contracts and built-in registration | `src/Core/Operations.cs`, `src/Core/Definition.cs` |
+| Temporal stability, character selection, oxygen and freezing | `src/Gameplay/SurvivalOperations.cs`, `src/Gameplay/EnvironmentalProtection.cs`, `tests/SurvivalTests.cs` |
+| Hot item permissions | `src/Gameplay/HotItemPermissions.cs`, `src/Integration/GameHooks.cs`, `tests/HotItemTests.cs` |
+| Numeric and boolean entity properties, opt-in and client synchronization | `src/Gameplay/EntityProperties.cs`, `src/Administration/ServerSettings.cs`, `tests/PropertyTests.cs` |
+| Shared modifier pass, temporal drain, light, damage and healing | `src/Gameplay/EntityModifiers.cs`, `src/Gameplay/Lighting.cs`, `src/Gameplay/DamageModifiers.cs`, `tests/EntityModifierTests.cs` |
+| Vanilla goggles uniform, optional Prosequor Cat Eyes integration | `src/Gameplay/NightVision.cs`, `tests/NightVisionTests.cs` |
+| Scheduling, time conversion and quantity weighting | `src/Runtime/Timing.cs`, `src/Storage/StackValues.cs` |
 
 ## Invariants to test
 
 1. A spec contains data. Its qualified code identifies the logical effect. Never cache rolled settings globally by code. Keep recipes, talent identities and balance values in provider mods.
 2. Stored entity applications are passive. Explicit item operations modify their own stack while enabled. Read its current attributes when applying. Expire unlinked storage lazily. Snapshot effects survive removal of the item. Provider links must release their references on removal, unload and uninstall.
 3. For `"stacking":{"sameEffect":1,"brew":0}`, two copies use two identity slots and one category slot. Descriptive tags impose no limits. Test both application orders, overlaps, suppression, lost bonuses and provider reconnects.
-4. Only the authoritative server mutates state. Preserve each stat contribution's unique key. Skip missed pulses. Keep the queue bounded by actual timed work. Honor the server IMM switch for Aura-managed polling and leave non-polling operations in mixed effects active. Label polling-based features explicitly in the public mod description. [Altitude](../src/Altitude.cs) shares one two-second check per affected recipient. Test cleanup with [AltitudeTests](../tests/AltitudeTests.cs). No scanning inventories or unloaded chunks every tick.
+4. Only the authoritative server mutates state. Preserve each stat contribution's unique key. Skip missed pulses. Keep the queue bounded by actual timed work. Honor the server IMM switch for Aura-managed polling and leave non-polling operations in mixed effects active. Label polling-based features explicitly in the public mod description. [Altitude](../src/Scaling/EnvironmentalPolling.cs) shares one two-second check per affected recipient. Test cleanup with [AltitudeTests](../tests/AltitudeTests.cs). No scanning inventories or unloaded chunks every tick.
 5. Persist complete specs alongside applied state. Preserve offline player time, world generation invalidation and dormant records from missing providers. Never replay instant operations during restoration.
 
 6. Test water breathing against oxygen deprivation in both application orders. Keep the HUD passive. Send active entries only to the affected player and update countdowns locally. Use the ordered bar list for layout. Keep the client IMM timer switch, two filter strings and [sample config](../examples/hud/aura-hud.json) in sync with defaults.
@@ -75,7 +80,7 @@ After completing each step of an agreed checklist, update the checklist Markdown
 
 8. Flag overlaps between general and specialized operations for the user. Keep resistance, immunity and healing multipliers on the same per-payout callback. Verify queued healing across expiry and leave passive regeneration and revival unchanged. Verify independent server-side hot item permissions with [HotItemTests](../tests/HotItemTests.cs). Keep drain multipliers independent of the Prosequor divisor. Check the next tick’s velocity and cleanup of synchronized light and drain values.
 
-9. Handle player death through the server event. Test [ownership and cleanup](../tests/DeathTests.cs) in one batch. Keep externally supplied links separate from snapshots, clear unprotected dormant records and honor `persistThroughDeath` on live, stored and dormant rows. Test interval phase and HUD timing across death, disconnect, restore and respawn. See [Death.cs](../src/Death.cs).
+9. Handle player death through the server event. Test [ownership and cleanup](../tests/DeathTests.cs) in one batch. Keep externally supplied links separate from snapshots, clear unprotected dormant records and honor `persistThroughDeath` on live, stored and dormant rows. Test interval phase and HUD timing across death, disconnect, restore and respawn. See [Death.cs](../src/Runtime/Death.cs).
 
 10. Preserve max HP snapshots through refreshes, grant updates and reloads. Independent stacks sample again. Percentage pulses read current max HP on payout. Suppressed conditions keep stacking slots and expiry. Test item snapshots, live links, charge rejection and polling cleanup.
 
@@ -85,7 +90,7 @@ After completing each step of an agreed checklist, update the checklist Markdown
 
 ## External numeric inputs
 
-[ExternalSources](../src/ExternalSources.cs) binds public numeric behavior getters. Use the behavior name and exact property directly in JSON. Keep third-party examples in [Compatibility](Compatibility.md). Verify [shared reads and optional notifications](../tests/ExternalTests.cs) alongside position and condition tests.
+[ExternalSources](../src/Scaling/ExternalSources.cs) binds public numeric behavior getters. Use the behavior name and exact property directly in JSON. Keep third-party examples in [Compatibility](Compatibility.md). Verify [shared reads and optional notifications](../tests/ExternalTests.cs) alongside position and condition tests.
 
 ## Area emitters
 
@@ -93,7 +98,7 @@ After completing each step of an agreed checklist, update the checklist Markdown
 
 ## Shared position sampling
 
-[PositionTracker](../src/PositionTracker.cs) is internal to the server runtime. Register on demand, initialize the effect immediately and dispose the subscription when its owner stops. Rearm the runtime after schedule mutations outside dispatch. Each subscriber compares its own last sample. A faster subscriber shares the callback without accelerating altitude checks.
+[PositionTracker](../src/Areas/PositionTracker.cs) is internal to the server runtime. Register on demand, initialize the effect immediately and dispose the subscription when its owner stops. Rearm the runtime after schedule mutations outside dispatch. Each subscriber compares its own last sample. A faster subscriber shares the callback without accelerating altitude checks.
 
 ```cs
 var listener = Positions.Subscribe(host, clock(), 2000,

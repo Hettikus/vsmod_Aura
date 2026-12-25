@@ -32,7 +32,7 @@ internal static class FallDamage
 
     internal static void BeforeLanding(EntityBehaviorHealth __instance, ref Vec3d __0, double __1)
     {
-        if (!ItemHooks.UseVelocityFallDamage) return;
+        if (!GameHooks.UseVelocityFallDamage) return;
         var entity = __instance.entity;
         if (entity.World?.Side != EnumAppSide.Server || !entity.Properties.FallDamage ||
             entity is EntityAgent agent && agent.ServerControls.Gliding || !double.IsFinite(__1)) return;

@@ -77,7 +77,7 @@ internal static class ItemTests
         lost.Remove("provider");
         check(lost.IsActive("first"),"capacity suppression reverses");
         var craft = Sample("craftsmanship");
-        using var hooks = new ItemHooks(effects, () => now);
+        using var hooks = new GameHooks(effects, () => now);
         store.Add("craft", craft);
         check(sword.GetAttackPower(stack)==5, "missing stack key neutral");
         stack.Attributes.SetFloat("craftsmanship",75);

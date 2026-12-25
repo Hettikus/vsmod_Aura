@@ -31,7 +31,7 @@ def verify():
     definitions = schema["definitions"]
     names = [entry["$ref"].split("/")[-1] for entry in definitions["operation"]["oneOf"]]
     operations = {definitions[name]["properties"]["type"]["const"] for name in names if name!="providerOperation"}
-    registered = set(re.findall(r'Register<\w+>\("(aura:\w+)"\)',Path("src/Definition.cs").read_text()))
+    registered = set(re.findall(r'Register<\w+>\("(aura:\w+)"\)',Path("src/Core/Definition.cs").read_text()))
     if not registered or operations != registered:
         raise ValueError(f"Registration/schema mismatch: {operations ^ registered}")
     examples = list(Path("examples/specs").glob("*.json"))

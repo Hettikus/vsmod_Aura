@@ -87,8 +87,8 @@ internal static class MemoryLeakTests
     private static WeakReference Session()
     {
         using var sim=new SimulatedServer();
-        var hooks=new ItemHooks(sim.Runtime,()=>sim.Time);
-        AccessTools.FieldRefAccess<AuraSystem,ItemHooks>("itemHooks")(sim.System)=hooks;
+        var hooks=new GameHooks(sim.Runtime,()=>sim.Time);
+        AccessTools.FieldRefAccess<AuraSystem,GameHooks>("gameHooks")(sim.System)=hooks;
         var spec=EffectSpec.Parse("""
             {code:'test:mass',tags:['buff'],duration:{type:'time',unit:'seconds',value:1},stacking:{sameEffect:99},
              operations:[{type:'aura:modifyStat',stat:'walkspeed',value:0.01}]}

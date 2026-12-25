@@ -47,15 +47,15 @@ public sealed partial class AuraSystem
         propertyClient = new PropertyClient(api);
         hud = new StatusHud(api);
         long offset = 0;
-        itemHooks = new(null, () => offset + (hud?.Elapsed ?? 0), new(message => api.Logger.Error(message))) { Hud = hud, TooltipSettings = () => hud?.Config };
+        gameHooks = new(null, () => offset + (hud?.Elapsed ?? 0), new(message => api.Logger.Error(message))) { Hud = hud, TooltipSettings = () => hud?.Config };
         vision = new VisionRenderer(api);
         api.Network.RegisterChannel(Channel).RegisterMessageType<HudSnapshot>().RegisterMessageType<CastPacket>()
             .SetMessageHandler<CastPacket>(packet => api.Event.EnqueueMainThreadTask(() => hud?.Receive(packet), "aura-cast"))
             .SetMessageHandler<HudSnapshot>(packet =>
                 api.Event.EnqueueMainThreadTask(() => {
-                    if (disposed || hud == null || itemHooks == null) return;
+                    if (disposed || hud == null || gameHooks == null) return;
                     offset = packet.WorldMs - hud.Elapsed;
-                    itemHooks.ClientGeneration = packet.Generation;
+                    gameHooks.ClientGeneration = packet.Generation;
                     vision?.Receive(packet);
                     hud.Receive(packet);
                 }, "aura-receive-status"));

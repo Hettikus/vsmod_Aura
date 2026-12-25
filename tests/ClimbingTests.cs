@@ -96,7 +96,7 @@ internal static class ClimbingTests
         var speedOnly=(JObject)spec.DeepClone();
         ((JArray)speedOnly["operations"]!).RemoveAt(0);
         check(effects.Apply(player,catalog.Compile(new(speedOnly)),"speed",1,false) && !Grab(),"speed never grants wall access");
-        using (var hooks=new ItemHooks(effects,()=>0))
+        using (var hooks=new GameHooks(effects,()=>0))
         {
             var ladder=Cube("game:ladder-stick-north");
             ladder.Climbable=true;

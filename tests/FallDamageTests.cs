@@ -38,7 +38,7 @@ internal static class FallDamageTests
         var catalog=new Catalog();
         catalog.RegisterBuiltins();
         var effects=new Effects(catalog,()=>0,()=>new(30,24,30,360),e=>throw e,_=>{},()=>{});
-        using var hooks=new ItemHooks(effects,()=>0);
+        using var hooks=new GameHooks(effects,()=>0);
         var host=new Subject();
         var health=new EntityBehaviorHealth(host);
         float Damage(double speed,double distance,bool enabled=true)

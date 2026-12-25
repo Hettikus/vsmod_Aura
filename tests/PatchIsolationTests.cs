@@ -61,7 +61,7 @@ internal static class PatchIsolationTests
         groups.Install("wearablestats", _=>throw new MissingMethodException("test wearable target"));
         groups.Install("inventory", _=>throw new MissingMethodException("test inventory target"));
         groups.Install("tooltips", _=>throw new MissingMethodException("test tooltip target"));
-        using (var hooks = new ItemHooks(runtime,()=>now,groups))
+        using (var hooks = new GameHooks(runtime,()=>now,groups))
         {
             check(messages.Count==5 && groups.Failed("smithing") && groups.Describe("").Contains("Installed: 14, failed: 5"),
                 "patch failures logged once, independent groups continue and no retries");
@@ -69,9 +69,9 @@ internal static class PatchIsolationTests
             groups.LogInstalled(_=>successes++);
             groups.LogInstalled(_=>successes++);
             check(successes==14 && groups.Describe("aura.durability").Contains("DamageItem"),"patch diagnostics list targets once");
-            using (var client = new ItemHooks(null,()=>now))
-                check(ReferenceEquals(ItemHooks.Patches,groups),"single player shares patch groups");
-            check(ReferenceEquals(ItemHooks.Patches,groups) && api.IsOperationAvailable("aura:stepHeight") &&
+            using (var client = new GameHooks(null,()=>now))
+                check(ReferenceEquals(GameHooks.Patches,groups),"single player shares patch groups");
+            check(ReferenceEquals(GameHooks.Patches,groups) && api.IsOperationAvailable("aura:stepHeight") &&
                 !api.IsOperationAvailable("aura:actionSpeed"),"client disposal preserves server patch statuses");
             var walk = (JObject)oil.ToJson()["operations"]![0]!;
             var loss = (JObject)oil.ToJson()["operations"]![1]!;
@@ -110,9 +110,9 @@ internal static class PatchIsolationTests
             runtime.Detach(expiring);
             runtime.Detach(host);
         }
-        using (var recovered = new ItemHooks(runtime,()=>now))
+        using (var recovered = new GameHooks(runtime,()=>now))
         {
-            check(ItemHooks.Patches.Describe("").Contains("Installed: 19, failed: 0") &&
+            check(GameHooks.Patches.Describe("").Contains("Installed: 19, failed: 0") &&
                 api.IsOperationAvailable("aura:emitLight"),"clean reinstall restores all groups");
             bool supportsKnockback = typeof(CollectibleObject).GetMethod("GetKnockbackStrength",[typeof(ItemStack)]) != null;
             var knockback=JObject.Parse("{type:'aura:modifyItemStat',stat:'knockbackStrength',value:1}");
@@ -134,7 +134,7 @@ internal static class PatchIsolationTests
         {
             var subset=new PatchGroups();
             subset.Install(missing,_=>throw new MissingMethodException());
-            using var hooks=new ItemHooks(runtime,()=>now,subset);
+            using var hooks=new GameHooks(runtime,()=>now,subset);
             var owners=Harmony.GetPatchInfo(damage)!.Owners;
             check(!owners.Contains("aura."+missing) && owners.Contains(missing=="deflection"?"aura.durability":"aura.deflection"),
                 "armor hit identification and wear remain independent after loss of "+missing);

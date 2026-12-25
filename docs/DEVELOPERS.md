@@ -51,7 +51,7 @@ else if (result.Failure == ApplicationFailure.StackLimitReached)
 | `UpsertGrant(..., tier: 0)` | `Removed` if present or `Unchanged` if already absent |
 | `storage.TryAdd` or `storage.TrySet` | `Stored` for a new passive dose, `Applied` for an active item application, or `Updated` / `Unchanged` for storage edits |
 
-`Outcome.None` means failure. Inspect `Failure` for reasons such as `Immune`, `ConditionsFailed`, `StackLimitReached`, `SourceConflict`, `NoCharges`, `NoApplicableEffect` or `DestinationUnavailable`. See [the complete enums](../src/ApplicationResults.cs). A successful lasting application can have `Suppressed == true`. The effect is retained and can become active later. `InstanceId` identifies the retained instance or the storage key for storage writes. Instant executions have no retained instance.
+`Outcome.None` means failure. Inspect `Failure` for reasons such as `Immune`, `ConditionsFailed`, `StackLimitReached`, `SourceConflict`, `NoCharges`, `NoApplicableEffect` or `DestinationUnavailable`. See [the complete enums](../src/Core/ApplicationResults.cs). A successful lasting application can have `Suppressed == true`. The effect is retained and can become active later. `InstanceId` identifies the retained instance or the storage key for storage writes. Instant executions have no retained instance.
 
 `ReplacedCount` and `SuppressedCount` describe other entries displaced by the application. Refreshing an instance keeps its ID. Pass `details: true` on any of the six calls to request optional `Details` for that call. The server IMM **Debug** switch `EnableDetailedApplicationReports` requests details globally. It defaults to off. This setting adds no log or network messages. Details can be null when a call has no extra information. They can include `ReplacedIds`, `SuppressedIds`, `ReactivatedIds`, the zero-based top-level `FailedConditionIndex` or `BlockingStackTag` for a tag conflict. Use counts and failure codes for gameplay decisions even with diagnostics off.
 
@@ -713,7 +713,7 @@ The callback runs synchronously on discovery. Keep it cheap and free of mutation
 
 ## Operation contract
 
-Call `aura.RegisterEffectType<MyOperation>("mymod:operation")` in server-side `Start`. The class must have a public parameterless constructor. See [Operations.cs](../src/Operations.cs). Validate settings in `Configure(JObject settings, bool periodic)`. Keep configuration side-effect free because it can run during storage, validation and restore. Store per-target state using `context.Key`. Each operation receives its own stable key. The target is `context.Host` in the existing operation interface. For stored applications, `context.Origin` describes the holder.
+Call `aura.RegisterEffectType<MyOperation>("mymod:operation")` in server-side `Start`. The class must have a public parameterless constructor. See [Operations.cs](../src/Core/Operations.cs). Validate settings in `Configure(JObject settings, bool periodic)`. Keep configuration side-effect free because it can run during storage, validation and restore. Store per-target state using `context.Key`. Each operation receives its own stable key. The target is `context.Host` in the existing operation interface. For stored applications, `context.Origin` describes the holder.
 
 | Kind | Configuration | Implementation |
 |---|---|---|
@@ -839,7 +839,7 @@ Continuous and periodic operations receive `context.MagnitudeFactor` (default 1)
 
 Aura resolves calendar units once. At 30 times normal speed a 24-hour game day becomes 2,880,000 ms. Later changes to calendar speed affect newly calculated durations. Store and edit deadlines on `aura.NowMs`. The world checkpoint survives a restart. The server uses the unpaused time API where available and otherwise advances a shared clock from simulation ticks.
 
-The [scheduler](../src/Timing.cs) groups callbacks by deadline and tracks each action's current slot. A reschedule removes the previous entry. The server arms the next callback for the earliest due work and disarms it when idle. Pulses use `skip`. A late wake can execute a due pulse once and advance to the next original interval boundary. Missed intervals never run in a burst. Expired effects still receive cleanup.
+The [scheduler](../src/Runtime/Timing.cs) groups callbacks by deadline and tracks each action's current slot. A reschedule removes the previous entry. The [server clock](../src/Runtime/WorldClock.cs) arms the next callback for the earliest due work and disarms it when idle. Pulses use `skip`. A late wake can execute a due pulse once and advance to the next original interval boundary. Missed intervals never run in a burst. Expired effects still receive cleanup.
 
 A player normally pauses offline. A stored item can continue aging in an unloaded chest. Choose the [owner](#three-different-objects) before choosing a timer. See the [save layout](Contracts.md#save-format-1) and [ownership rules](#player-death).
 

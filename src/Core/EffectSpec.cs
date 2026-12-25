@@ -258,7 +258,7 @@ internal sealed partial class Catalog
         return new(spec, Definition.TagsOf(data["tags"]), Definition.TagsOf(data["excludedTargetTags"]),
             Definition.TagsOf(data["excludedHostTags"]), (string?)data["icon"], lifetime, interval, operations, rules)
         {
-            PatchFailure = ItemHooks.Patches.Blocker(data),
+            PatchFailure = GameHooks.Patches.Blocker(data),
             Activation = Activation.Read(data["activation"]), Hit = hit, WearerEffects = wearer, IconUV = IconRegion.Read(data), Wear = wear, Conditions = conditions,
             Environmental = conditions.Any(c => c.Environmental), AltitudeCondition = conditions.Any(c => c.UsesAltitude),
             ExternalConditions = conditionKeys, ExternalScaling = scaleKeys,

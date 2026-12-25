@@ -12,8 +12,8 @@ internal static partial class Bench
         var slot=new DummySlot(stack);
         var player=new EntityPlayer();
         var vanilla=Run("equipment/vanilla-lookup",1,()=>sink+=sword.GetAttackPower(bare),repeat:5000);
-        using var hooks=new ItemHooks(runtime,()=>now);
-        Require(ItemHooks.Patches.Describe("").Contains("failed: 0"));
+        using var hooks=new GameHooks(runtime,()=>now);
+        Require(GameHooks.Patches.Describe("").Contains("failed: 0"));
         Run("equipment/unaffected-lookup",1,()=>sink+=sword.GetAttackPower(bare),repeat:5000,target:0,allocBaseline:vanilla);
         EffectStorage Store(ItemStack s)=>new(runtime,s.Attributes,new("item","bench:sword"),()=>{},_=>{},null,s);
         var store=Store(stack);
