@@ -1,10 +1,25 @@
 # Aura investigation backlog
 
-Reviewed against **Aura 0.5.90**. The [1.0 release checklist](checklist1.0.md) has **11 of 13 steps complete**. [Live verification](checklist1.0.md#step-10-live-verification) and [release preparation](checklist1.0.md#step-13-release-preparation) remain open. Use Vintage Story 1.22.8 and 1.23.0-pre.5 for verification.
+Reviewed against **Aura 1.0.0-rc.4** and **AuraTestProvider 0.1.15**. The [1.0 release checklist](checklist1.0.md) has **11 of 13 steps complete**. [Live verification](checklist1.0.md#step-10-live-verification) and [release preparation](checklist1.0.md#step-13-release-preparation) remain open.
 
 The [effect reference](EffectTypes.md#built-in-operations) lists the 43 available operations. This backlog also tracks optional investigations beyond 1.0. Checked entries describe completed work only within the stated scope.
 
 See [companion mod proposals](CompanionMods.md) for larger gameplay systems outside Aura’s scope.
+
+## Current verification
+
+- [x] The maintainer reported all **11 automatic and 27 live cases** passing with Aura 0.5.91 on [Stratum 1.22.8-stratum.1](Compatibility.md#stratum) after retesting on December 26, 2026. This includes equipment transfer, stack handling, offline and restart persistence, death, combat, movement, synchronization and area membership. The earlier report with seven failures predates the retest.
+- [x] Verify the packaged Aura build with 1,881 functional checks on 1.22.8 and 1,889 on 1.23.0-pre.5. The [test provider](AuraTestProvider.md) now repeats the public frost burst every three seconds for 20 seconds. The private overlay plays once.
+- [ ] Run the [provider suite](AuraTestProvider.md#live-tests-in-recommended-order) on 1.23.0-pre.5. Fully exit the game before updating either ZIP. Check that the client loads Aura and registers the `aura-status` channel before testing movement or visuals.
+- [ ] Finish the separate [multiplayer chat check](AuraTestProvider.md#check-multiplayer-chat) on Stratum. The parser tests cover the complete list and help text. Check that General retains earlier messages after the idle error.
+- [ ] Complete the [Windows x64 checks](WindowsTests.md) and [additional live checks](Compatibility.md#additional-live-checks), including missing providers and clean uninstall. Run [the sample command](MinimalProvider.md) with a connected player. Track release decisions in [step 13](checklist1.0.md#step-13-release-preparation).
+
+## Documentation and localization
+
+- [x] Add a collapsible reference to the local ModDB description in `aura-desc.txt`. It covers 43 operations, 20 triggers, 25 input sources, seven event values, parameters and [provider localization](DEVELOPERS.md#provider-localization). The file is intentionally excluded from Git.
+- [x] Support translated effect titles, descriptions, operation names, tooltips, notifications and IMM settings. Aura ships [English strings](../assets/aura/lang/en.json).
+- [ ] Verify the [private HUD](Compatibility.md#additional-live-checks) with two client languages. Check a translated provider title and description, a missing title, item counters and gain, loss and stack notifications.
+- [ ] Check the description in the ModDB preview before publishing. Expand the reference and vanilla attribute list, follow the section links and check the JSON examples on a narrow screen.
 
 ## Placed block effects
 
@@ -22,6 +37,8 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 
 [Stationary block emitters](AreaEmitters.md) support players and living creatures in cuboids, full-height columns and rooms. They revoke grants on source unload and rebuild memberships on load. Moving emitters are out of scope.
 
+- [x] Verify player entry, exit, re-entry and grant removal for cuboid, column and room emitters in the [Stratum suite](AuraTestProvider.md#5-area-emitters).
+- [ ] Check [overlap across chunk boundaries, creature membership, room edits and source reloads](AreaEmitters.md#verification) in-world.
 - [ ] Investigate a persistent area emitter registry keyed by dimension and source position. This could keep effects on loaded recipients when the source chunk unloads. Account for removed blocks, stale records, fuel and power changes without forcing chunks to load.
 - [ ] Test larder spoilage across chunk boundaries and both load orders. Vanilla applies the rate at the first successful transition update to all elapsed calendar hours. Decide whether to accept this behavior or settle elapsed progress before reattaching cooling. Include partially loaded rooms and first access before the regular container tick.
 
@@ -33,19 +50,27 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 
 ## Action speed
 
-- [ ] Verify [smithing speed](EffectTypes.md#action-speed) in-world with held and repeated swings, welding, tool swaps, canceled strikes and two observers. Check first-person, immersive and third-person timing, sound, one voxel action per strike and per-hit wear at both limits on both supported versions.
+- [x] Verify the [1.5× hammer preset](AuraTestProvider.md#6-movement-and-smithing) on Stratum 1.22.8, including swing speed and smithing progress.
+- [ ] Check [smithing speed](EffectTypes.md#action-speed) at 0.5× and 2× on both versions. Cover held and repeated swings, welding, tool swaps, canceled strikes and two observers. Check first-person, immersive and third-person timing, sound, one voxel action per strike and per-hit wear.
 - [ ] Investigate melee attacks, ground processing including hide scraping, hoe tilling and harvesting. Check separate action timers, frame callbacks and combat overhaul compatibility. Revisit bow drawing and scythes individually.
 
 ## Climbing effects
 
-- [ ] Verify [wall climbing and climbing speed](EffectTypes.md#climbing) in-world on both versions. Check entry from ledges, corners and slab faces, mixed allowed and excluded surfaces, climbing onto a ledge, ladder transitions, fall catches, timed expiry and remote observers on a dedicated server. Check IMM exclusion changes with active players.
+- [x] Verify ladder use, rough-wall climbing and smooth-wall exclusions with `wall-climber` on Stratum 1.22.8.
+- [ ] Extend the [climbing tests](EffectTypes.md#climbing) on both versions to ledges, corners, slab faces, mixed surfaces, ladder transitions, fall catches, timed expiry and remote observers. Check IMM exclusion changes with active players.
 
 ## Stepping effects
 
 - [ ] Investigate flat `add` for `aura:stepUpSpeed` in blocks per second before multiplication. Decide how to limit flat changes across movement modes. Currently [stepping speed](EffectTypes.md#stepping) supports multiplication only.
-- [ ] Verify ledges, low ceilings, ladder entry, diagonal sneaking, mounted travel and multiplayer movement in-world. Check StepUp Advanced's speed patch, height limits and blacklist on both game versions.
+- [x] Verify automatic ascent of a two-block ledge with `high-step` on Stratum 1.22.8.
+- [ ] Check low ceilings, ladder entry, diagonal sneaking and mounted travel on both versions. Test StepUp Advanced's speed patch, height limits and blacklist separately.
 - [ ] **Later** — Consider a per-effect flag to disable stepping modifiers while sneaking.
 - [ ] **Later** — Investigate `maxWalkableSlopeGrade` for [1.23 collider slopes](https://github.com/anegostudios/vsessentialsmod/blob/81c063ad72/Entity/Behavior/BehaviorPlayerPhysics.cs#L596-L641). Keep slope limits independent of step height and ascent speed.
+
+## Terrain and mounts
+
+- [x] Implement [ground speed and terrain penalty resistance](EffectTypes.md#terrain-dependent-movement) for the recipient, the controlled mount or both.
+- [ ] Run [`trail-rider`](AuraTestProvider.md#try-a-single-preset) on foot and mounted. Compare bare roads, snow over roads and ordinary soil. Check driver changes, passengers and dismounts.
 
 ## Enemy AI compatibility
 
@@ -54,10 +79,11 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 
 ## Gameplay operations
 
-These are candidates for investigation from the [EffectLib](https://github.com/Llama3013/vs-effectlib/tree/7d798a075ad47346bfe2a423c983f40d322a870b/EffectLib) and [ArcanumLib](https://github.com/DreadMob/ArcanumLib/tree/a0a72f232e574240e13c4f3a9e45b71b5f30f5c3/src/Effects) comparison. Some would change earlier design decisions.
+The [EffectLib](https://github.com/Llama3013/vs-effectlib/tree/7d798a075ad47346bfe2a423c983f40d322a870b/EffectLib) and [ArcanumLib](https://github.com/DreadMob/ArcanumLib/tree/a0a72f232e574240e13c4f3a9e45b71b5f30f5c3/src/Effects) comparisons informed the remaining proposals.
 
 - [ ] **Deferred** — Add a recipient-side nutrition gain multiplier that combines with vanilla’s `nutritionGainMultiplier` when the player eats. Preserve saturation, hunger rate, nutrient caps and existing food-mod multipliers. Leave food definitions, direct feeding and nutrient redistribution to food mods.
-- [ ] Verify [fall gravity](EffectTypes.md#fall-gravity) and both [landing damage modes](EffectTypes.md#velocity-based-fall-damage) in-world with late application, midair expiry, knockback, glider transitions and multiplayer landings. Flight and ascent gravity remain open for investigation. [Fall protection](EffectTypes.md#choosing-fall-protection) already covers landing damage.
+- [x] Verify slower descent on a short drop with [fall gravity](EffectTypes.md#fall-gravity) at 0.5× on Stratum 1.22.8.
+- [ ] Test both [landing damage modes](EffectTypes.md#velocity-based-fall-damage) with late application, midair expiry, knockback, glider transitions and multiplayer landings. Flight and ascent gravity remain separate proposals.
 - [ ] Investigate physical resizing, including height limits, collision and selection boxes, pose changes and rendering. Coordinate these with the existing standing and swimming eye-height modifiers.
 
 ## Entity property modifiers
@@ -65,10 +91,17 @@ These are candidates for investigation from the [EffectLib](https://github.com/L
 The [entity property modifier](EffectTypes.md#entity-property-modifiers) supports seven numeric and four boolean fields, including weight, knockback resistance and climbing. The [server switch](Server.md#entity-property-switch) defaults to off. [Automated checks](../tests/PropertyTests.cs) cover isolation, conflict resolution, serialized updates and restoration.
 
 - [ ] Investigate compatibility with other mods that write the same property. Test changes before activation, during a contribution, after suspension and on removal. Decide how to preserve external edits when restoring a captured baseline. Check mods that retain a reference to the original properties object.
-- [ ] Verify [fullscreen shaders](VisualsandSound.md#fullscreen-shaders) with other rendering mods and both game versions. Check shader reload, multiple resolutions, scene capture and the client log with missing or invalid shader files.
-- [ ] Verify [animation playback and sound](VisualsandSound.md#character-animations) in both camera modes and multiplayer on 1.22.8 and 1.23.0-pre.5. Check interruption, native and custom audio, alias conflicts, custom models, late joins, and overlapping loop cleanup. See the [rage preset](AuraTestProvider.md#try-a-single-preset).
 - [ ] Test remote observers, late joins, chunk reloads, mounted and swimming camera behavior and prediction during climbing on a multiplayer server. Verify which replicated fields can stay server-only.
 - [ ] Measure network traffic and CPU for large groups using polling-based scaling. Compare fixed weight with altitude-scaled weight, including unchanged snapshots.
+
+## Visuals, animation and sound
+
+- [x] Verify the [two-player synchronization cases](AuraTestProvider.md#4-synchronization) on Stratum 1.22.8, including independent stat bonuses, shared light and particles, and private screen overlays.
+- [x] Support [creature highlights](VisualsandSound.md#creature-highlights) with distance bands, visibility modes, pulse timing and breeding generation filters.
+- [ ] Test `hunter-vision` and `hunter-pulse` with two clients. Check generation boundaries, grass, walls, camera movement, resolution changes, shader reload and expiry.
+- [ ] Verify [fullscreen shaders](VisualsandSound.md#fullscreen-shaders) with other rendering mods and both game versions. Check shader reload, multiple resolutions, scene capture and the client log with missing or invalid shader files.
+- [ ] Verify [animation playback and sound](VisualsandSound.md#character-animations) in both camera modes and multiplayer on 1.22.8 and 1.23.0-pre.5. Check interruption, native and custom audio, alias conflicts, custom models, late joins, and overlapping loop cleanup. See the [rage preset](AuraTestProvider.md#try-a-single-preset).
+- [ ] Check [player visibility](Compatibility.md#player-visibility-and-player-model-lib) with vanilla models and Player Model Lib. Verify overlapping sources and model swaps.
 
 ## Operation aliases
 
@@ -116,11 +149,16 @@ Use the older source snapshots below to understand version differences. Run live
 
 - [ ] **Deferred** — Custom condition registration. Prefer [existing attribute inputs](EffectTypes.md#vanilla-attribute-reference) and provider notifications. Revisit when a provider cannot expose a usable attribute.
 - **Provider responsibility.** The calling mod handles application probability and cooldowns before requesting an Aura effect. Aura handles chance and cooldown for [registered event reactions](Reactions.md) and [hit deflection](EffectTypes.md#hit-deflection).
+- [x] Verify projectile deflection, armor charges and wear, and fire resistance in the [Stratum combat cases](AuraTestProvider.md#7-combat).
+- [x] Support [incoming and outgoing combat reactions](Reactions.md#combat-events), including generation filters and event-based health amounts. [Partial cleansing](EffectTypes.md#partial-cleansing) can reduce magnitude or duration.
 - [ ] Verify shield blocks, fatal attacks, shot attribution, return damage and held coating transfer on a live multiplayer server. Verify cleanup on death and admin removal.
 - [ ] Consider additional built-in events for crafting, consumption, movement and area entry when a provider needs them. Providers can already [register events](Reactions.md#provider-events).
 - [x] [Bulk removal](DEVELOPERS.md#bulk-removal) supports exact code, domain, tag, source and all applied instances on one recipient. [Cleansing](EffectTypes.md#cleansing) already supports all eligible instances, tag filters, exclusions and count limits.
 
 ## Stacking and timing
+
+- [x] Read [blended stats](EffectTypes.md#blended-stat-inputs) for conditions and scaling. Document [fStats keys and overlapping bonuses](Compatibility.md#fstats-and-other-stat-providers).
+- [ ] Verify a shared vanilla stat and a mod-specific stat with fStats installed. Check removal of one contribution while the other remains active.
 
 - [ ] Revisit custom control points, step and smoothstep interpolation, exponential and logarithmic curves if a provider needs behavior beyond [power scaling](EffectTypes.md#power-scaling). Examples include a peak at half health or discrete tiers.
 - [ ] Explore shared timers for stacks with simultaneous expiry or one stack removed per interval. [Same-effect and tag limits](DEVELOPERS.md#stacking) already work with independent instances.
@@ -130,7 +168,8 @@ Use the older source snapshots below to understand version differences. Run live
 ## HUD and tools
 
 - [ ] Consider dormant states and effective values beyond the [base-value HUD tooltips](DEVELOPERS.md#status-bars).
-- [ ] Compact and expanded HUD modes, a visibility hotkey and fallback icons derived from the source item.
+- [x] Support cropped HUD icons with `iconUV`, a [question-mark fallback](../assets/aura/textures/effects/question.png) and optional [status notifications](DEVELOPERS.md#status-bars).
+- [ ] Consider compact and expanded HUD modes, a visibility hotkey and fallback icons derived from the source item.
 - [ ] Evaluate finer server controls for individual operations beyond the existing [polling](Server.md#server-polling-switch) and [entity property](Server.md#entity-property-switch) switches.
 - [ ] Evaluate an optional registry for complete named specifications. Providers can already [register operation types](DEVELOPERS.md#operation-contract). Consider dynamic ID resolution, reserved IDs, application channel restrictions and transient provider data on instances.
 
@@ -157,7 +196,7 @@ The [held activation](DEVELOPERS.md#item-activation) and `wearerEffects` combina
 ## Provider extensions
 
 - [ ] Evaluate transient per-instance data for providers and batching of changes to several stats.
-- **Deferred combat extension.** If a melee weapon breaks before `DidAttack`, accept that its weapon effect misses that attack. Aura currently handles incoming hit reactions. Weapon-on-hit behavior remains a provider concern.
+- **Weapon breakage.** Keep the accepted limitation for [weapon reactions](Reactions.md#action-targets). An action targeting `sourceItem` skips a broken or replaced melee stack. Aura cannot infer a projectile’s launching weapon from the item held at impact.
 
 ## Optional content integration
 

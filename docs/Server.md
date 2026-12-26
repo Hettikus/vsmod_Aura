@@ -11,7 +11,7 @@ Install matching [Aura builds](Readme.md#installation) on both sides. Check [tes
 | Aura on each client | Renders its player's HUD, predicts supported movement and shows synchronized visuals and sounds. It updates displayed timers locally. |
 | Operator | Controls server options, privileges, diagnostics and removal. A client cannot re-enable a disabled server feature. |
 
-Use `/aura patches` to inspect the 20 patch groups, then `/aura types` to check availability. These commands require `auraadmin` or `controlserver`. Look for a failed patch group before replacing items or granting an effect again. Affected operations can be unavailable even while other groups work. Check [patch isolation](DEVELOPERS.md#harmony-patch-isolation) and [server commands](DEVELOPERS.md#server-commands) for recovery and privileges.
+Use `/aura patches` to inspect the 23 server patch groups, then `/aura types` to check availability. These commands require `auraadmin` or `controlserver`. Look for a failed patch group before replacing items or granting an effect again. Affected operations can be unavailable even while other groups work. Check [patch isolation](DEVELOPERS.md#harmony-patch-isolation) and [server commands](DEVELOPERS.md#server-commands) for recovery and privileges.
 
 ## IMM settings
 

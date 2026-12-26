@@ -1,12 +1,12 @@
 # Testing Aura with AuraTestProvider
 
-Use this guide for **Aura 0.5.90** and **AuraTestProvider 0.1.12**. Run a separate session on each game version, **Vintage Story 1.22.8** and **1.23.0-pre.5**. Keep the server and clients on the same game version.
+Use this guide for **Aura 1.0.0-rc.4** and **AuraTestProvider 0.1.15**. Run a separate session on each game version, **Vintage Story 1.22.8** and **1.23.0-pre.5**. Keep the server and clients on the same game version.
 
 **Use a disposable Survival world and test characters.** Tests can kill or teleport a character, change health, nutrition or stability, and grant character selection. Resetting the test session cannot undo those changes.
 
 ## Install and run the first check
 
-1. Extract the outer test kit once. Leave `aura_0.5.90.zip` and `auratestprovider_0.1.12.zip` zipped.
+1. Extract the outer test kit once. Leave `aura_1.0.0-rc.4.zip` and `auratestprovider_0.1.15.zip` zipped.
 2. With the game and server stopped, copy **both ZIPs** to the server's data directory under `Mods` and to each client's `Mods` directory. Remove duplicate versions. The usual client folders are `%APPDATA%\VintagestoryData\Mods` on Windows and `~/.config/VintagestoryData/Mods` on Linux. A custom `--dataPath` overrides the default.
 3. Start with just Aura and the provider. Look for `[AuraTest] Ready with 55 presets` in the server log. Use the server console for the first check, or run it in chat with the `auraadmin` privilege. Aura's separate `EnableTestingCommands` switch can stay off.
 4. Enter these commands one at a time. Wait for the expiry check to finish before asking for status.
@@ -21,6 +21,17 @@ Use this guide for **Aura 0.5.90** and **AuraTestProvider 0.1.12**. Run a separa
 A fresh session should finish with **11 Passed**. If the server pauses when empty, join the world to let the timer advance. Results accumulate until reset. You can run this group on a dedicated server without a second player.
 
 The checks validate the preset catalog, exercise a custom operation, verify preview isolation, stacking, resistance, immunity, charge spending, coating wear, grant updates, duration edits and expiry. They use isolated objects on the server. Catalog validation checks the specifications and test item and block codes. You'll need the live tests below to check rendering, actual equipment changes and multiplayer behavior.
+
+## Check multiplayer chat
+
+While the provider is idle, run these commands individually in General chat as an administrator. Keep an earlier message in view so you can check that it remains in the scrollback.
+
+1. `/auratest list` should show all ten groups. The four groups requiring another player show `[partner]`. Supply the online player's name without brackets when starting one.
+2. `/auratest status` should show `Idle.` and the session summary.
+3. `/auratest next` should show `No active test.` and the full command help. **Only do this while idle.** During a test this command skips a step.
+4. `/aura list` should show your effects or an empty result message.
+
+If a reply is missing or General loses earlier lines, record which command triggered it and check `client-main.log` at that time. A successful server report confirms execution but cannot verify chat rendering.
 
 ## Prepare the players
 
@@ -95,7 +106,9 @@ Stand together in darkness before starting. The server verifies +0.20 speed on A
 
 - Both players should see light around A. Only A should get the light status.
 - Both should see the particle ring around A. Only A should see the golden vignette. B should leave and return within the 30-second effect. Check that the ring resumes without duplicates.
-- Have B nearby **before** passing the halo case. The frost burst starts immediately. Both should see particles, and only A should see frost and blue screen edges. Use `/auratest repeat` if you missed the cast.
+- Stand a few blocks apart with continuous effects enabled on both clients. Both players should see pale blue cubes burst around A immediately and then every 3 seconds for 20 seconds. Only A should see frost and blue screen edges once at the start. The particles repeat locally on each client, so their timing can differ slightly. Use `/auratest repeat` to replay the screen effects.
+
+To run only the frost test, use `/auratest start synchronization/frost PlayerB` while idle. Replace `PlayerB` with the observer’s online name.
 
 ### 5. Area emitters
 

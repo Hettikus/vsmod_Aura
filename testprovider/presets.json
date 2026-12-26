@@ -919,10 +919,13 @@
           "fadeIn": 0.1,
           "hold": 0.5,
           "fadeOut": 1
-        },
+        }
+      ],
+      "whileActive": [
         {
           "type": "aura:particles",
           "shape": "burst",
+          "interval": 3,
           "model": "cube",
           "quantity": 28,
           "radius": 1.1,

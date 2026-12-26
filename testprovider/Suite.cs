@@ -1,10 +1,7 @@
-using Newtonsoft.Json;
-
 namespace AuraTestProvider;
 
 internal enum Mode { Automatic, Guided, Manual }
 internal record Scenario(string Id, Mode Mode, string Task, string? Preset = null);
-internal record Result(string Group, string Case, Mode Mode, string Outcome, string Detail, DateTimeOffset At, string Player, string Partner);
 
 internal static class Suite
 {
@@ -41,7 +38,7 @@ internal static class Suite
             new("isolation",Mode.Guided,"Leave both inventories alone while Aura checks each player's speed."),
             new("light",Mode.Manual,"Both players check the light in darkness. Only the recipient should see the buff.","emit-light"),
             new("halo",Mode.Manual,"Both check particles. Only the recipient should see the vignette. Leave and re-enter visibility range.","active-halo"),
-            new("frost",Mode.Manual,"Check the initial frost and burst. Only the recipient should see the screen overlay.","frost-cast")
+            new("frost",Mode.Manual,"Both players should see ice bursts around the caster every 3 seconds for 20 seconds. Only the caster sees frost and blue screen edges once at the start.","frost-cast")
         ],
         ["area"] = new[]{"cuboid","column","room"}.Select(shape=>new Scenario(shape,Mode.Guided,
             $"Place the supplied {shape} beacon in a clear test area. Enter its area, wait, then follow the prompts.")).ToArray(),
@@ -52,34 +49,14 @@ internal static class Suite
         ["stability"] = [new("session",Mode.Manual,"Observe normal gameplay through reconnects. Check server errors, duplicate HUD entries and stale bonuses.")]
     };
 
+    // Player chat interprets angle brackets as VTML, even in command examples.
+    internal const string Usage = "/auratest list | start [group] or [group/case] [partner if required] | presets | preset [name] | status | next | repeat | pass | fail [reason] | report | reset";
+    internal const string NoActiveTest = "No active test. "+Usage;
+    internal const string InvalidAction = "Use pass only for manual steps, fail [reason] or next to skip.";
+    internal const string ManualHint = " Use /auratest pass or /auratest fail [reason].";
+    internal static string ListGroups() => string.Join("\n",Groups.Select(g =>
+        $"{g.Key}{(RequiresPartner(g.Key)?" [partner]":"")} — {string.Join(", ",g.Value.Select(c=>c.Id))}"));
+
     internal static bool RequiresPartner(string group) => group is "transfer" or "combat" or "synchronization" or "administration";
     internal static Scenario Preset(string key) => new("preset-"+key,Mode.Manual,"Observe the selected preset and record the result.",key);
-}
-
-internal sealed class Run
-{
-    public string Group = "", Owner = "", Partner = "", Name = "", PartnerName = "", Preset = "";
-    public string Token = Guid.NewGuid().ToString("N"), Prompt = "", Boot = "", Instance = "";
-    public int Index, Phase, Charges;
-    public long Time, OfflineSince, Remaining;
-    public float Base, OtherBase;
-    public bool SawDeath, Returned, Only;
-    public int[]? Beacon;
-    [JsonIgnore] public Scenario[] Cases => Group == "preset" ? [Suite.Preset(Preset)] : Suite.Groups[Group];
-    [JsonIgnore] public Scenario Case => Cases[Index];
-    public string Status() => $"{Group} {Index+1}/{Cases.Length} [{Case.Mode}] {Case.Id} — {Prompt}";
-}
-
-internal sealed class Journal
-{
-    public string Id = Guid.NewGuid().ToString("N");
-    public DateTimeOffset Started = DateTimeOffset.UtcNow;
-    public List<Result> Results = [];
-    public Run? Active;
-    public HashSet<string> Cleanup = [];
-    public void Record(string outcome,string detail)
-    {
-        var r = Active!;
-        Results.Add(new(r.Group,r.Case.Id,r.Case.Mode,outcome,detail,DateTimeOffset.UtcNow,r.Name,r.PartnerName));
-    }
 }

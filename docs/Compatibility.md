@@ -57,11 +57,13 @@ On Linux x64, a stock 1.22.8 server loaded Aura 0.5.77 and [Aura Sample](Minimal
 
 ### Stratum
 
-The maintainer reported that basic multiplayer appeared to work on Vintage Story 1.22.8 with Stratum. Individual [multiplayer scenarios](AuraTestProvider.md) remain unconfirmed.
+On December 26, 2026 the maintainer reported that the [AuraTestProvider suite](AuraTestProvider.md) passed after retesting on **Stratum 1.22.8-stratum.1** with **Aura 0.5.91**. This covers the 11 automatic and 27 live cases, including stepping, climbing, fall gravity, smithing, combat and multiplayer synchronization. The original 0.1.13 provider report recorded 31 passes and seven failures. The passing retest was reported separately after the repeated frost burst was added in 0.1.14.
+
+When updating either mod, fully exit Vintage Story on each client before replacing the ZIPs. In the first run the client had already loaded Aura 0.5.90. It rejected 0.5.91 with `Assembly with same name is already loaded` and logged an unregistered `aura-status` channel. Reconnecting left the client without Aura's movement and rendering hooks even though the server could run commands.
 
 [Stratum 1.22.8-stratum.1](https://github.com/StratumServer/Stratum/releases/tag/v1.22.8-stratum.1) passed 1,484 functional checks against the prepared server's patched assemblies. The dedicated server reached `RunGame`, saved, stopped cleanly and reopened the same world. On both runs `/aura patches` reported 19 installed and zero failed. The sandbox denied access to Stratum's local metrics pipe. Both boots also logged a slow startup tick.
 
-Stratum warns about the Harmony transpilers in `aura.climbing` and `aura.stepping`. The [release patches](https://github.com/StratumServer/Stratum/tree/v1.22.8-stratum.1/patches) show no direct change to Aura's three transpiler targets in 1.22.8. The [Block patch](https://github.com/StratumServer/Stratum/blob/v1.22.8-stratum.1/patches/VintagestoryApi/Common/Collectible/Block/Block.cs.patch) changes drop handling. Verify ladder pushes, wall climbing, smooth step speed and client correction on a connected player.
+Stratum warns about the Harmony transpilers in `aura.climbing` and `aura.stepping`. The [release patches](https://github.com/StratumServer/Stratum/tree/v1.22.8-stratum.1/patches) show no direct change to Aura's three transpiler targets in 1.22.8. The [Block patch](https://github.com/StratumServer/Stratum/blob/v1.22.8-stratum.1/patches/VintagestoryApi/Common/Collectible/Block/Block.cs.patch) changes drop handling. Repeat the movement cases when changing Stratum builds.
 
 ### Vanilla 1.22.8 with Tungsten
 

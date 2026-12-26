@@ -2,11 +2,13 @@
 
 Keep changes and scratch files under the Aura project directory. Use published Vintage Story source for API research. Never decompile or disassemble local game DLLs. Using game assemblies as compilation references and running tests against them is expected.
 
+For test results reported by the maintainer, assume Stratum unless another server is specified. Record version numbers only when known for that run.
+
 Leave performance benchmarks to the maintainer. Do not run them locally, including subsets and portable benchmark packages. Continue to run functional, cleanup and compatibility tests locally.
 
 ## Release policy
 
-Keep the minor version at 0.5 until the maintainer requests a change. Use patch increments for new builds. Follow the [v1 contract freeze](Contracts.md). Review changes against the checked-in API, JSON and save baselines. Preserve the 0.5.75 fixture and avoid compatibility shims for superseded development formats. Keep supporting the specified Vintage Story versions. Test current-format saves, including offline timers and provider restoration.
+Use numbered release candidates for Aura until the maintainer requests the final 1.0.0 release. Keep the provider versions independent. Follow the [v1 contract freeze](Contracts.md). Review changes against the checked-in API, JSON and save baselines. Preserve the 0.5.75 fixture and avoid compatibility shims for superseded development formats. Keep supporting the specified Vintage Story versions. Test current-format saves, including offline timers and provider restoration.
 
 ## Checklist workflow
 

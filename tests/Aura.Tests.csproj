@@ -7,6 +7,7 @@
     <GameDir Condition="'$(GameDir)' == ''">$(MSBuildProjectDirectory)/../.refs/1.22.8/vintagestory</GameDir>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../testprovider/Suite.cs" Link="TestProvider/Suite.cs" />
     <Compile Include="../examples/ProviderUsage.cs" />
     <Compile Include="../examples/MinimalProvider/Stride.cs" />
     <EmbeddedResource Include="../contracts/public-api-v1.txt" LogicalName="public-api-v1.txt" />

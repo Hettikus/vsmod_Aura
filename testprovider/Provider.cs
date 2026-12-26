@@ -24,7 +24,6 @@ public sealed class Marker : IAuraOperation
 public sealed partial class Provider : ModSystem
 {
     private const string Domain = "auratestprovider", Prefix = Domain+":", SaveKey = Prefix+"session-v1";
-    private const string Usage = "/auratest list | start <group>[/case] [partner] | presets | preset <name> | status | next | repeat | pass | fail <reason> | report | reset";
     private readonly string boot = Guid.NewGuid().ToString("N");
     private readonly Dictionary<string,EffectSpec> presets = new();
     private ICoreServerAPI api = null!;
@@ -100,9 +99,8 @@ public sealed partial class Provider : ModSystem
         bool console = args.Caller.Type == EnumCallerType.Console;
         try
         {
-            if (cmd=="") return TextCommandResult.Success(Usage);
-            if (cmd=="list") return TextCommandResult.Success(string.Join("\n",Suite.Groups.Select(g=>
-                $"{g.Key}{(Suite.RequiresPartner(g.Key)?" <partner>":"")} — {string.Join(", ",g.Value.Select(c=>c.Id))}")));
+            if (cmd=="") return TextCommandResult.Success(Suite.Usage);
+            if (cmd=="list") return TextCommandResult.Success(Suite.ListGroups());
             if (cmd=="presets") return TextCommandResult.Success(string.Join(", ",presets.Keys.Order())+
                 "\nUse a test world. Instant changes, teleport and health costs cannot be undone.");
             if (cmd=="report") return TextCommandResult.Success(Report());
@@ -147,7 +145,7 @@ public sealed partial class Provider : ModSystem
                 StartCase();
                 return TextCommandResult.Success(Current?.Status()??Summary());
             }
-            if (Current is not {} r) return TextCommandResult.Error("No active test. "+Usage);
+            if (Current is not {} r) return TextCommandResult.Error(Suite.NoActiveTest);
             if (!console && caller?.PlayerUID!=r.Owner) return TextCommandResult.Error("Only the session owner or server console can advance this test.");
             if (cmd=="repeat")
             {
@@ -158,7 +156,7 @@ public sealed partial class Provider : ModSystem
             else if (cmd=="next") Finish("Skipped",r.Prompt);
             else if (cmd=="fail" && tail.Length>0) Finish("Failed",tail[..Math.Min(tail.Length,500)]);
             else if (cmd=="pass" && r.Case.Mode==Mode.Manual) Finish("Passed","Confirmed by operator.");
-            else return TextCommandResult.Error("Use pass only for manual steps, fail <reason> or next to skip.");
+            else return TextCommandResult.Error(Suite.InvalidAction);
             return TextCommandResult.Success(Current?.Status()??Summary());
         }
         catch (Exception e) { api.Logger.Error("[AuraTest] {0}",e); return TextCommandResult.Error(e.Message); }
@@ -177,7 +175,7 @@ public sealed partial class Provider : ModSystem
             var peer=Player(r.Partner);
             if (p==null || r.Partner!="" && peer==null) throw new InvalidOperationException("Participants must be online.");
             Prepare(r,p,peer);
-            if (r.Case.Mode==Mode.Manual) r.Prompt+=" Use /auratest pass or /auratest fail <reason>.";
+            if (r.Case.Mode==Mode.Manual) r.Prompt+=Suite.ManualHint;
             Say(r,r.Status());
             Watch();
             Save();

@@ -1,6 +1,6 @@
 # Aura v1 contracts
 
-Aura 0.5.76 freezes the provider API, effect JSON and save format in preparation for 1.0. The mod version stays on 0.5. The three contracts can evolve independently. Version 1 of the save format does not require adding a version to provider JSON.
+Aura 0.5.76 established the provider API, effect JSON and save format baselines for 1.0. Aura 1.0.0-rc.4 keeps the version 1 contracts. The three contracts can evolve independently. Version 1 of the save format does not require adding a version to provider JSON.
 
 ## First public release
 

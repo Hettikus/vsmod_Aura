@@ -4,7 +4,7 @@ Start with [Aura Sample](MinimalProvider.md) for a complete custom operation. Fo
 
 The optional [AuraTestProvider](AuraTestProvider.md) demonstrates [custom operation registration](../testprovider/Provider.cs), [stored and direct effects](../testprovider/Live.cs) and [50 presets](../testprovider/presets.json). Run `python3 testprovider/build.py` after building and packaging Aura. The provider and test kit are separate ZIPs in `dist`.
 
-Aura manages effect state on the server and renders visuals on the client. Add `"aura": "0.5.90"` to your mod's dependencies and reference Aura.dll, VintagestoryAPI.dll and Newtonsoft.Json.dll when compiling. Install the same Aura ZIP on server and clients. Use the server thread for every mutation. Register operation types in your server-side `Start` before assets load. Apply effects once the world and recipient are ready.
+Aura manages effect state on the server and renders visuals on the client. Add `"aura": "1.0.0-rc.4"` to your mod's dependencies and reference Aura.dll, VintagestoryAPI.dll and Newtonsoft.Json.dll when compiling. Install the same Aura ZIP on server and clients. Use the server thread for every mutation. Register operation types in your server-side `Start` before assets load. Apply effects once the world and recipient are ready.
 
 ```csharp
 using Aura;

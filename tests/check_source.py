@@ -21,7 +21,7 @@ def metadata():
         path = ROOT / entry
         info = json.loads(load(path.parent / "modinfo.json"))
         version = ElementTree.parse(path).findtext("PropertyGroup/Version")
-        if info["version"] != version or not re.fullmatch(r'\d+\.\d+\.\d+', version):
+        if info["version"] != version or not re.fullmatch(r'\d+\.\d+\.\d+(?:-rc\.[1-9][0-9]*)?', version):
             raise ValueError(f"{path} and modinfo.json must have the same release version")
         if entry != PROJECTS[0] and info["dependencies"]["aura"] != versions["aura"]:
             raise ValueError(f"Update the Aura dependency in {path.parent}/modinfo.json")

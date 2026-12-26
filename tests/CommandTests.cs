@@ -1,4 +1,5 @@
 using Aura;
+using Suite = AuraTestProvider.Suite;
 using HarmonyLib;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -10,6 +11,17 @@ internal static class CommandTests
 {
     internal static void Run(Action<bool,string> check)
     {
+        static bool PlainText(string message) =>
+            VtmlParser.Tokenize(null!,message) is [VtmlTextToken token] && token.Text == message;
+        check(AuraSystem.CommandUsage.All(pair => PlainText($"/aura {pair.Key} {pair.Value}")),
+            "Aura command help survives the game chat parser verbatim");
+        string groups = Suite.ListGroups();
+        check(PlainText(groups) && groups.Split('\n').Length == Suite.Groups.Count &&
+            Suite.Groups.Keys.Where(Suite.RequiresPartner).All(key => groups.Contains(key+" [partner]")),
+            "All test groups and partner hints survive the game chat parser");
+        check(new[]{Suite.Usage,Suite.NoActiveTest,Suite.InvalidAction,Suite.ManualHint}.All(PlainText),
+            "Provider help, idle errors and manual prompts survive the game chat parser verbatim");
+
         long now = 0;
         var system = new AuraSystem();
         var catalog = (Catalog)AccessTools.Field(typeof(AuraSystem),"catalog").GetValue(system)!;

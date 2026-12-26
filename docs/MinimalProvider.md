@@ -6,7 +6,7 @@ The example deliberately overlaps Aura's built-in `aura:modifyStat`. Use the bui
 
 ## Try it
 
-1. Install `aura_0.5.90.zip` and `aurasample_0.1.0.zip` on your test server and clients. Both mods are universal. AuraTestProvider is optional.
+1. Install `aura_1.0.0-rc.4.zip` and `aurasample_0.1.1.zip` on your test server and clients. Both mods are universal. AuraTestProvider is optional.
 2. Join as a player with `auraadmin`. Run `/aura types aurasample:stride` to check registration.
 3. Enter `/aurastride` in player chat. Inspect `/aura list` for `aurasample:quick-step`. Walking speed should increase by 0.10. The sample ships no artwork, so the default HUD shows a question mark if the buff bar is enabled.
 4. Repeat the command after ten seconds. Expect a single refreshed effect with the same bonus. After twenty more seconds of server simulation, the bonus should disappear. Other movement bonuses remain.
@@ -14,7 +14,7 @@ The example deliberately overlaps Aura's built-in `aura:modifyStat`. Use the bui
 
 ## Build from source
 
-Use the .NET 10 SDK. Open the extracted `aurasample-source-0.1.0.zip` folder, or the repository's `examples/MinimalProvider` folder. Extract the Aura ZIP into a separate reference folder. Point `GameDir` at a Vintage Story installation containing `VintagestoryAPI.dll` and `Lib/Newtonsoft.Json.dll`. Point `AuraDir` at the directory containing `Aura.dll`.
+Use the .NET 10 SDK. Open the extracted `aurasample-source-0.1.1.zip` folder, or the repository's `examples/MinimalProvider` folder. Extract the Aura ZIP into a separate reference folder. Point `GameDir` at a Vintage Story installation containing `VintagestoryAPI.dll` and `Lib/Newtonsoft.Json.dll`. Point `AuraDir` at the directory containing `Aura.dll`.
 
 ```sh
 dotnet build AuraSample.csproj -c Release -p:GameDir="/path/to/game" -p:AuraDir="/path/to/extracted-aura"

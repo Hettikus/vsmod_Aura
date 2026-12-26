@@ -13,18 +13,19 @@ public sealed partial class AuraSystem
 {
     internal const string AdminPrivilege = "auraadmin";
     private readonly HashSet<Entity> debugTargets = new();
-    private static readonly Dictionary<string,string> CommandUsage = new()
+    // Vintage Story parses angle brackets in help and error replies as VTML tags.
+    internal static IReadOnlyDictionary<string,string> CommandUsage { get; } = new Dictionary<string,string>
     {
-        ["list"]="[target]", ["info"]="<id> [target]", ["types"]="[all|<operation>]", ["patches"]="[group]",
-        ["equipment"]="[target]", ["stats"]="[target]", ["resistances"]="[target]",
-        ["conditions"]="<id> [target]", ["cycles"]="[target]", ["attribute"]="<source> <key> [target]",
-        ["remove"]="<id> [target]", ["enable"]="<id> [target]", ["disable"]="<id> [target]",
-        ["clear"]="all|tag <tag>|code <code>|mod <domain> [target]",
-        ["cleanse"]="[tags|-] [target]", ["duration"]="add|set|multiply|permanent <id> [value] [target]",
-        ["preview"]="held|link [target] | json [target] <json>",
-        ["applyjson"]="[target] <json>", ["validatejson"]="<json>",
-        ["held"]="[attributes|collectible|add [id] <json>|apply <id> [target]|remove <id>|clear|charges <id> <amount>|duration <id> <time>]",
-        ["status"]="", ["schedule"]="[reset]", ["watched"]="[reset]", ["debug"]="[target]"
+        ["list"]="[optional target]", ["info"]="[id] [optional target]", ["types"]="[all|operation]", ["patches"]="[optional group]",
+        ["equipment"]="[optional target]", ["stats"]="[optional target]", ["resistances"]="[optional target]",
+        ["conditions"]="[id] [optional target]", ["cycles"]="[optional target]", ["attribute"]="[source] [key] [optional target]",
+        ["remove"]="[id] [optional target]", ["enable"]="[id] [optional target]", ["disable"]="[id] [optional target]",
+        ["clear"]="all|tag [tag]|code [code]|mod [domain] [optional target]",
+        ["cleanse"]="[tags|-] [optional target]", ["duration"]="add|set|multiply [id] [value] [optional target] | permanent [id] [optional target]",
+        ["preview"]="held|link [optional target] | json [optional target] [json]",
+        ["applyjson"]="[optional target] [json]", ["validatejson"]="[json]",
+        ["held"]="attributes | collectible | add [optional id] [json] | apply [id] [optional target] | remove [id] | clear | charges [id] [amount] | duration [id] [time]",
+        ["status"]="", ["schedule"]="[reset]", ["watched"]="[reset]", ["debug"]="[optional target]"
     };
 
     private static string Pop(ref string input)

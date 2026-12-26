@@ -10,6 +10,18 @@ The first public release is in preparation. [Live verification and publishing](c
 - Added [Aura Sample](MinimalProvider.md), a standalone provider with a custom timed operation. AuraTestProvider remains a separate tool for multiplayer testing.
 - Added [source and package checks](Release.md) and a portable functional test archive.
 
+## 1.0.0-rc.4 — Release candidate
+
+- Packaged one ZIP for clients and servers running Vintage Story 1.22.8 or 1.23.0-pre.5. The minimum game version is now 1.22.8.
+- Includes the command help fixes from 0.5.91. Fully exit Vintage Story before replacing the old ZIP so the client loads the new assembly.
+- Updated the optional Aura Sample 0.1.1 and AuraTestProvider 0.1.15 to depend on this candidate. Install them separately for development or testing.
+
+## 0.5.91 — Development build
+
+- AuraTestProvider 0.1.14 repeats the [frost test](AuraTestProvider.md#4-synchronization) particle burst every three seconds for 20 seconds. The private screen effects still play once.
+- Aura command help and AuraTestProvider 0.1.13 now use square brackets for arguments. Vintage Story interpreted angle brackets as chat markup and hid parts of the test group list and help messages.
+- Added parser checks for command usage, the group list, idle errors and manual test prompts. See the [multiplayer chat check](AuraTestProvider.md#check-multiplayer-chat) for live verification.
+
 ## 0.5.90 — Development build
 
 - Added [creature outlines and silhouettes](VisualsandSound.md#creature-highlights), distance bands, visibility modes, optional pulses and client IMM controls.
