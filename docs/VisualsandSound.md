@@ -2,9 +2,11 @@
 
 Aura supports `presentation.onCast`, `presentation.onTrigger` and [`presentation.whileActive`](#continuous-presentations) alongside `operations`. Each entry is a **layer**. A cast can combine 1–8 layers, including several of the same type.
 
-[Screen effects](#screen-effects) · [Particles](#particles) · [Sound](#sound) · [Audience and range](#audience-and-range) · [Settings and troubleshooting](#settings-and-troubleshooting)
+[Creature highlights](#creature-highlights) · [Character animations](#character-animations) · [Placed blocks](#placed-blocks) · [Screen effects](#screen-effects) · [Fullscreen shaders](#fullscreen-shaders) · [Particles](#particles) · [Sound](#sound) · [Audience and range](#audience-and-range) · [Settings and troubleshooting](#settings-and-troubleshooting)
 
 For [hit deflection](EffectTypes.md#hit-deflection), `presentation.onTrigger` accepts the same layers and audience rules as `onCast`. It plays once on a successful deflection, including the last charge. Failed rolls and blocked hits are silent. See [arrow catch](../examples/specs/arrow-catch.json).
+
+For selective invisibility, add [`aura:hidePlayerShape`](EffectTypes.md#player-visibility) to `operations`. The [ghost armor example](../examples/specs/ghost-armor.json) keeps armor visible on a hidden player. Visibility applies to observers even when continuous particles and sounds are disabled.
 
 ## A complete cast
 
@@ -67,12 +69,94 @@ A cast signals that Aura accepted the application. For example, an accepted heal
 
 Cast layers use the recipient as their origin. The server selects listeners at cast time. The client handles rendering and playback. A long gameplay duration does not extend or repeat the presentation.
 
+## Character animations
+
+Use `aura:animation` on an entity presentation. It plays an animation the recipient’s model already supports. The [rage example](../examples/specs/animation-rage.json) starts a gesture with a stag roar and schedules a cough every five seconds. The [test provider](AuraTestProvider.md#try-a-single-preset) includes the same example.
+
+Choose how broadly a sound should apply.
+
+| Desired behavior | Where to define it |
+|---|---|
+| Give every use of a gesture a sound | Patch the entity’s existing `client.animations` entry with vanilla `animationSounds`. This also affects uses outside Aura. |
+| Keep the original and provide a voiced variant | Add an entity animation entry with a unique `code` such as `mymod-poison-cough` and reuse `animation: "cough"`. Copy the relevant blend weights and first-person variant. Put vanilla `animationSounds` on the new definition. Reference the new **code** from Aura. |
+| Give the gesture a different sound for each effect | Add `sounds` to the Aura layer. It replaces the embedded soundtrack on Aura’s private playback copy. Omitting `sounds` preserves the model’s own audio. |
+
+Aura plays the clip directly. It never issues `/emote` or invokes that command’s extra voice responses. It leaves the original definition and shape keyframes untouched.
+
+For example, a provider can append this definition to the player’s `client.animations` array with an asset patch. The `animation` field points to the existing shape clip. The code used in Aura is `mymod-poison-cough`. For matching first-person playback, add the corresponding `mymod-poison-cough-fp` entry referencing `cough-fp` and check its cue frame separately.
+
+```json
+{
+  "code": "mymod-poison-cough",
+  "animation": "cough",
+  "animationSpeed": 1,
+  "blendMode": "Add",
+  "elementWeight": { "UpperArmR": 60, "LowerArmR": 60, "UpperTorso": 60 },
+  "elementBlendMode": { "UpperArmR": "AddAverage", "LowerArmR": "AddAverage", "UpperTorso": "AddAverage" },
+  "animationSounds": [{ "location": "mymod:sounds/poison-cough", "frame": 6 }]
+}
+```
+
+In `onCast`, use `{"type":"aura:animation","animation":"mymod-poison-cough"}` to play that alias with its embedded sound. To change the original gesture globally, put the `animationSounds` array on the original definition instead. Check existing sound entries before replacing arrays owned by other mods.
+
+### Playback modes
+
+| Location | Mode | Timing |
+|---|---|---|
+| `onCast`, `onTrigger` | `once` | One attempt per qualifying cast or successful trigger. |
+| `whileActive` with `interval` | `periodic` | First attempt after one interval in seconds (0.05–60). The server skips missed attempts. The next interval starts fresh after suppression, reapplication or reload. |
+| `whileActive` without `interval` | `continuous` | Keep a looping animation or held pose while active. New observers start it locally. Suppression, removal and leaving range release the request. |
+
+Omit `mode` to infer it from the table. Use a shape clip ending in `EaseOut` or `Stop` for one-shot and periodic gestures. Continuous layers require `Repeat` or `Hold`. Incompatible or missing clips are skipped with a client warning. The client continuous effects switch also covers periodic gestures. A one-shot already in progress can finish after the parent expires.
+
+The following fragment uses two custom OGG files supplied by the provider. The cue at frame 6 follows the animation even when its speed changes.
+
+```json
+{
+  "presentation": {
+    "whileActive": [{
+      "type": "aura:animation",
+      "animation": "cough",
+      "mode": "periodic",
+      "interval": 10,
+      "chance": 0.3,
+      "speed": 1.15,
+      "audience": "nearby",
+      "sounds": [{
+        "frame": 6,
+        "sound": ["mymod:sounds/cough1", "mymod:sounds/cough2"],
+        "volume": [0.7, 0.9],
+        "pitch": [0.95, 1.05]
+      }]
+    }]
+  }
+}
+```
+
+For a custom looping clip, a complete layer could be `{"type":"aura:animation","animation":"mymod-shiver","mode":"continuous"}`.
+
+| Layer field | Meaning |
+|---|---|
+| `animation` | Required entity animation configuration code, up to 128 characters. Use the base code. The local player can use a matching `-fp` or `-ifp` variant. |
+| `speed` | Multiplier of configured playback speed, 0.1–4, default 1. |
+| `chance` | Probability per attempt, 0–1, default 1. Omit for continuous playback. The same roll gates the gesture and its cues. |
+| `skipWhileBusy` | Defaults to true. Clients skip an attempt during a hand action and pause requests for continuous gestures until hands are free. Observers can disagree briefly about a hand action. |
+| `audience`, `rangeMultiplier` | [Standard visibility rules](#audience-and-range), default nearby and 1. The entity must be loaded on the client. |
+| `sounds` | Optional list of 1–8 cues. Each requires `sound`, a path or list of paths without extension. |
+
+A cue’s `frame` is a zero-based integer, default 0. Multiple cues can share a frame. Cues beyond the animation’s length never play. A repeated cycle replays its cues. An interrupt discards unreached cues. A cue uses the character’s position when it plays and accepts `head` (default), `body`, `center` or `feet` in `position`. Its optional `rangeMultiplier` controls attenuation within the animation’s audience. Use the existing [sound](#sound) parameters for volume and pitch. The server chooses variants and values once per attempt or continuous activation. Loop iterations reuse those choices. Client sound volume applies to Aura cues. Vanilla audio follows vanilla settings.
+
+Use short cosmetic gestures. Avoid clips that other systems use to drive combat, death, sitting or item interactions. Vanilla tracks the underlying shape clip, so two aliases cannot play it independently. Aura leaves existing external playback alone. Simultaneous continuous requests share the first active playback until the final request disappears. The body and hands can blend differently on custom models. Missing animations do not cancel gameplay effects.
+
 ## Continuous presentations
 
-Use `presentation.whileActive` on a lasting effect. It accepts 1–8 layers independently of `onCast`. The [active halo](../examples/specs/active-halo.json) combines a single flash, a private vignette and a public ring. Conditions, stacking, immunity and expiration control activation. An unchanged refresh continues playback. Suppression stops new emissions and loops. Existing particles and one-shot sounds finish naturally. A resumed layer starts again.
+Use `presentation.whileActive` on a lasting effect. It accepts 1–8 layers independently of `onCast`. The [active halo](../examples/specs/active-halo.json) combines a single flash, a private vignette and a public ring. Conditions, stacking, immunity and expiration control activation. Unchanged particle and ambient sound layers continue across refreshes. Suppression stops new emissions and loops. Existing particles and one-shot sounds finish naturally. A resumed layer starts again.
 
 | Layer | Continuous behavior |
 | --- | --- |
+| [Animation](#character-animations) | Use an interval for periodic attempts or a looping or held clip for continuous playback. |
+| [Creature highlights](#creature-highlights) | Outline or fill matching creatures for the viewer. |
+| [Shader](#fullscreen-shaders) | Set a vanilla control or run a custom program for the active duration. |
 | Screen | Use the screen types below with `opacity` and optional `fadeIn`. Omit `hold`, `fadeOut` and `interval`. The screen clears when the effect stops. |
 | Particles | `quantity` per batch every `interval` seconds, 0.05–60, default 0.25. For `twinStreams` the default is 0.05 with quantity per side. For `plane` each batch launches together. Omit `duration` and fixed cast attachments. |
 | Sound | Omit `interval` for a positional loop following the recipient. Supply 0.05–60 seconds for repeated one-shots. Omit `delay`. Each listener samples variants, volume and pitch locally. |
@@ -88,7 +172,7 @@ Use `presentation.whileActive` on a lasting effect. It accepts 1–8 layers inde
 }
 ```
 
-Aura sends self layers in the private HUD snapshot. Public entity layers use the `aura:activeVisuals` watched attribute so observers entering tracking range can start playback. Only the presentation parameters are published. Clients enforce audience and distance at playback. Item layers use the synchronized stack and its active modifier selection. There is no per-emission server timer.
+Aura sends self layers in the private HUD snapshot. Public entity layers use the `aura:activeVisuals` watched attribute so observers entering tracking range can start playback. Only the presentation parameters are published. Clients enforce audience and distance at playback. Item layers use the synchronized stack and its active modifier selection. Particles and ambient sound loops run locally. Periodic character gestures use Aura’s server scheduler.
 
 ### Tool anchors
 
@@ -148,9 +232,66 @@ Supply at least one of `texture` and `glow`. The client resolves each eligible f
 
 Aura selects the variant during standard static item rendering in hands, inventory and dropped stacks. Custom meshes, separately animated models, voxelized textures, composite overlays, alternates, shape-level offsets or scaling, racks and armor stands are outside this path. Suppression, expiration or disabling continuous effects restores the normal appearance. The particle budget and LOD sliders have no effect on appearance. The client shares up to 128 mesh variants and frees them on texture reload or world exit.
 
+### Placed blocks
+
+Use `"target": "block"` for a placed block's own effects. Attach [AuraStorage](AuraStorage.md#attach-storage-to-a-block) to the block entity. A single effect can change one cuboid's texture, give it vertex glow, emit particles and illuminate the surroundings. Use only the parts you need. See the [complete timed example](../examples/specs/block-forge.json).
+
+In the block JSON, map an anchor to an element in the shape. This example starts a permanent glow on placement.
+
+```json
+{
+  "entityClass": "Generic",
+  "entityBehaviors": [
+    {
+      "name": "AuraStorage",
+      "properties": {
+        "anchors": { "core": { "element": "body/panel" } },
+        "onPlaced": {
+          "example:indicator": {
+            "code": "example:indicator",
+            "target": "block",
+            "duration": { "type": "permanent" },
+            "presentation": {
+              "whileActive": [
+                { "type": "aura:blockAppearance", "anchor": "core", "glow": 180 }
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}
+```
+
+Keep an existing block entity class. Use an exact element name or a slash-separated path from the shape root. The effect can use the path directly as its `anchor`. Aliases in `properties.anchors` accept the [tool mapping fields](#tool-anchors), including `elements` and `excludeFaces`. A native attachment point supplies a center for particles or light. Select cuboids for textures, glow or surface emission.
+
+| Requested change | Configuration |
+| --- | --- |
+| Texture or vertex glow | Put `aura:blockAppearance` in `presentation.whileActive`. Omit `anchor` for the whole model. Use `texture`, `glow` (0–255), or both. Enabled faces keep their UVs. Optional `faces` uses local directions. Strongest glow wins, including original glow. Higher `priority` wins texture conflicts, with later layers winning ties. |
+| Particles | Use `aura:particles` with `attachment: "block"`, a required `anchor` and optional `distribution` of `center`, `volume`, `surface` or `face`. Use `face: "up"` and `faceSpace: "world"` for upward-facing surfaces after rotation. Nearby clients share the continuous particle limits. |
+| World lighting | Put [`aura:emitLight`](EffectTypes.md#emitted-light) in `operations`. The default cell is the controller. An optional `anchor` selects the cell containing the transformed anchor center. An offset cell must be a vanilla multiblock part pointing back to this controller. Light has block resolution even when the visible glow covers only one face. |
+
+For a process controlled by a provider, omit `onPlaced`. Start the effect in the server's start handler and remove it in the stop handler. Here `spec` is an `EffectSpec` and `block` is the loaded `BlockEntity`.
+
+```csharp
+var storage = aura.Storage(block);
+var result = storage.TryAdd("example:running", spec);
+```
+
+```csharp
+aura.Storage(block).Remove("example:running");
+```
+
+A permanent entry lasts until removed or disabled. A timed entry expires on Aura's clock. To restart an existing timed entry, call `storage.SetDuration("example:running", 30000)` for 30 seconds. A second `TryAdd` with the same ID reports a conflict. Removing a layer returns the previous appearance immediately. There is no interpolated fade.
+
+Use a static Vintage Story JSON shape with the standard terrain mesh. Rotation is supported. Alternate shapes, overlays, voxelized textures, non-unit shape scale and shape offsets are outside this path. A custom block entity must call the base behavior hooks and honor the return value of `base.OnTesselation`. A second renderer drawing the same model can cause overlapping faces. Aura does not reproduce a provider's custom material selection or moving liquid geometry. Disabling continuous visuals hides mesh changes and particles. World lighting remains independent of client preferences.
+
+The `blocklighting` patch runs on `CollectibleObject.GetLightHsv`, the shared implementation inherited by `Block` and `Item`. It skips items and calls without a world position. A block overriding the getter must use the result of the base getter to receive Aura light. For example, a vanilla placed lantern with a valid lantern block entity returns its own light directly and bypasses this hook. The appearance and particle layers work independently of that getter.
+
 ### Hiding the HUD
 
-World particles and active sounds continue when you hide the HUD. Status bars and fullscreen layers stay hidden. Their timers continue on the unpaused client clock, so showing the HUD again does not replay a missed effect. Use the IMM controls to disable particles separately.
+World particles and active sounds continue when you hide the HUD. Status bars and HUD overlays stay hidden. [World shaders](#fullscreen-shaders) and [creature highlights](#creature-highlights) continue rendering. Their timers continue on the unpaused client clock, so showing the HUD again does not replay a missed effect. Use the IMM controls to disable particles separately.
 
 In standard first person, Vintage Story hides your hands together with the HUD. For static tools Aura uses the current hand animation and item transform to emit from an invisible tool. This fallback uses the world camera projection. Positions can shift when the hand field of view differs from the camera field of view.
 
@@ -160,9 +301,71 @@ Clients prioritize the local player and then closer sources. Each frame allows 3
 
 With the default LOD start of 8 blocks, emission runs at full frequency below 8, half from 8, one quarter from 16, one eighth from 24 and stops at 32. The server's `NearbyRange` multiplied by the layer's `rangeMultiplier` also limits remote playback. LOD only changes particle frequency.
 
+## Creature highlights
+
+Use `aura:highlightEntities` in `presentation.whileActive` to outline or fill creatures on the recipient’s screen. This private layer can be the entire effect. A timed or permanent entity effect with a nonempty `whileActive` list can omit `operations` when its trigger is `whileEnabled` (the default). Equipment providers can put the same effect inside `wearerEffects`.
+
+```json
+{
+  "code": "example:grass-sight",
+  "duration": { "type": "permanent" },
+  "presentation": {
+    "whileActive": [{
+      "type": "aura:highlightEntities",
+      "tags": ["animal"],
+      "maxGeneration": 0,
+      "minRange": 0,
+      "maxRange": 30,
+      "mode": "outline",
+      "occlusion": "vegetation",
+      "color": "#FFCA52"
+    }]
+  }
+}
+```
+
+[Hunter vision](../examples/specs/hunter-vision.json) combines three adjacent bands. Distance is the straight-line distance between entity origins in blocks, including height. **The lower bound is inclusive and the upper bound is exclusive.** At exactly 10 blocks the second band takes over. At 50 the effect disappears.
+
+| Range | Occlusion | Result in the example |
+| --- | --- | --- |
+| 0 to under 10 | `always` | Orange silhouettes through solid walls and vegetation |
+| 10 to under 30 | `vegetation` | Gold outlines through grass when at least one sampled path is clear |
+| 30 to under 50 | `visible` | Pale outlines on exposed surfaces only, fading from 45 blocks |
+
+The fourth option, `occluded`, shows only surfaces hidden by the world depth buffer. [Hunter pulse](../examples/specs/hunter-pulse.json) uses this to reveal animals behind walls every eight seconds. Combine a warm silhouette with a [fullscreen shader](#fullscreen-shaders) for a thermal look. No temperature is sampled.
+
+### Highlight fields
+
+| Field | Default and behavior |
+| --- | --- |
+| `minRange`, `maxRange` | 0 and 40. Minimum ≥ 0, maximum 0.01–256, maximum strictly greater than minimum. |
+| `mode`, `occlusion` | `outline` or `silhouette`, default `outline`. Occlusion defaults to `visible`. |
+| `thickness` | 2 screen pixels, integer 1–8. The outline runs inside the projected model. |
+| `color`, `opacity` | `#FFB347` and 0.9. Accepts `#RRGGBB` or `#RRGGBBAA`. Alpha multiplies opacity (0–1). |
+| `distanceFade` | 1 disables fading. A value from 0 to 1 sets the fraction of the band where linear fading begins. |
+| `maxTargets` | 24 per layer, integer 1–64. The client's overall cap also applies. |
+| `life` | `alive` (default), `dead` or `both`. Only loaded creature entities with a usable model qualify. |
+| `tags`, `excludedTags` | Vanilla entity tags. Any included tag qualifies. Any exclusion vetoes the match. Omit for all. |
+| `codes`, `excludedCodes` | Arrays of case-insensitive domain and path patterns, e.g. `["game:hare-*", "game:deer-*"]`. Supports `*` and `?`. Code and tag filters must both pass when supplied. |
+| `minGeneration`, `maxGeneration` | Optional nonnegative integer bounds, **both inclusive**. Missing generation counts as 0. Use `"maxGeneration": 0` with `"tags": ["animal"]` to skip bred animals. Captured wild animals can still qualify. |
+| `includePlayers`, `includeMount` | Both false. Allow other players or the viewer’s mount through the normal filters. Self and spectators stay excluded. |
+| `ignoreBlocks` | Only for `vegetation`. Replaces the default `["game:tallgrass-*","game:flower-*","game:crop-*"]`. Supply `[]` to clear it. |
+| `ignoreMaterials` | Only for `vegetation`. Additional vanilla material names such as `["Leaves","Plant"]`. Empty by default. Broad selections can reveal animals behind hedges. |
+| `pulse` | Omit for continuous highlighting. An object enables a repeating wave. `interval` defaults to 8 seconds, `speed` to 20 blocks/second and `duration` to 3 seconds. Interval and duration accept 0.1–3600 seconds. Duration cannot exceed interval. Speed accepts 0.1–1000. |
+
+A pulse starts when the layer appears on the client. A target at 20 blocks with speed 20 first appears after one second. The last half-second fades out, shortened for brief pulses. Motion changes the delay because distance is evaluated at draw time. Pausing freezes the clock. A matching layer keeps its phase across ordinary HUD updates.
+
+### Visibility and cost
+
+The server sends the active layer privately. Discovery, filtering and drawing use creatures already sent to the viewer. Aura performs one shared client partition query every 250 ms of unpaused time while enabled. It sorts by proximity, skips offscreen creatures and checks filters before spending the target budget. The first eligible layer wins for a creature. Use adjacent bands for predictable priority. Depth tests occur during drawing, so a fully hidden model in `visible` mode can still occupy a slot.
+
+Only `vegetation` uses block selection rays. Aura checks the middle, upper and lower body from the camera, stopping at the first clear sample. It processes up to four creature checks per frame and caches the result briefly. If one sample passes, the entire model is eligible. A head above a low wall can therefore reveal the body. Fast movement, tiny openings, blocks with unusual selection boxes and transparent surfaces can produce different results from a pixel-perfect depth test.
+
+The client draws the opaque animated shape into one shared mask and composites it before the HUD. Separate held items, custom renderers and unloaded creatures may be absent. Highlighting changes no AI behavior, combat rules or emitted light. The IMM controls **Show creature highlights** and **Maximum highlighted creatures** are independent of screen effects. Turning off all continuous effects disables highlighting too.
+
 ## Screen effects
 
-Only the affected player sees screen layers. They draw in array order, with later layers over earlier ones. They do not accept `audience` or `rangeMultiplier`.
+For world image processing, see [fullscreen shaders](#fullscreen-shaders). Only the affected player sees the following overlay layers. They draw in array order, with later layers over earlier ones. They do not accept `audience` or `rangeMultiplier`.
 
 | Type | Appearance | Example use |
 | --- | --- | --- |
@@ -211,6 +414,75 @@ Ship this file at `assets/example/textures/effects/mist.png`. Use RGBA PNG with 
 | `stretch` | Scales each axis separately to reach every edge. Good for soft borders. Circles can become ovals. |
 
 For a 16:9 image using `cover`, a 4:3 screen shows the middle 75% of the width. A 32:9 screen shows the middle 50% of the height. Keep essential artwork inside the central 70% of the width and 50% of the height to accommodate both.
+
+## Fullscreen shaders
+
+Use `aura:shader` for the affected player's world view. Both built-in controls and custom GLSL programs use the same presentation layer. The [complete example](../examples/specs/screen-shaders.json) combines brief vanilla frost with a longer ripple supplied by [AuraTestProvider](AuraTestProvider.md#try-a-single-preset).
+
+```json
+{
+  "presentation": {
+    "onCast": [
+      { "type": "aura:shader", "shader": "game:frost", "strength": 0.7,
+        "fadeIn": 0.5, "hold": 2, "fadeOut": 1 }
+    ],
+    "whileActive": [
+      { "type": "aura:shader", "shader": "auratestprovider:ripple", "strength": 0.7,
+        "fadeIn": 1, "parameters": { "waveSpeed": 3, "distortion": 0.008 } }
+    ]
+  }
+}
+```
+
+- **Placement.** Use `onCast`, `onTrigger` or `whileActive` on an entity effect. A wearer effect can supply the layer. The presentation goes to the recipient alone. Omit `audience`, `rangeMultiplier` and `interval`.
+- **Strength.** Use 0–1, default 1. Aura applies a linear fade to strength. A zero value contributes nothing. Custom programs decide how the value changes the image.
+- **Timing.** Cast and trigger layers accept `fadeIn`, `hold` and `fadeOut` in seconds from 0 to 10 each. Defaults are 0.15, 0.15 and 0.6. At least one must be positive. Lasting layers accept only `fadeIn` and leave immediately on suppression or removal. An unchanged active layer retains elapsed time across HUD updates.
+- **Client controls.** IMM `ShowScreenEffects` covers both kinds of shader. `EnableContinuousEffects` additionally gates lasting layers. Hiding the HUD leaves world shaders visible. Pausing freezes the Aura animation clock.
+
+### Vanilla shader controls
+
+The reserved `game` domain selects specific [vanilla rendering inputs](https://apidocs.vintagestory.at/api/Vintagestory.API.Client.DefaultShaderUniforms.html). An internal program name such as `game:final` is invalid. The controls affect rendering without writing watched attributes, changing player temperature, triggering intoxication or directly moving the camera.
+
+| Shader | Input | Use |
+|---|---|---|
+| `game:frost` | `FrostVignetting` | Vanilla freezing edges. [`aura:frost`](#screen-effects) remains a separately tinted generated overlay. |
+| `game:psychedelic` | `PsychedelicStrength` | Vanilla psychedelic coloration on supporting materials. |
+| `game:glitch` | `GlitchStrength` | Temporal distortion and color changes. |
+| `game:glitchWaviness` | `GlitchWaviness` | Temporal vertex warping. Combine with glitch if desired. |
+| `game:nightVision` | `NightVisionStrength` | Temporary rendering contribution. Prefer the [night vision operations](EffectTypes.md#night-vision) for a gameplay bonus or Prosequor scaling. |
+| `game:drunk` | Perception ID 2 and intensity | Drunk vertex distortion on supporting materials. |
+| `game:perception` | Perception ID and intensity | Specify `"parameters": {"id": 2}` for the same input as drunk. Accepts integer IDs 1–65535. A renderer must consume the ID for it to have a visible result. |
+
+Each scalar uses the highest requested strength or existing vanilla value. Night vision therefore shares the same input as goggles and Aura’s existing operation. Only one perception ID can be active. Highest requested strength wins, with later requests winning ties. When the current ID matches, Aura keeps the higher intensity. When the ID differs, the selected ID and strength temporarily take precedence.
+
+Aura applies these inputs during world rendering and restores its changes at the pre-UI stage, preserving later writes by other renderers. Shader packs can ignore these inputs, and other renderers can read or change them during that window. Graphics settings such as vertex warping can affect visibility.
+
+### Supplying a custom shader
+
+Put a matched pair of files in the client mod. For `"shader":"mymod:vision/ripple"` use these paths.
+
+```text
+assets/mymod/shaders/vision/ripple.vsh
+assets/mymod/shaders/vision/ripple.fsh
+```
+
+Use lowercase letters, digits, underscores and hyphens in the domain and path components. The shader reference omits extensions. The server sends a name and numeric settings. Each client reads the files from its installed assets. The provider needs no C# registration for this layer.
+
+Start with the test provider's [vertex shader](../testprovider/assets/auratestprovider/shaders/ripple.vsh) and [fragment shader](../testprovider/assets/auratestprovider/shaders/ripple.fsh). The vertex shader receives clip-space XYZ at attribute location 0. Derive UV from XY. Return the complete pixel color from the fragment shader with alpha 1. Blend with the original scene inside your shader so strength 0 leaves the image unchanged.
+
+| GLSL uniform | Type | Meaning |
+|---|---|---|
+| `scene` | `sampler2D` | Required. Current composed world image or previous custom pass, texture unit 0. |
+| `strength` | `float` | Required. Current strength including the fade. |
+| `time` | `float` | Optional. Elapsed unpaused seconds since local playback started. |
+| `resolution` | `vec2` | Optional. Current viewport dimensions in pixels. |
+| Provider names | `float` | Optional. Supply up to 16 finite numbers through `parameters`. Use case-sensitive GLSL identifiers up to 64 characters. Avoid the four names above and the reserved `gl_` prefix. |
+
+Use both required uniforms in the output calculation so the compiler keeps them active. Unknown or optimized-out custom uniforms are ignored. Supply every parameter your program needs each time. Omitted values previously supplied by Aura reset to zero.
+
+**Rendering order and cost.** Vanilla controls affect the world first. Aura takes the current image after the game blits it and before drawing the UI. Up to four custom passes run in order, first active effects in snapshot order, then casts and triggers from oldest to newest. Further passes wait until capacity opens and their timers keep running. Each pass copies the current image to a reusable RGBA8 texture and draws a fullscreen quad. At 1920×1080 the texture uses about 7.9 MiB. No server tick or per-frame network traffic is needed. When no custom pass is active, Aura skips the scene copy and shader draws.
+
+**Troubleshooting.** Look in `client-main.log` for missing files, compilation failures or missing required inputs. A failed program is skipped until shader reload or world exit. Working programs are cached. Reload shaders after editing assets. Custom passes require the game's OpenGL client and GLFW function lookup. A failure to access scene capture disables the custom renderer until reload. Existing screen overlays and gameplay continue independently.
 
 ## Particles
 
@@ -415,7 +687,9 @@ In Integrated Mod Manager (IMM), open **Visuals and sound** for client controls 
 | `EnableContinuousEffects` | Client | `true` | All continuous playback, independent of gameplay and casts |
 | `ContinuousParticleBudget` | Client | 256 | 0–2048 particles per second in steps of 16 |
 | `ParticleLodStart` | Client | 8 | 1–128 blocks to the first frequency reduction |
-| `ShowScreenEffects` | Client | `true` | Screen overlays, including custom textures |
+| `ShowEntityHighlights` | Client | `true` | Show creature outlines and silhouettes |
+| `MaxHighlightedEntities` | Client | 24 | Global target cap, integer 1–64 |
+| `ShowScreenEffects` | Client | `true` | Screen overlays, custom textures, vanilla shader controls and custom shader passes |
 | `ShowCastParticles` | Client | `true` | World particle bursts |
 | `SoundVolume` | Client | 100 | 0–100%. Zero mutes all Aura sounds. |
 

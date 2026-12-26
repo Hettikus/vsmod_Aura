@@ -71,11 +71,13 @@ internal sealed class PatchGroups
 
     private static readonly Dictionary<string,string> groups = new()
     {
-        ["aura:deflect"]="deflection", ["aura:actionSpeed"]="smithing",
+        ["aura:deflect"]="deflection", ["aura:damageReduction"]="deflection", ["aura:actionSpeed"]="smithing",
         ["aura:stepHeight"]="stepping", ["aura:stepUpSpeed"]="stepping",
         ["aura:wallClimbing"]="climbing", ["aura:climbingSpeed"]="climbing",
+        ["aura:groundSpeed"]="groundmovement", ["aura:terrainPenaltyResistance"]="groundmovement",
         ["aura:fallGravity"]="fallgravity", ["aura:naturalRegenMultiplier"]="regeneration",
         ["aura:oxygenDeprivation"]="oxygen", ["aura:temporalStabilityDrain"]="stability",
+        ["aura:temporalStabilityRecovery"]="stability",
         ["aura:emitLight"]="lighting", ["aura:heatResistHold"]="hotitems", ["aura:heatResistCraft"]="hotitems",
         ["aura:silentArmor"]="armorstep"
     };
@@ -98,7 +100,12 @@ internal sealed class PatchGroups
         "inventory" => "linked item refresh (SlotModified fallback)",
         "tooltips" => "item tooltip text",
         "itemappearance" => "item appearance",
+        "reactions" => "damage and healing reactions",
+        "shieldreaction" => "onBlock reactions",
+        "blocklighting" => "aura:emitLight on placed blocks",
         "heldparticles" => "held-item particle attachment",
+        "visibility" => "aura:hidePlayerShape client rendering",
+        "visibilitypml" => "aura:hidePlayerShape Player Model Lib wearables",
         _ => string.Join(", ", groups.Where(p => p.Value == name).Select(p => p.Key))
     };
 
@@ -126,6 +133,16 @@ internal sealed class PatchGroups
     // Evaluate once when compiling a snapshot, including children of cached item snapshots.
     internal string? Blocker(JObject data)
     {
+        string? kind = (string?)data["trigger"]?["type"];
+        if (kind == "onBlock" && Failed("shieldreaction")) return "aura.shieldreaction patch failed";
+        if (kind is "onAttack" or "onDamageReceived" or "onDamageDealt" or "onDeflect" or "onBlock" or "onHealReceived" &&
+            (Failed("reactions") || Failed("deflection"))) return "aura.reactions or deflection patch failed";
+        if (data["reactions"] is JArray reactions)
+            foreach (var reaction in reactions.OfType<JObject>())
+                if (Blocker(reaction) is string failure) return failure;
+        if ((string?)data["target"] == "block")
+            return data["operations"] is JArray { Count: > 0 } && Failed("blocklighting")
+                ? "aura.blocklighting patch failed" : null;
         if (Failed("durability") && (string?)data["duration"]?["type"] == "durability")
             return "aura.durability patch failed";
         if (data["operations"] is JArray ops)

@@ -7,6 +7,7 @@ namespace Aura;
 public sealed partial class AuraSystem : ModSystem
 {
     private PropertyClient? propertyClient;
+    private PlayerVisibilityClient? visibilityClient;
     private readonly Catalog catalog = new();
     private readonly HashSet<EntityPlayer> online = new();
     private ICoreServerAPI server = null!;
@@ -35,6 +36,7 @@ public sealed partial class AuraSystem : ModSystem
         server = api;
         StartHudServer(api);
         runtime = new(catalog, Now, GetCalendar, LogError, Publish, Arm);
+        runtime.PlayPeriodic=(host,plan)=>SendPresentation(host,plan,true);
         areas = new(runtime,Now,Arm,FindRoom,FindCreatures,LogError);
         try { gameHooks = new(runtime, Now, new(message => api.Logger.Error(message))); }
         catch (Exception ex)
@@ -68,6 +70,7 @@ public sealed partial class AuraSystem : ModSystem
     {
         watchedDiagnostics?.Track(entity);
         runtime.ClearStaleProperties(entity);
+        if (entity is EntityPlayer player) HidePlayerShape.Publish(player, HiddenParts.None, null);
         if (entity.WatchedAttributes.HasAttribute(ActiveLayer.Key)) ActiveLayer.Publish(entity, []);
         if (entity.Attributes.HasAttribute("aura") && (entity is not EntityPlayer || runtime.Disabled))
             runtime.Restore(entity, false);
@@ -86,6 +89,7 @@ public sealed partial class AuraSystem : ModSystem
     {
         if (player.Entity is {} entity)
         {
+            runtime.CombatDeath(entity,cause);
             if (equipment.TryGetValue(entity, out var gear)) gear.Suspend(true);
             areas?.Exit(entity);
             runtime.DispelOnDeath(entity);
@@ -157,12 +161,15 @@ public sealed partial class AuraSystem : ModSystem
         foreach (var gear in equipment.Values) gear.Dispose();
         equipment.Clear();
         propertyClient?.Dispose();
+        visibilityClient?.Dispose();
         gameHooks?.Dispose();
         vision?.Dispose();
         vision = null;
         hud?.Dispose();
         hud = null;
         pendingHud.Clear();
+        pendingBlocks.Clear();
+        blockModels.Clear();
         if (server == null) return;
         var events = server.Event;
         if (callback is long id) events.UnregisterCallback(id);

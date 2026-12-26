@@ -16,11 +16,16 @@ def pack(folder=root/"dist"):
         z.write(base/'modinfo.json','modinfo.json')
         z.write(base/'bin/Release/net10.0/AuraTestProvider.dll','AuraTestProvider.dll')
         z.write(root/'LICENSE','LICENSE')
-        for path in sorted((base/'assets').rglob('*.json')):
-            json.loads(path.read_text())
+        for path in sorted((base/'assets').rglob('*')):
+            if path.suffix not in {'.json','.vsh','.fsh'}: continue
+            if path.suffix=='.json': json.loads(path.read_text())
             z.write(path,path.relative_to(base).as_posix())
     with zipfile.ZipFile(output) as z:
         assert z.testzip() is None and [s for s in z.namelist() if s.endswith('.dll')]==['AuraTestProvider.dll']
+        for ext in (".vsh",".fsh"):
+            shader="assets/auratestprovider/shaders/ripple"+ext
+            if z.read(shader)!=(base/shader).read_bytes():
+                raise ValueError(f"Incorrect test shader in archive: {shader}")
     print(output)
 
 def kit(folder=root/"dist"):

@@ -16,10 +16,11 @@ internal sealed class ServerSettings
     public bool WatchedAttributeIncludeNonPlayers { get => watchedNonPlayers ?? false; set => watchedNonPlayers = value; }
     public int WatchedAttributeThreshold { get => threshold ?? 5; set => threshold = Math.Clamp(value, 0, 1000); }
     public int WatchedAttributeReportInterval { get => reportInterval ?? 60; set => reportInterval = Math.Clamp(value, 1, 3600); }
-    private int? range;
+    private int? range, reactionDepth;
+    public int MaxReactionDepth { get => reactionDepth ?? 8; set => reactionDepth = Math.Clamp(value,1,32); }
     public int NearbyRange { get => range ?? 50; set => range = Math.Clamp(value,1,256); }
     internal bool NeedsDefaults => watchedDiagnostics == null || watchedNonPlayers == null || threshold == null || reportInterval == null ||
-        deferredRoots == null || deferExternal == null || range == null || velocityFallDamage == null || climbing == null || exclusions == null || stepping == null || actionSpeed == null || properties == null || testing == null || timing == null || detailed == null || patches == null;
+        reactionDepth == null || deferredRoots == null || deferExternal == null || range == null || velocityFallDamage == null || climbing == null || exclusions == null || stepping == null || actionSpeed == null || properties == null || testing == null || timing == null || detailed == null || patches == null;
     public bool EnableVelocityFallDamage { get => velocityFallDamage ?? true; set => velocityFallDamage = value; }
     public bool EnableClimbingEffects { get => climbing ?? true; set => climbing = value; }
     public string WallClimbingExclusions { get => exclusions ?? WallFilter.Defaults; set => exclusions = value; }
@@ -67,6 +68,7 @@ public sealed partial class AuraSystem
         if (nearbyRange != settings.NearbyRange)
             foreach (var player in online) QueueHud(player);
         nearbyRange = settings.NearbyRange;
+        runtime.MaxReactionDepth = settings.MaxReactionDepth;
         if (settings.EnablePatchDiagnostics) GameHooks.Patches.LogInstalled(message => server.Logger.Notification(message));
         testingEnabled = settings.EnableTestingCommands;
         runtime.DetailedReports = settings.EnableDetailedApplicationReports;

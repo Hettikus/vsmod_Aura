@@ -48,6 +48,7 @@ public sealed partial class AuraSystem
         hud = new StatusHud(api);
         long offset = 0;
         gameHooks = new(null, () => offset + (hud?.Elapsed ?? 0), new(message => api.Logger.Error(message))) { Hud = hud, TooltipSettings = () => hud?.Config };
+        visibilityClient = new PlayerVisibilityClient(api);
         vision = new VisionRenderer(api);
         api.Network.RegisterChannel(Channel).RegisterMessageType<HudSnapshot>().RegisterMessageType<CastPacket>()
             .SetMessageHandler<CastPacket>(packet => api.Event.EnqueueMainThreadTask(() => hud?.Receive(packet), "aura-cast"))

@@ -16,12 +16,12 @@ internal sealed class Deflect : IAuraOperation
 }
 
 internal sealed record HitRule(string Attack, float Chance, Period? Cooldown, int? Charges, int Priority,
-    float Minimum, float Maximum, List<EnumDamageType>? Types)
+    float Minimum, float Maximum, List<EnumDamageType>? Types, GenerationRange? Generation=null)
 {
-    internal static HitRule Read(JToken trigger, JToken? charges)
+    internal static HitRule Read(JToken trigger, JToken? charges, bool reaction = false)
     {
-        if (trigger is not JObject obj || obj.Properties().Any(p => p.Name is not
-            ("type" or "attackType" or "chance" or "cooldown" or "priority" or "minimumDamage" or "maximumDamage" or "damageTypes")))
+        if (trigger is not JObject obj || !reaction && obj.Properties().Any(p => p.Name is not
+            ("type" or "attackType" or "chance" or "cooldown" or "priority" or "minimumDamage" or "maximumDamage" or "damageTypes" or "minGeneration" or "maxGeneration")))
             throw AuraValidationException.At(trigger,"Supported onHitReceived fields");
         string attack = (string?)obj["attackType"] ?? "any";
         float Number(string key, float fallback) => obj[key] is {} token ? Definition.Number(token) : fallback;
@@ -37,7 +37,7 @@ internal sealed record HitRule(string Attack, float Chance, Period? Cooldown, in
         var types = obj["damageTypes"] is JArray names ? DamageModifier.ParseTypes(names) : null;
         if (types?.Contains(EnumDamageType.Heal) == true) throw new ArgumentException("Healing is not an attack");
         return new(attack, chance, obj["cooldown"] is {} cd ? Definition.ReadPeriod(cd) : null,
-            (int?)charges, (int?)obj["priority"] ?? 0, min, max, types);
+            (int?)charges, (int?)obj["priority"] ?? 0, min, max, types, GenerationRange.Read(obj));
     }
 
     internal bool Matches(bool projectile, float damage, EnumDamageType type) =>
@@ -52,21 +52,60 @@ internal sealed class HitBudget
     internal int Spent;
     internal long Until;
     internal long Interval;
+    private HitBudget[] others = [];
+    internal HitBudget At(int index) => index == 0 ? this : others[index - 1];
+    internal long LastDeadline => others.Length == 0 ? Until : Math.Max(Until,others.Max(b => b.Until));
+    internal void Shift(long anchor, long elapsed)
+    {
+        if (Until > anchor) Until = checked(Until + elapsed);
+        foreach (var b in others) b.Shift(anchor, elapsed);
+    }
+    internal static void ShiftSaved(ITreeAttribute row, long anchor, long elapsed)
+    {
+        if (row.GetLong("cooldownUntil") > anchor)
+            row.SetLong("cooldownUntil", checked(row.GetLong("cooldownUntil") + elapsed));
+        if (row.GetTreeAttribute("reactions") is {} extra)
+            foreach (var (_,child) in extra)
+                if (child is ITreeAttribute slot) ShiftSaved(slot,anchor,elapsed);
+    }
+    internal void Carry(HitBudget old, Definition previous, Definition next)
+    {
+        Spent = old.Spent;
+        for (int i = 0; i <= Math.Min(others.Length,old.others.Length); i++)
+        {
+            At(i).Until = old.At(i).Until;
+            if (previous.Rule(i).Cooldown == next.Rule(i).Cooldown) At(i).Interval = old.At(i).Interval;
+        }
+    }
     internal static ITreeAttribute? ItemRow(StorageLink? link) => link is { Wearer: true } ?
         link.Owner.GetTreeAttribute(EffectStorage.Key)?.GetTreeAttribute("effects")?.GetTreeAttribute(link.Id) : null;
 
     internal static HitBudget? Load(Definition def, ITreeAttribute? row, StorageLink? link, Func<Calendar> calendar)
     {
-        if (def.Hit == null) return null;
+        if (def.RuleCount == 0) return null;
         if (link?.Wearer == true) row = ItemRow(link)?.GetTreeAttribute(ChildKey(link.Child));
-        return new() {
-            Spent = row?.GetInt("spent") ?? 0, Until = row?.GetLong("cooldownUntil") ?? 0,
-            Interval = row?.TryGetLong("cooldownMs") ?? def.Hit.Cooldown?.Resolve(calendar()) ?? 0
+        HitBudget Read(int index, ITreeAttribute? data) => new() {
+            Spent = data?.GetInt("spent") ?? 0, Until = data?.GetLong("cooldownUntil") ?? 0,
+            Interval = data?.TryGetLong("cooldownMs") ?? def.Rule(index).Cooldown?.Resolve(calendar()) ?? 0
         };
+        var first = Read(0,row);
+        if (def.RuleCount > 1)
+        {
+            first.others = new HitBudget[def.RuleCount - 1];
+            for (int i=1;i<def.RuleCount;i++)
+                first.others[i-1] = Read(i,row?.GetTreeAttribute("reactions")?.GetTreeAttribute(ChildKey(i)));
+        }
+        return first;
     }
 
     internal void Write(ITreeAttribute row)
     {
+        if (others.Length > 0)
+        {
+            var slots = new TreeAttribute();
+            for (int i=0;i<others.Length;i++) others[i].Write(slots.GetOrAddTreeAttribute(ChildKey(i+1)));
+            row["reactions"] = slots;
+        }
         row.SetInt("spent", Spent);
         row.SetLong("cooldownUntil", Until);
         row.SetLong("cooldownMs", Interval);
@@ -78,7 +117,7 @@ internal sealed class IncomingHit(Effects runtime, Entity host, DamageSource sou
 {
     [ThreadStatic] private static IncomingHit? current;
     internal ItemStack? Armor;
-    internal bool GearImmune, PersonalImmune;
+    internal bool GearImmune, PersonalImmune, Deflected;
 
     internal static void Patch(Harmony harmony) =>
         harmony.Patch(AccessTools.DeclaredMethod(typeof(EntityBehaviorHealth), "ApplyOnDamageDelegates"),
@@ -94,18 +133,24 @@ internal sealed class IncomingHit(Effects runtime, Entity host, DamageSource sou
 
     private static void Restore(IncomingHit? __state) => current = __state;
 
-    private static void Finish(ref float __1, IncomingHit? __state)
+    private static void Finish(EntityBehaviorHealth __instance, DamageSource __0, ref float __1, IncomingHit? __state)
     {
         var hit = current;
         current = __state;
+        if (__1 > 0 && !(__0.Type == EnumDamageType.Heal && __0.Source == EnumDamageSource.Revive))
+            __1 = DamageReduction.Adjust(__instance.entity, __0.Type, __1);
         if (__1 > 0 && hit != null && hit.Resolve()) __1 = 0;
+        CombatFrame.ResolvedDamage(__0,__1,hit?.Deflected == true);
     }
 
     internal static void Wear(ItemSlot slot)
     {
-        if (current != null && slot is ItemSlotCharacter { Type: EnumCharacterDressType.ArmorHead
+        if (slot is ItemSlotCharacter { Type: EnumCharacterDressType.ArmorHead
             or EnumCharacterDressType.ArmorBody or EnumCharacterDressType.ArmorLegs })
-            current.Armor = slot.Itemstack;
+        {
+            if (current != null) current.Armor = slot.Itemstack;
+            CombatFrame.Wear(slot);
+        }
     }
 
     internal static bool Defer(Entity target, DamageSource damage, bool equipment) =>
@@ -129,7 +174,7 @@ internal sealed class IncomingHit(Effects runtime, Entity host, DamageSource sou
                 if (Armor == null || !ReferenceEquals(e.Link.Stack, Armor)) continue;
             }
             else if (PersonalImmune) return true;
-            if (runtime.Attempt(e)) return true;
+            if (runtime.Attempt(e)) return Deflected = true;
         }
         return PersonalImmune;
     }
@@ -162,7 +207,9 @@ internal sealed partial class Effects
         List<Effect>? list = null;
         foreach (var e in ordered)
             if (e.Definition.Hit is {} rule && e.Count > 0 && e.PausedAt == null && !e.Expired(now) &&
-                e.Budget!.Until <= now && rule.Matches(projectile, damage, source.Type))
+                e.Budget!.Until <= now && rule.Matches(projectile, damage, source.Type) &&
+                (rule.Generation is not {} range || source.GetCauseEntity() is {} other && other!=host &&
+                    other is not IProjectile && range.Matches(other)))
                 (list ??= []).Add(e);
         return list == null ? null : new(this, host, source, list);
     }
@@ -183,17 +230,20 @@ internal sealed partial class Effects
         return true;
     }
 
-    internal bool Attempt(Effect e)
+    internal bool Attempt(Effect e, Reaction? reaction = null, bool transition = false)
     {
         long now = Time;
-        if (!Present(e) || e.Count <= 0 || e.Expired(now) || e.PausedAt != null || e.ChargesLeft <= 0 ||
-            e.Budget is not {} budget || budget.Until > now) return false;
-        float chance = e.Definition.Hit!.Chance;
+        if (!Present(e) || (!transition && e.Count <= 0) || e.Expired(now) || e.PausedAt != null || e.ChargesLeft <= 0 ||
+            e.Budget is not {} budget) return false;
+        int index = reaction == null ? 0 : reaction.Index + (e.Definition.Hit == null ? 0 : 1);
+        var slot = budget.At(index);
+        if (slot.Until > now) return false;
+        float chance = e.Definition.Rule(index).Chance;
         bool success = chance >= 1 || (chance > 0 && Random.Shared.NextDouble() < chance);
         if (e.ChargesLeft != null) budget.Spent++;
-        budget.Until = now + Math.Min(long.MaxValue - now, budget.Interval);
+        slot.Until = now + Math.Min(long.MaxValue - now, slot.Interval);
         var link = e.Link;
-        bool changed = e.ChargesLeft != null || budget.Interval > 0;
+        bool changed = e.ChargesLeft != null || slot.Interval > 0;
         var row = changed ? HitBudget.ItemRow(link) : null;
         if (row != null) budget.Write(row.GetOrAddTreeAttribute(HitBudget.ChildKey(link!.Child)));
         var change = new EffectChange(e.Host, success ? "triggered" : "attempted", e.Snapshot(now));

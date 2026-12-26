@@ -62,7 +62,16 @@ internal static class HitTests
             return block ? 0 : amount / 2;
         };
         check(player.Hp.Hit(arrow)==0 && Status().RemainingCharges==5,"fully blocked damage spends nothing");
+        var flat = Sample("damage-reduction");
+        flat["operations"]![0]!["value"] = -2;
+        runtime.Apply(player,Build(flat),"weak-flat",1,false);
+        check(player.Hp.Hit(arrow)==0 && StatusForCatch()==5,"flat vulnerability cannot restore shielded damage");
+        runtime.Remove(player,"weak-flat");
         block = false;
+        int? StatusForCatch() => runtime.List(player,true).Single(s => s.Code==(string)spec["code"]!).RemainingCharges;
+        runtime.Apply(player,Build(Sample("damage-reduction")),"flat",1,false);
+        check(player.Hp.Hit(arrow)==0 && StatusForCatch()==5,"flat reduction after armor prevents deflection cost");
+        runtime.Remove(player,"flat");
         check(player.Hp.Hit(arrow)==0 && Status().RemainingCharges==4 && events.Last().Reason=="triggered","post-armor deflect uses pre-armor minimum");
         check(player.Hp.Hit(arrow)==2 && Status().RemainingCharges==4 && runtime.Schedule.First==null,"cooldown needs no wakeup");
         var hud = runtime.ClientSnapshot(player).Items.Single();

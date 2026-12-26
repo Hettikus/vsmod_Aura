@@ -11,6 +11,8 @@ namespace Aura;
 internal sealed partial class StatusHud : HudElement
 {
     private const string FileName = "aura-hud.json";
+    private readonly FullscreenShaders fullscreen;
+    private readonly HighlightRenderer highlights;
     private readonly string path = Path.Combine(GamePaths.ModConfig, FileName);
     private DateTime lastWrite;
     private HudConfig config = new();
@@ -30,8 +32,15 @@ internal sealed partial class StatusHud : HudElement
 
     public StatusHud(ICoreClientAPI api) : base(api)
     {
+        fullscreen=new(api);
+        api.Event.ReloadShader+=fullscreen.Reload;
+        shaderStart=new(BeginShaders);
+        api.Event.RegisterRenderer(shaderStart,EnumRenderStage.Before,"aura-shader-controls");
         worldRenderer=new(()=>api.ElapsedMilliseconds,()=>api.IsGamePaused,UpdateWorld);
         api.Event.RegisterRenderer(worldRenderer,WorldPresentationRenderer.Stage,"aura-world-effects");
+        highlights=new(api,this);
+        api.Event.ReloadShader+=highlights.Reload;
+        api.Event.RegisterRenderer(highlights,EnumRenderStage.AfterOIT,"aura-creature-highlights");
         WatchVisuals();
         ReadConfig();
         api.Event.LevelFinalize += Open;
@@ -49,6 +58,7 @@ internal sealed partial class StatusHud : HudElement
     {
         worldRenderer.Start();
         tools.Load(capi);
+        RefreshBlocks();
         TryOpen(false);
     }
 
@@ -78,6 +88,7 @@ internal sealed partial class StatusHud : HudElement
                 bool changed = false;
                 var defaults=JObject.FromObject(next);
                 foreach (string key in new[]{nameof(HudConfig.ShowEffectNotifications),nameof(HudConfig.EnableContinuousEffects),
+                    nameof(HudConfig.ShowEntityHighlights),nameof(HudConfig.MaxHighlightedEntities),
                     nameof(HudConfig.UseGameTime),nameof(HudConfig.ShowItemTooltips),nameof(HudConfig.ShowScreenEffects),
                     nameof(HudConfig.ShowCastParticles),nameof(HudConfig.SoundVolume),nameof(HudConfig.ContinuousParticleBudget),nameof(HudConfig.ParticleLodStart)})
                     if (!raw.TryGetValue(key,StringComparison.OrdinalIgnoreCase,out _))
@@ -88,7 +99,9 @@ internal sealed partial class StatusHud : HudElement
                 if (changed) capi.StoreModConfig(raw, FileName);
             }
             ClearHover();
+            bool toggle = config.EnableContinuousEffects != next.EnableContinuousEffects;
             config = next;
+            if (toggle) RefreshBlocks();
             dirty = true;
         }
         catch (Exception ex) { capi.Logger.Warning("[Aura] Cannot read {0}: {1}", FileName, ex.Message); }
@@ -277,7 +290,11 @@ internal sealed partial class StatusHud : HudElement
         regions.Clear();
         icons.Clear();
         appearances.Clear();
-        if (!disposed && worldRenderer.Ready) tools.Load(capi);
+        if (!disposed && worldRenderer.Ready)
+        {
+            tools.Load(capi);
+            RefreshBlocks(reload:true);
+        }
         foreach (var mask in masks.Values) mask.Dispose();
         masks.Clear();
         dirty = true;
@@ -286,6 +303,10 @@ internal sealed partial class StatusHud : HudElement
     private void Leave()
     {
         worldRenderer.Dispose();
+        worldUniforms.Restore();
+        shaderTimeline.Clear();
+        fullscreen.Reload();
+        highlights.Dispose();
         if (IsOpened()) TryClose();
         items = [];
         receivedBaseline = false;
@@ -303,10 +324,14 @@ internal sealed partial class StatusHud : HudElement
     {
         if (disposed) return;
         disposed = true;
+        capi.Event.ReloadShader-=fullscreen.Reload;
+        capi.Event.ReloadShader-=highlights.Reload;
+        capi.Event.UnregisterRenderer(highlights,EnumRenderStage.AfterOIT);
         capi.Event.LevelFinalize -= Open;
         capi.Event.LeaveWorld -= Leave;
         capi.Event.ReloadTextures -= Invalidate;
         capi.Event.UnregisterEventBusListener(OnSettings);
+        capi.Event.UnregisterRenderer(shaderStart,EnumRenderStage.Before);
         capi.Event.UnregisterRenderer(worldRenderer,WorldPresentationRenderer.Stage);
         UnwatchVisuals();
         Leave();

@@ -22,8 +22,8 @@ internal static class ImmTests
         var groups = new Dictionary<string,string[]>
         {
             ["hud"] = ["UseGameTime","Filters.Buffs","Filters.Debuffs","ShowEffectNotifications","ShowItemTooltips"],
-            ["visuals"] = ["ShowScreenEffects","ShowCastParticles","EnableContinuousEffects","ContinuousParticleBudget","ParticleLodStart","SoundVolume"],
-            ["server"] = ["EnablePollingEffects","DeferredWatchedAttributes","DeferExternalNotifications","NearbyRange","EnableEntityPropertyEffects"],
+            ["visuals"] = ["ShowScreenEffects","ShowCastParticles","EnableContinuousEffects","ShowEntityHighlights","MaxHighlightedEntities","ContinuousParticleBudget","ParticleLodStart","SoundVolume"],
+            ["server"] = ["EnablePollingEffects","DeferredWatchedAttributes","DeferExternalNotifications","NearbyRange","MaxReactionDepth","EnableEntityPropertyEffects"],
             ["movement"] = ["EnableSteppingEffects","EnableClimbingEffects","WallClimbingExclusions","EnableVelocityFallDamage","EnableActionSpeedEffects"],
             ["debug-section"] = ["EnableTestingCommands","EnableDetailedApplicationReports","EnablePatchDiagnostics","EnableTimingDiagnostics",
                 "EnableWatchedAttributeDiagnostics","WatchedAttributeIncludeNonPlayers","WatchedAttributeThreshold","WatchedAttributeReportInterval"]

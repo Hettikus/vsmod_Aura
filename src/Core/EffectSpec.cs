@@ -11,6 +11,7 @@ public sealed class EffectSpec
     public string Json { get; }
     private string? preview;
     internal string Preview => preview ??= ItemTooltips.Preview(ToJson());
+    internal bool IsBlock { get; }
     internal ActiveLayer[] Continuous { get; }
     internal CastVisuals? TriggerVisuals { get; }
     internal CastVisuals? Visuals { get; }
@@ -30,6 +31,9 @@ public sealed class EffectSpec
                 throw AuraValidationException.ForField(data, "dispellable", "A boolean");
             Dispellable = (bool?)data["dispellable"];
             PersistThroughDeath = (bool?)data["persistThroughDeath"] ?? false;
+            if (data["target"] != null && (string?)data["target"] != "block")
+                throw AuraValidationException.ForField(data, "target", "Omit target or use block");
+            IsBlock = data["target"] != null;
             Code = data["code"]!.ToString();
             data = (JObject)Canonical(data);
             Visuals = CastVisuals.Read(data["presentation"]);
@@ -108,8 +112,8 @@ internal sealed partial class Catalog
     private Definition CompileCore(EffectSpec spec, bool itemSnapshot, JObject data)
     {
         foreach (var field in data.Properties())
-            if (field.Name is not ("code" or "tags" or "icon" or "iconUV" or "activation" or "wearerEffects" or "duration" or "trigger" or "operations"
-                or "charges" or "presentation" or "conditions" or "dispellable" or "persistThroughDeath" or "stacking" or "overflow" or "comparisonValue" or "excludedTargetTags" or "excludedHostTags"))
+            if (field.Name is not ("code" or "target" or "tags" or "icon" or "iconUV" or "activation" or "wearerEffects" or "duration" or "trigger" or "operations"
+                or "reactions" or "charges" or "presentation" or "conditions" or "dispellable" or "persistThroughDeath" or "stacking" or "overflow" or "comparisonValue" or "excludedTargetTags" or "excludedHostTags"))
                 throw AuraValidationException.At(field.Value, "A supported specification field");
         EffectSpec[] wearer = [];
         if (data["wearerEffects"] is {} token)
@@ -129,17 +133,38 @@ internal sealed partial class Catalog
                     var child = wearer[i] = new EffectSpec((JObject)childData.DeepClone());
                     if (itemSnapshot) continue;
                     var grant = Compile(child);
-                    if (grant.IsItem || grant.Wear != null || grant.Lifetime != null ||
+                    if (grant.StoredModifier || grant.Wear != null || grant.Lifetime != null ||
                         Definition.IsInstant(grant.Operations[0]) || grant.HostExclusions.Length != 0)
                         throw AuraValidationException.At(child.ToJson(), "A permanent entity wearer effect without host exclusions").Context(child.Code);
                 }
                 catch (AuraValidationException ex) { throw ex.Context(prefix: list[i].Path); }
             }
         }
+        bool block = spec.IsBlock;
+        if (!block && spec.Continuous.Any(layer => layer.Block))
+            throw AuraValidationException.ForField(data, "target", "Block layers require target block");
+        if (block)
+        {
+            if (spec.Continuous.Any(layer => !layer.Block) || spec.Visuals != null || spec.TriggerVisuals != null)
+                throw AuraValidationException.ForField(data, "presentation", "Only block layers in whileActive");
+            foreach (var field in data.Properties())
+                if (field.Name is not ("code" or "target" or "tags" or "duration" or "trigger" or "presentation" or
+                    "operations" or "stacking" or "overflow" or "excludedHostTags" or "excludedTargetTags"))
+                    throw AuraValidationException.At(field.Value, "Unsupported setting for a block effect");
+            if (data["operations"] is JArray { Count: 0 })
+                throw AuraValidationException.ForField(data, "operations", "Omit operations or supply emitLight");
+            if (spec.Continuous.Length == 0 && data["operations"] is not JArray { Count: > 0 })
+                throw AuraValidationException.ForField(data, "presentation", "Supply a block layer or emitLight operation");
+        }
         var ops = data["operations"] as JArray;
+        bool presentationOnly = !block && wearer.Length == 0 && spec.Continuous.Length > 0 &&
+            ops is not { Count: > 0 } && data["reactions"] == null;
+        if (presentationOnly && ((string?)(data["duration"] as JObject)?["type"] is not ("permanent" or "time") ||
+            data["trigger"] is JObject triggerData && (string?)triggerData["type"] != "whileEnabled"))
+            throw AuraValidationException.ForField(data,"duration","Presentation-only effects require time or permanent duration and whileEnabled");
         if (ops?.FirstOrDefault(o => o is not JObject) is {} invalid)
             throw AuraValidationException.At(invalid, "An operation object");
-        if (data["operations"] is not (null or JArray) || wearer.Length == 0 && ops is not { Count: > 0 })
+        if (data["operations"] is not (null or JArray) || !presentationOnly && !block && wearer.Length == 0 && data["reactions"] == null && ops is not { Count: > 0 })
             throw AuraValidationException.ForField(data, "operations", "Expected an operations array or wearerEffects");
         ops ??= new JArray();
         if (data["stacking"] is not (null or JObject)) throw AuraValidationException.ForField(data, "stacking", "Expected stacking dictionary");
@@ -173,14 +198,18 @@ internal sealed partial class Catalog
         var trigger = data["trigger"];
         if (trigger != null && (trigger is not JObject || trigger["type"]?.Type != JTokenType.String))
             throw AuraValidationException.At(trigger, "A trigger object with a string type");
-        if (trigger is JObject t && (string?)t["type"] != "onHitReceived")
+        bool primary = !instant && trigger != null && (string?)trigger["type"] is not ("whileEnabled" or "interval" or "onHitReceived");
+        if (!primary && trigger is JObject t && (string?)t["type"] != "onHitReceived")
             foreach (var field in t.Properties())
                 if (field.Name != "type" && ((string?)t["type"] != "interval" || field.Name is not ("value" or "unit" or "missedExecution")))
                     throw AuraValidationException.At(field.Value, "A field supported by this trigger");
         string? kind = trigger == null ? instant ? "onApply" : "whileEnabled" : (string?)trigger["type"];
+        if (block && (kind != "whileEnabled" || instant || (string?)duration?["type"] == "durability"))
+            throw AuraValidationException.ForField(data, "duration", "Block visuals require permanent or time duration and whileEnabled");
         Period? interval = kind switch
         {
             "whileEnabled" or "onHitReceived" when !instant => null,
+            _ when primary => null,
             "onApply" when instant => null,
             "interval" when !instant && ((string?)trigger!["missedExecution"] ?? "skip") == "skip"
                 => Definition.ReadPeriod(trigger),
@@ -192,20 +221,28 @@ internal sealed partial class Catalog
             "time" => Definition.ReadPeriod(duration),
             _ => throw AuraValidationException.ForField(duration!, "type", "instant, permanent, time or durability")
         };
-        var operations = ops.Cast<JObject>().Select(settings =>
+        var reactions = !primary && data["reactions"] == null ? Array.Empty<Reaction>() : ReadReactions(data,primary,instant);
+        bool marker = presentationOnly || primary || reactions.Length > 0 && ops.Count == 0;
+        if (marker && (interval.HasValue || wearer.Length > 0))
+            throw AuraValidationException.ForField(data,"operations","Reactions require a lasting entity or wearer child");
+        IAuraOperation[] operations = marker ? [new ReactionMarker()] : ops.Cast<JObject>().Select(settings =>
         {
             string? type = settings["type"]?.Type == JTokenType.String ? (string?)settings["type"] : null;
             try
             {
+                if (block && type != "aura:emitLight")
+                    throw AuraValidationException.ForField(settings, "type", "Block effects support emitLight only");
                 if (type == null || !factories.TryGetValue(type, out var factory))
                     throw AuraValidationException.ForField(settings, "type", "A registered operation type");
                 var operation = factory();
                 if (interval.HasValue && operation is ModifyHealth or ModifyHealthPercent)
                     operation = new HealthPulse((IInstantOperation)operation);
                 if (settings["scaling"] != null && type.StartsWith("aura:", StringComparison.Ordinal) &&
-                    operation is not (ModifyStat or ModifyItemStat or ModifyEntityProperty or ActionSpeed or MovementModifier))
+                    operation is not (ModifyStat or ModifyItemStat or ModifyEntityProperty or ScaledMultiplier or MovementModifier))
                     throw AuraValidationException.ForField(settings, "scaling", "An operation supporting scaling");
-                operation.Configure(settings, interval.HasValue);
+                if (block && operation is EmitLight light) light.ConfigureBlock(settings);
+                else operation.Configure(settings, interval.HasValue);
+                if (operation is HidePlayerShape hide) ResolveParts(hide, settings);
                 return operation;
             }
             catch (Exception ex) when (AuraValidationException.IsInput(ex))
@@ -221,26 +258,28 @@ internal sealed partial class Catalog
                     "A lasting operation or an instant duration").Context(operation: (string?)ops[i]["type"]);
         var hit = kind == "onHitReceived" ? HitRule.Read(trigger!, data["charges"]) : null;
         if (hit != null ? operations is not [Deflect] :
-            operations.Any(o => o is Deflect) || data["charges"] != null || spec.TriggerVisuals != null)
+            operations.Any(o => o is Deflect) || reactions.Length == 0 && (data["charges"] != null || spec.TriggerVisuals != null))
             throw AuraValidationException.ForField(data, hit == null && data["charges"] != null ? "charges" :
                 hit == null && spec.TriggerVisuals != null ? "presentation" : "operations",
-                "onHitReceived requires exactly one deflect operation. Only hit effects support charges and onTrigger");
+                "onHitReceived requires exactly one deflect operation. Charges and onTrigger require reactions or deflection");
         var wear = (string?)duration?["type"] == "durability" ? WearDuration.Read(duration!) : null;
         if (operations.Any(o => o is IItemOperation) && operations.Any(o => o is not IItemOperation))
             throw AuraValidationException.ForField(data, "operations", "Use separate item and entity specifications");
-        bool item = operations.Length == 0 || operations[0] is IItemOperation;
-        if (wearer.Length > 0 && (!item || interval != null))
+        bool stored = block || operations.Length == 0 || operations[0] is IItemOperation;
+        if (stored && reactions.Length > 0)
+            throw AuraValidationException.ForField(data,"reactions","Place reactions inside wearerEffects");
+        if (wearer.Length > 0 && (!stored || interval != null))
             throw AuraValidationException.ForField(data, "wearerEffects", "wearerEffects require a lasting item parent without an interval");
         if (data["activation"] != null && wearer.Length == 0)
             throw AuraValidationException.ForField(data, "activation", "activation belongs on an item with wearerEffects");
         if (data["overflow"] is { Type: not JTokenType.String } badPolicy)
             throw AuraValidationException.At(badPolicy, "A stacking overflow policy");
         string? policy = (string?)data["overflow"];
-        if (spec.Continuous.Length>0 && (instant || spec.Continuous.Any(l => (l.Tool!=null || l.Visual is ItemAppearance)!=item)))
+        if (spec.Continuous.Length>0 && (instant || spec.Continuous.Any(l => (l.Tool!=null || l.Visual is ItemAppearance)!=stored)))
             throw AuraValidationException.ForField(data, "presentation", "Active layers require a lasting effect and matching entity or item attachment");
-        if (item && spec.Visuals != null) throw AuraValidationException.ForField(data, "presentation", "Cast visuals require an entity recipient");
-        if (item && policy is not (null or "suppress"))
-            throw AuraValidationException.ForField(data, "overflow", "Stored item modifiers support suppress overflow");
+        if (stored && spec.Visuals != null) throw AuraValidationException.ForField(data, "presentation", "Cast visuals require an entity recipient");
+        if (stored && policy is not (null or "suppress"))
+            throw AuraValidationException.ForField(data, "overflow", "Stored modifiers support suppress overflow");
         if (policy != null && policy is not ("refresh" or "replaceOldest" or "replaceNewest" or
             "replaceWeakest" or "replaceShortest" or "reject" or "suppress"))
             throw AuraValidationException.ForField(data, "overflow", "refresh, replaceOldest, replaceNewest, replaceWeakest, replaceShortest, reject or suppress");
@@ -253,14 +292,29 @@ internal sealed partial class Catalog
             permissions.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new StackRule(p.Key, p.Value,
                 policy is null or "refresh" ? "replaceOldest" : policy)).ToArray(), rating);
         var conditions = Condition.Read(data["conditions"], operations);
+        var statScales = operations.Select(Scaling.Of).Where(s => s?.Source == "stat").Select(s => s!.Input).ToArray();
+        var statKeys = conditions.SelectMany(c => c.StatKeys).Concat(statScales.SelectMany(s => s.StatKeys)).Distinct().ToArray();
+        // Only effects with both inputs and outputs can close a stat dependency loop.
+        string[] outputs = statKeys.Length == 0 ? [] : operations.Select(op => op switch
+        {
+            ModifyStat stat => stat.Stat,
+            ModifyMaxHealth => "maxhealthExtraPoints",
+            _ => null
+        }).OfType<string>().Distinct().ToArray();
+        foreach (string output in outputs)
+            if (statKeys.Contains(output))
+                throw AuraValidationException.ForField(data, "operations", $"Cannot read and modify the same stat '{output}'");
         var conditionKeys = conditions.SelectMany(c => c.ExternalKeys).Distinct().ToArray();
         var scaleKeys = operations.SelectMany(op => Scaling.Of(op)?.Input.ExternalKeys ?? []).Distinct().ToArray();
         return new(spec, Definition.TagsOf(data["tags"]), Definition.TagsOf(data["excludedTargetTags"]),
             Definition.TagsOf(data["excludedHostTags"]), (string?)data["icon"], lifetime, interval, operations, rules)
         {
             PatchFailure = GameHooks.Patches.Blocker(data),
+            Reactions = reactions, LifecycleRules = reactions.Length < 2 ? reactions :
+                reactions.OrderByDescending(r => r.Filter.Priority).ToArray(),
             Activation = Activation.Read(data["activation"]), Hit = hit, WearerEffects = wearer, IconUV = IconRegion.Read(data), Wear = wear, Conditions = conditions,
             Environmental = conditions.Any(c => c.Environmental), AltitudeCondition = conditions.Any(c => c.UsesAltitude),
+            StatKeys = statKeys, StatScales = statScales, StatOutputs = outputs,
             ExternalConditions = conditionKeys, ExternalScaling = scaleKeys,
             ExternalKeys = conditionKeys.Union(scaleKeys).ToArray()
         };

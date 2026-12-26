@@ -1,0 +1,4 @@
+{
+  "code": "example:drop-aggro",
+  "operations": [{ "type": "aura:dropAggro", "radius": 20 }]
+}

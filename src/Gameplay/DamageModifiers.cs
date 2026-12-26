@@ -65,15 +65,23 @@ internal sealed class DamageModifier : Protection
         return factor;
     }
 
-    internal static EnumDamageType LeastResisted(Entity host, EnumDamageType[] candidates)
+    internal static EnumDamageType LeastResisted(Entity host, EnumDamageType[] candidates, float? amount = null)
     {
         if (candidates is not { Length: > 0 }) throw new ArgumentException("Supply at least one damage type", nameof(candidates));
+        if (amount is float n && (!float.IsFinite(n) || n < 0)) throw new ArgumentOutOfRangeException(nameof(amount));
+        double Score(EnumDamageType type)
+        {
+            double multiplier = Multiplier(host, type);
+            if (amount is not float incoming) return multiplier;
+            float scaled = (float)Math.Min(float.MaxValue, incoming * multiplier);
+            return DamageReduction.Adjust(host, type, scaled);
+        }
         var best = candidates[0];
-        double highest = Multiplier(host, best);
+        double highest = Score(best);
         for (int i = 1; i < candidates.Length; i++)
         {
-            double factor = Multiplier(host, candidates[i]);
-            if (factor > highest) { highest = factor; best = candidates[i]; }
+            double score = Score(candidates[i]);
+            if (score > highest) { highest = score; best = candidates[i]; }
         }
         return best;
     }

@@ -22,6 +22,7 @@ internal sealed class ToolAnchor
     private float[] cumulative = [];
     private float[] scratch = [];
     private Vector3 center;
+    internal Vector3 Center => center;
     private static Vector3 Axis(string? code) => code switch {
         "east"=>Vector3.UnitX,"west"=>-Vector3.UnitX,"up"=>Vector3.UnitY,"down"=>-Vector3.UnitY,
         "south"=>Vector3.UnitZ,"north"=>-Vector3.UnitZ,_=>Vector3.Zero };
@@ -36,14 +37,15 @@ internal sealed class ToolAnchor
         var excluded = new HashSet<string>(StringComparer.Ordinal);
         if (map["excludeFaces"] is JArray skip) foreach (var f in skip) excluded.Add(f.ToString());
         if (point!=null && names.Count>0) throw new ArgumentException("Choose elements or a native point");
-        void Walk(ShapeElement[] elements,Matrix4x4 parent)
+        void Walk(ShapeElement[] elements,Matrix4x4 parent,string prefix)
         {
             foreach (var e in elements)
             {
                 var m=Matrix(e.GetLocalTransformMatrix(0))*parent;
                 if (point!=null && e.AttachmentPoints?.FirstOrDefault(a=>a.Code==point) is {} ap)
                     anchor.boxes.Add(new(Vector3.Transform(new Vector3((float)ap.PosX,(float)ap.PosY,(float)ap.PosZ)/16,m),default,default,default));
-                if (e.Name!=null && names.Remove(e.Name))
+                var path=prefix+e.Name;
+                if (e.Name!=null && (names.Remove(e.Name) | names.Remove(path)))
                 {
                     Vector3 Edge(Vector3 axis,int i) => Vector3.TransformNormal(axis*(float)((e.To![i]-e.From![i])/16),m);
                     var x=Edge(Vector3.UnitX,0);
@@ -64,10 +66,10 @@ internal sealed class ToolAnchor
                     Add(BlockFacing.UP,y,z,x); Add(BlockFacing.DOWN,default,x,z);
                     Add(BlockFacing.SOUTH,z,x,y); Add(BlockFacing.NORTH,default,y,x);
                 }
-                if (e.Children!=null) Walk(e.Children,m);
+                if (e.Children!=null) Walk(e.Children,m,path+"/");
             }
         }
-        Walk(shape.Elements,Matrix4x4.Identity);
+        Walk(shape.Elements,Matrix4x4.Identity,"");
         if (names.Count>0 || anchor.boxes.Count==0) throw new ArgumentException("Unknown shape element or attachment "+string.Join(",",names));
         foreach (var b in anchor.boxes) anchor.center+=b.Origin+(b.X+b.Y+b.Z)*.5f;
         anchor.center/=anchor.boxes.Count;

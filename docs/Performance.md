@@ -32,7 +32,7 @@ The unaffected attack getter allocated the same amount as vanilla on each target
 
 ## Running on another PC
 
-Extract the separate `aura-benchmarks-0.5.74.zip` into a writable directory. Keep the extracted directory structure intact. Use the .NET 10 SDK and Python 3.9 or newer. Extract the Vintage Story 1.22.8 and 1.23.0-pre.5 dedicated server packages into separate folders. Client installations also work with the same files. Each path below should contain `VintagestoryAPI.dll`, `Lib` and `Mods`. There is no need to start the game or install Aura in either copy.
+Extract the separate `aura-benchmarks-0.5.79.zip` into a writable directory. Keep the extracted directory structure intact. Use the .NET 10 SDK and Python 3.9 or newer. Extract the Vintage Story 1.22.8 and 1.23.0-pre.5 dedicated server packages into separate folders. Client installations also work with the same files. Each path below should contain `VintagestoryAPI.dll`, `Lib` and `Mods`. There is no need to start the game or install Aura in either copy.
 
 See [Windows tests](WindowsTests.md) for the separate functional test runner and log capture. Open PowerShell in the extracted folder on Windows and substitute the actual installation paths.
 
@@ -50,7 +50,7 @@ export VS_PRE5="/games/VS-1.23.0-pre.5"
 python3 benchmarks/run.py
 ```
 
-The prebuilt runner uses the same Aura DLL on both machines. For a quick check append `application` to the Python command. Omit it for the full run. Keep the combined `dist/benchmarks/aura-0.5.74.json` and `.md` reports. Record the CPU, RAM, operating system and power mode alongside each result. Compare medians across several idle runs and confirm the same DLL hash and case list. CPU timing has different resolution on Windows and Linux. A different machine gives a hardware comparison. Use the same PC and game version to assess a code change.
+The prebuilt runner uses the same Aura DLL on both machines. For a quick check append `application` to the Python command. Omit it for the full run. Keep the combined `dist/benchmarks/aura-0.5.79.json` and `.md` reports. Record the CPU, RAM, operating system and power mode alongside each result. Compare medians across several idle runs and confirm the same DLL hash and case list. CPU timing has different resolution on Windows and Linux. A different machine gives a hardware comparison. Use the same PC and game version to assess a code change.
 
 ## Building from source
 
@@ -58,6 +58,7 @@ From the Aura directory, run the following on an otherwise idle machine. Use the
 
 ```sh
 ./benchmark.sh
+./benchmark.sh reactions
 ./benchmark.sh application scaling
 ./benchmark.sh scheduler
 ./benchmark.sh single
@@ -67,10 +68,15 @@ From the Aura directory, run the following on an otherwise idle machine. Use the
 
 Set `VS_1228` and `VS_PRE5` to the two game directories if they are outside `.refs/1.22.8/vintagestory` and `.refs/pre5/vintagestory`. The script needs the .NET 10 SDK and Python 3. It builds once against 1.22.8, copies the required dependencies into isolated directories and starts one process per game version. It writes JSON and Markdown under `dist/benchmarks/`. Subsets have their own filenames. The JSON includes the SHA-256 of the tested Aura DLL. Save the reports before repeating a run on the same version.
 
+### Packaging without running benchmarks
+
+After the [release checks](Release.md), compile `benchmarks/Aura.Benchmarks.csproj` with `dotnet build` under both `-c Release` and `-c Profile` using the 1.22.8 reference directory. Run `python3 benchmarks/package.py`. The packager checks that the release DLL matches the packaged mod and functional test fixture. It excludes all game libraries.
+
 ## What the workloads measure
 
 | Suite | Unit of work and scope |
 |---|---|
+| `reactions` | [26 event cases](PerfOpt.md#event-reactions) covering vanilla and patched hit costs, event filters, charge and cooldown handling, nested healing and damage, coating use, condition transitions, expiry and 100 simultaneous attacks. |
 | `application` | Parse one JSON specification, compile a built-in or custom operation, preview a compiled effect, reject an invalid grant, compile and apply a timed stat or remove it. Host preparation is outside the measurement. |
 | `scheduler` | Empty and idle dispatch against distinct future deadlines. Staggered dispatch drains 100 callbacks per clock advance. Expiration, bulk clear, duration edits and periodic dispatch use one live effect per entity. Periodic callbacks use a minimal provider to isolate scheduling. Bulk clear here calls removal once per host. |
 | `scaling` | Fixed idle dispatch, altitude polling while stationary and moving, synthetic light and temperature reads, watched writes and bursts of 20 changes, external getters and bursts of ten notifications per recipient. The one-host case places 100 watched effects on one entity. Power tests evaluate 10,000 inputs per batch. |
@@ -91,7 +97,7 @@ Time is advanced explicitly. There are no waits for game ticks. Recipient pollin
 
 ### Watched scaling on 200 entities
 
-The 0.5.74 runner includes six cases added in 0.5.69 to the historical 168-case suite. Each compares the same 200 entities with ten independent `walkspeed` contributions each. Run `py -3 .\benchmarks\run.py scaling` on Windows after setting the game paths. Compare the `-immediate` and `-deferred` rows for each case.
+The 0.5.79 runner includes six cases added in 0.5.69 to the historical 168-case suite. Each compares the same 200 entities with ten independent `walkspeed` contributions each. Run `py -3 .\benchmarks\run.py scaling` on Windows after setting the game paths. Compare the `-immediate` and `-deferred` rows for each case.
 
 | Workload | Simulated changes per entity in one batch |
 |---|---|
@@ -104,7 +110,7 @@ The timed batch includes notifications and dispatch at the end of one simulated 
 ## Reading the reports
 
 - Each row measures a batch. Size is the workload parameter. Repeat is the number of batches timed together for small operations. Values are divided by repeat. The first result includes first-use costs for the case and can benefit from earlier cases in the same process. It is not game startup time.
-- The runner disables tiered compilation for consistent generated code. It takes the first measurement separately and runs up to three more warmups. It then samples up to 101 times with a 180 ms time budget and at least five samples (21 for `emitter`). Setup and cleanup affect the sample count but are excluded from measured time. Percentiles use nearest rank. With fewer than 20 samples P95 is the maximum, and with fewer than 100 P99 is the maximum. Repeat expensive cases before drawing conclusions about outliers.
+- The runner disables tiered compilation for consistent generated code. It takes the first measurement separately and runs up to three more warmups. It then samples up to 101 times with a 180 ms time budget and at least five samples (21 for `emitter` and `reactions`). Setup and cleanup affect the sample count but are excluded from measured time. Percentiles use nearest rank. With fewer than 20 samples P95 is the maximum, and with fewer than 100 P99 is the maximum. Repeat expensive cases before drawing conclusions about outliers.
 - Time columns show milliseconds. CPU uses the calling thread clock on 64-bit Linux and process CPU time elsewhere. The CPU clock can have coarse resolution. Wall time includes scheduling delays. Throughput counts affected entries or recipients per second, counting both directions of movement and individual burst writes where relevant. Idle throughput counts dispatch calls.
 - Allocations count bytes allocated on the calling thread per batch. GC columns count generation 0, 1 and 2 collections during measured batches. Heap change is the difference in total managed memory after forced collection before and after the sample series. It includes runtime caches and live fixture state, can be negative and cannot establish a leak by itself.
 - Stat writes count watched `stats` notifications during the last measured batch in `emitter`, `single`, `profile`, `mix`, `tagmatch`, `population` and `statcost`. Throughput counts effects per second for `emitter`, `single`, `profile`, `mix` and `tagmatch` and players per second for the other two.

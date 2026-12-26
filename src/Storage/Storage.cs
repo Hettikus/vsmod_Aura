@@ -12,17 +12,26 @@ public sealed record StoredEffect(string Id, EffectSpec Spec, bool Enabled = tru
 
 internal sealed record StorageLink(ITreeAttribute Owner, string Id, long? End, ItemStack? Stack = null, Action? Dirty = null, bool Wearer = false, int Child = 0, long Application = 0, bool Worn = false);
 
-/// Add the AuraStorage behavior to a block entity to persist passive effects.
-public sealed class AuraStorageBehavior(BlockEntity entity) : BlockEntityBehavior(entity)
+/// Add the AuraStorage behavior to a block entity to persist passive doses and placed block effects.
+public sealed partial class AuraStorageBehavior(BlockEntity entity) : BlockEntityBehavior(entity)
 {
     internal ITreeAttribute Attributes = new TreeAttribute();
     public override void ToTreeAttributes(ITreeAttribute tree)
     {
+        var lights = Lamps;
+        if (lights.Length == 0) tree.RemoveAttribute(LightKey);
+        else tree[LightKey] = new IntArrayAttribute(lights.SelectMany(l => new int[] {l.X,l.Y,l.Z,l.H,l.S,l.V}).ToArray());
         if (Attributes.HasAttribute(EffectStorage.Key)) tree["auraStorage"] = Attributes;
         else tree.RemoveAttribute("auraStorage");
     }
-    public override void FromTreeAttributes(ITreeAttribute tree, IWorldAccessor worldAccessForResolve) =>
+    public override void FromTreeAttributes(ITreeAttribute tree, IWorldAccessor worldAccessForResolve)
+    {
         Attributes = tree.GetTreeAttribute("auraStorage") ?? new TreeAttribute();
+        synced = tree[LightKey] is IntArrayAttribute { value: {} values } && values.Length % 6 == 0
+            ? values.Chunk(6).Select(a => new BlockLamp(a[0],a[1],a[2],(byte)a[3],(byte)a[4],(byte)a[5])).ToArray() : [];
+        if (Api == null) Lamps = synced;
+        RefreshVisuals();
+    }
 }
 
 /// A short-lived server-side view over the owning object's persistent attributes.
@@ -94,14 +103,16 @@ public sealed partial class EffectStorage
             entry.Charges is double c && (!double.IsFinite(c) || c <= 0))
             return Invalid(ApplicationFailure.InvalidStorage, "Invalid stored effect");
         var def = runtime.Compile(entry.Spec);
-        if (def.IsItem && def.PatchFailure != null)
+        if (def.StoredModifier && def.PatchFailure != null)
             return Invalid(ApplicationFailure.Unavailable, def.PatchFailure);
         if (Excluded(def)) return Invalid(ApplicationFailure.HostExcluded, "Excluded storage host or unfinished equipment");
         var existing = Get(entry.Id);
+        if (def.IsBlock && origin.HostType != "block")
+            return Invalid(ApplicationFailure.InvalidHost, "Block visuals need a block entity");
         if ((def.IsItem || def.Wear != null || def.NeedsStack)
             && stack == null) return Invalid(ApplicationFailure.InvalidHost, "Item host required");
-        if (def.IsItem && entry.Charges != null) return Invalid(ApplicationFailure.InvalidStorage, "Item modifiers do not consume charges");
-        if (def.IsItem && def.Lifetime is Period period && entry.ExpiresAtMs == null)
+        if (def.StoredModifier && entry.Charges != null) return Invalid(ApplicationFailure.InvalidStorage, "Stored modifiers do not consume charges");
+        if (def.StoredModifier && def.Lifetime is Period period && entry.ExpiresAtMs == null)
             entry = entry with { ExpiresAtMs = existing?.ExpiresAtMs ?? runtime.Deadline(period) };
         if (def.Wear != null)
         {
@@ -114,7 +125,7 @@ public sealed partial class EffectStorage
         }
         else if (entry.RemainingWear != null) return Invalid(ApplicationFailure.InvalidStorage, "Unexpected remaining wear");
         bool toggle = existing != null && existing.Enabled != entry.Enabled && existing.Spec.Code == entry.Spec.Code;
-        bool application = def.IsItem && entry.Enabled && !toggle;
+        bool application = def.StoredModifier && entry.Enabled && !toggle;
         if (existing == entry && !application) return Accept(ApplicationOutcome.Unchanged, entry.Id);
         var plan = application ? Plan(def, entry.Id, details) : null;
         var displaced = plan?.Replaced ?? Array.Empty<string>();
@@ -129,12 +140,12 @@ public sealed partial class EffectStorage
         if (entry.RemainingWear is double remaining)
             row.SetDouble("wearEnd", root.GetDouble("wear") + remaining);
         var rows = root.GetOrAddTreeAttribute("effects");
-        if (def.IsItem)
+        if (def.StoredModifier)
         {
             if (!application && rows.GetTreeAttribute(entry.Id) is {} prior)
                 foreach (var (key, value) in prior)
                     if (key.StartsWith("hit", StringComparison.Ordinal)) row[key] = value;
-            row.SetBool("item", true);
+            row.SetBool(def.IsBlock ? "block" : "item", true);
             long order = rows.GetTreeAttribute(entry.Id)?.GetLong("order") ?? 0;
             if (application || order == 0) root.SetLong("sequence", order = checked(root.GetLong("sequence") + 1));
             row.SetLong("order", order);
@@ -297,7 +308,7 @@ internal sealed partial class Effects
         foreach (var e in set.Where(e => e.Link?.Id == id).ToArray())
         {
             if (!Present(e) || e.Link?.Wearer == true) continue;
-            if (def == null || def.IsItem || def.Code != e.Definition.Code || def.Lifetime != null ||
+            if (def == null || def.StoredModifier || def.Code != e.Definition.Code || def.Lifetime != null ||
                 Definition.IsInstant(def.Operations[0]) || !Allowed(e.Host, def))
             {
                 RemoveInstance(e.Host, e.Id);

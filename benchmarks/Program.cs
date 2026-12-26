@@ -120,12 +120,13 @@ internal static partial class Bench
         Registry.RegisterBuiltins();
         Registry.Register<PulseOp>("bench:pulse");
         Registry.Register<PassiveOp>("bench:passive");
+        Registry.Register<CountAction>("bench:count");
         Registry.CloseRegistration();
         var suites = new (string Name,Action Run)[]{
 #if AURA_PROFILE
             ("profile", () => PopulationCases(true))
 #else
-            ("application",Application),("scaling",ScalingCases),("equipment",Equipment),("area",Areas),("emitter",EmitterRemoval),
+            ("reactions",ReactionCases),("application",Application),("scaling",ScalingCases),("equipment",Equipment),("area",Areas),("emitter",EmitterRemoval),
             ("statcost", StatControls), ("population", ResistancePopulation), ("tagmatch", TagMatchCases), ("mix", MixCases), ("single", SingleCases),
             ("network",Network),("resistance",()=>Resistance(false)),("stress",()=>Resistance(true)),("scheduler",Scheduler)
 #endif

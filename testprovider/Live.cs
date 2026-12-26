@@ -77,6 +77,22 @@ public sealed partial class Provider
             }
             else
             {
+                if (key=="hunter-vision")
+                    r.Prompt="Look for animal silhouettes below 10 blocks, outlines through grass at 10–30 and visible outlines at 30–50.";
+                if (key=="hunter-pulse")
+                    r.Prompt="Stand within 40 blocks of an animal behind a wall. Only hidden surfaces should pulse every eight seconds.";
+                if (key=="trail-rider")
+                    r.Prompt="Walk and ride across stone paths and snow for 60 seconds. Expect 20% more road speed and half the snow penalty.";
+                if (key=="screen-shaders")
+                    r.Prompt="Look for icy edges for 3.5 seconds and a subtle ripple for ten. The HUD and other players should be unaffected.";
+                if (key=="animation-rage")
+                    r.Prompt="Keep your hands idle. Check one rage gesture with a stag roar, then a silent cough every five seconds until expiry.";
+                if (key=="partial-antidote")
+                {
+                    Require(aura.ApplyDirect(p.Entity,presets["poison"],Source(r,"poison")),
+                        "Could not apply the test poison.");
+                    r.Prompt="Check the remaining poison. Expect a 10% walking penalty and about 45 seconds left.";
+                }
                 var result=aura.ApplyDirect(p.Entity,spec,Source(r,key),details:true);
                 Require(result && !result.Suppressed,$"{key} rejected or suppressed ({result.Failure}). Check prerequisites and server switches.");
                 r.Instance=result.InstanceId??"";

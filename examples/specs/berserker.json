@@ -1,0 +1,27 @@
+{
+  "code": "example:berserker",
+  "duration": { "type": "time", "value": 60, "unit": "seconds" },
+  "operations": [
+    { "type": "aura:modifyStat", "stat": "meleeWeaponsDamage", "value": 0.25 }
+  ],
+  "reactions": [
+    {
+      "trigger": { "type": "onKill" },
+      "operations": [{ "type": "aura:modifyHealth", "value": 2 }]
+    },
+    {
+      "trigger": { "type": "onExpire" },
+      "operations": [{
+        "type": "aura:applyEffect",
+        "effect": {
+          "code": "example:exhaustion",
+          "tags": ["debuff"],
+          "duration": { "type": "time", "value": 30, "unit": "seconds" },
+          "operations": [
+            { "type": "aura:modifyStat", "stat": "walkspeed", "value": -0.15 }
+          ]
+        }
+      }]
+    }
+  ]
+}

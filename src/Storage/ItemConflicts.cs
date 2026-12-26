@@ -14,9 +14,9 @@ public sealed partial class EffectStorage
     // Pure reads for previews. Get() and Rows() may clean up stale data.
     private List<ItemCandidate> Candidates(bool includeUnavailable = false)
     {
-        if (stack == null || runtime.Disabled || owner.GetTreeAttribute(Key) is not {} root ||
+        if (stack == null && origin.HostType != "block" || runtime.Disabled || owner.GetTreeAttribute(Key) is not {} root ||
             root.GetLong("generation") != runtime.Generation || root.GetTreeAttribute("effects") is not {} rows) return [];
-        return ItemModifiers.Candidates(root, rows, runtime.Time, includeUnavailable);
+        return ItemModifiers.Candidates(root, rows, runtime.Time, includeUnavailable, origin.HostType == "block");
     }
 
     private StoredEffect[] Selected(bool active)
@@ -41,13 +41,13 @@ public sealed partial class EffectStorage
         static ItemApplicationPreview Fail(ApplicationFailure failure) => new(false, [], [])
             { Prediction = new(EffectApplicationResult.Reject(failure)) };
         if (runtime.Disabled) return Fail(ApplicationFailure.Disabled);
-        if (stack == null) return Fail(ApplicationFailure.InvalidHost);
+        if (stack == null && origin.HostType != "block") return Fail(ApplicationFailure.InvalidHost);
         if (id != null && string.IsNullOrWhiteSpace(id)) return Fail(ApplicationFailure.InvalidStorage);
         var def = runtime.Compile(spec);
-        if (!def.IsItem) return Fail(ApplicationFailure.InvalidTarget);
+        if (!(origin.HostType == "block" ? def.IsBlock : def.IsItem)) return Fail(ApplicationFailure.InvalidTarget);
         if (def.PatchFailure != null) return Fail(ApplicationFailure.Unavailable);
         if (Excluded(def)) return Fail(ApplicationFailure.HostExcluded);
-        try { def.Wear?.Resolve(stack); }
+        try { def.Wear?.Resolve(stack!); }
         catch (ArgumentException) { return Fail(ApplicationFailure.InvalidHost); }
         details |= runtime.DetailedReports;
         var items = Candidates();
@@ -77,7 +77,7 @@ public sealed partial class EffectStorage
                 + items.Count(i => i.Def.Code == spec.Code && plan.Reactivated.Contains(i.Id) && Contributes(i))
                 + (failed.HasValue ? 0 : 1),
             Values = def.Operations.OfType<ModifyItemStat>().Select(m =>
-                new OperationPreview("aura:modifyItemStat", m.Stat, m.Preview(stack))).ToArray()
+                new OperationPreview("aura:modifyItemStat", m.Stat, m.Preview(stack!))).ToArray()
         } };
     }
 
@@ -85,7 +85,7 @@ public sealed partial class EffectStorage
         stack?.Collectible.CollectibleBehaviors?.Any(b => b.GetType().FullName is
             "Vintagestory.GameContent.CollectibleBehaviorAttachableBit" or
             "Vintagestory.GameContent.CollectibleBehaviorArmorBitStats") == true ||
-        def.HostExclusions.Any(tags.Contains) || (def.IsItem && def.Exclusions.Any(tags.Contains));
+        def.HostExclusions.Any(tags.Contains) || (def.StoredModifier && def.Exclusions.Any(tags.Contains));
 
     private ItemApplicationPreview Plan(Definition def, string? id, bool details = false, List<ItemCandidate>? candidates = null)
     {

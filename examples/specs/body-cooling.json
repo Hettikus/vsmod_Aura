@@ -1,0 +1,7 @@
+{
+  "code": "example:body-cooling",
+  "tags": ["debuff", "chill"],
+  "duration": { "type": "time", "value": 30, "unit": "seconds" },
+  "trigger": { "type": "interval", "value": 5, "unit": "seconds" },
+  "operations": [{ "type": "aura:modifyBodyTemperature", "value": -0.5, "targetTemperature": 35 }]
+}

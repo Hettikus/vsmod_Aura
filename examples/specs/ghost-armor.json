@@ -1,0 +1,7 @@
+{
+  "code": "example:ghost-armor",
+  "duration": { "type": "time", "unit": "seconds", "value": 30 },
+  "operations": [
+    { "type": "aura:hidePlayerShape", "parts": ["player", "worn", "backpack", "held", "tag"] }
+  ]
+}

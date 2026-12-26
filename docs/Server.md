@@ -11,7 +11,7 @@ Install matching [Aura builds](Readme.md#installation) on both sides. Check [tes
 | Aura on each client | Renders its player's HUD, predicts supported movement and shows synchronized visuals and sounds. It updates displayed timers locally. |
 | Operator | Controls server options, privileges, diagnostics and removal. A client cannot re-enable a disabled server feature. |
 
-Use `/aura patches` to inspect the 19 patch groups, then `/aura types` to check availability. These commands require `auraadmin` or `controlserver`. Look for a failed patch group before replacing items or granting an effect again. Affected operations can be unavailable even while other groups work. Check [patch isolation](DEVELOPERS.md#harmony-patch-isolation) and [server commands](DEVELOPERS.md#server-commands) for recovery and privileges.
+Use `/aura patches` to inspect the 20 patch groups, then `/aura types` to check availability. These commands require `auraadmin` or `controlserver`. Look for a failed patch group before replacing items or granting an effect again. Affected operations can be unavailable even while other groups work. Check [patch isolation](DEVELOPERS.md#harmony-patch-isolation) and [server commands](DEVELOPERS.md#server-commands) for recovery and privileges.
 
 ## IMM settings
 
@@ -20,8 +20,8 @@ Open Aura in Integrated Mod Manager (IMM). The five sections share two files und
 | Side | Section | Controls |
 | --- | --- | --- |
 | Client | HUD and tooltips | Timer units, buff and debuff tag filters, chat notifications and item tooltips |
-| Client | Visuals and sound | Screen effects, cast particles, continuous effects, particle budget, level of detail distance and volume |
-| Server | Effect processing | Polling, deferred watched attributes and external notifications, nearby range and entity property effects |
+| Client | Visuals and sound | Screen effects, cast particles, continuous effects, [creature highlights and target cap](VisualsandSound.md#creature-highlights), particle budget, level of detail distance and volume |
+| Server | Effect processing | Polling, deferred watched attributes and external notifications, nearby range, [maximum reaction depth](Reactions.md#attempts-and-recursion) and entity property effects |
 | Server | Movement and actions | Stepping, climbing, excluded blocks, fall damage and action speed |
 | Server | Debug | Testing commands, detailed application reports, patch and timing diagnostics, watched attribute logging and thresholds |
 
@@ -50,6 +50,8 @@ In **Effect processing**, **Deferred watched attributes** defaults to `"Deferred
 The first change to a listed root starts a shared one-second window on Aura's unpaused clock. At the deadline each affected effect reads the latest values once. More changes do not postpone the deadline. The scheduler stays idle when nothing changes. Removing a name in IMM processes outstanding changes for that name immediately.
 
 For example, vanilla may mark `hunger` dirty several times when updating nutrition. A speed bonus scaled by satiety then recalculates once. Initial application, condition checks and unlisted roots such as `health` remain immediate. Disabling polling does not disable these event notifications.
+
+[Blended stat inputs](EffectTypes.md#blended-stat-inputs) always share a one-second change window per recipient. This applies to both scaling and conditions, independently of the watched attribute list and polling switch. Use `/aura cycles` to investigate mutually dependent grants.
 
 ### Finding frequently updated attributes
 
@@ -99,6 +101,6 @@ These commands require `controlserver` and work from the server console or an ad
 3. Run **`/aura uninstall confirm`** once. It blocks new effects and provider grants, cancels timers, calls deactivation hooks and removes active, disabled and dormant Aura records from loaded hosts. This is a one-time scan of loaded entities.
 4. Save the world and stop the server normally. Remove Aura and any incompatible dependent mods on the server and clients before restarting.
 
-The command advances a world generation number. Stored item and block records become invalid and are discarded on subsequent Aura access. It does not scan every chest. Offline players and unloaded creatures retain old attributes on disk, but those records are invalid. If Aura is installed when a host returns, it discards stale records before restoration. The disabled flag and generation survive saves and reinstalls.
+Loaded block effects lose their light and timers immediately. Load any affected offline chunks with Aura still installed to reconcile old light. The command advances a world generation number. Stored item and block records become invalid and are discarded on subsequent Aura access. It does not scan every chest. Offline players and unloaded creatures retain old attributes on disk, but those records are invalid. If Aura is installed when a host returns, it discards stale records before restoration. The disabled flag and generation survive saves and reinstalls.
 
 To keep or reinstall Aura, run `/aura resume` to allow new applications. Previously cleared effects stay removed. Providers may grant bonuses again from their own progression data. The command cannot undo past damage or changes stored independently by another mod. It never forces chunks to load or rewrites offline player files.

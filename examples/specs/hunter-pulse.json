@@ -1,0 +1,30 @@
+{
+  "code": "example:hunter-pulse",
+  "duration": {
+    "type": "time",
+    "value": 60,
+    "unit": "seconds"
+  },
+  "presentation": {
+    "whileActive": [
+      {
+        "type": "aura:highlightEntities",
+        "maxGeneration": 0,
+        "tags": [
+          "animal"
+        ],
+        "minRange": 0,
+        "maxRange": 40,
+        "occlusion": "occluded",
+        "mode": "silhouette",
+        "color": "#FF974D",
+        "opacity": 0.6,
+        "pulse": {
+          "interval": 8,
+          "speed": 20,
+          "duration": 3
+        }
+      }
+    ]
+  }
+}

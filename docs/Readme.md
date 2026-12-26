@@ -1,13 +1,13 @@
 # Aura for Vintage Story
 
-Aura is a library for mods that add status effects, equipment bonuses and area effects. It manages their lifetimes, stacking, storage and display. Other mods decide what gives a player an effect.
+Aura is a library for mods that add status effects, equipment bonuses, [placed block visuals](VisualsandSound.md#placed-blocks) and area effects. It manages their lifetimes, stacking, storage and display. Other mods decide what gives a player an effect.
 
-**Development build 0.5.77** · [Server setup](Server.md) · [Developer guide](DEVELOPERS.md) · [36 operations](EffectTypes.md) · [Changelog](CHANGELOG.md) · [MIT license](../LICENSE)
+**Development build 0.5.90** · [Server setup](Server.md) · [Developer guide](DEVELOPERS.md) · [43 operations](EffectTypes.md) · [Event reactions](Reactions.md) · [Changelog](CHANGELOG.md) · [MIT license](../LICENSE)
 
 ## Installation
 
 1. Use the same game version on the server and all clients. The current test targets are **1.22.8** and **1.23.0-pre.5**. The same Aura ZIP serves both.
-2. Place `aura_0.5.77.zip` in the `Mods` folder of each installation's data directory. Leave it zipped and remove duplicate versions.
+2. Place `aura_0.5.90.zip` in the `Mods` folder of each installation's data directory. Leave it zipped and remove duplicate versions.
 3. Install your gameplay mods and their dependencies. Start the game and check the mod list. Use `/aura list` in chat to see your effects. An empty list is normal until a mod grants something.
 
 **Fall damage changes by default.** Aura uses impact speed for entities with vanilla health, even without an active effect. Gliders keep vanilla behavior. In single-player or on your server, disable **Use impact speed for fall damage** under **Movement and actions** to restore vanilla calculations. See the [damage tables](EffectTypes.md#velocity-based-fall-damage).
@@ -51,7 +51,9 @@ Hover over an item with stored Aura effects to see what it does, how long it las
 | HUD and tooltips | Timer units, tag filters, private notifications and item details |
 | Visuals and sound | Screen effects, particles, continuous effects, particle limit, distance for reduced detail and sound volume |
 
-These settings affect your display and audio. The [server](Server.md#imm-settings) controls gameplay for everyone. Some visuals and sounds require assets from the mod that supplied the effect.
+Use **Show creature highlights** to turn [hunter vision](VisualsandSound.md#creature-highlights) on or off when a mod grants it. Lower **Maximum highlighted creatures** to draw fewer creatures in crowded areas. Hiding the HUD leaves highlights visible.
+
+To disable Aura’s [fullscreen shaders](VisualsandSound.md#fullscreen-shaders) and overlays, turn off **Show Aura screen effects**. Hiding the HUD leaves world shaders active. These settings affect your display and audio. The [server](Server.md#imm-settings) controls gameplay for everyone. Some visuals and sounds require assets from the mod that supplied the effect.
 
 ## Timers and reconnects
 

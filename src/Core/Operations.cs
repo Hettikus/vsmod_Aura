@@ -27,6 +27,7 @@ public interface IAuraOperation
 internal sealed class ModifyStat : IAuraOperation
 {
     internal Scaling? Scale { get; private set; }
+    internal string Stat => stat;
     private string stat = "";
     private float? value;
     private readonly Dictionary<int, float> tiers = new();

@@ -1,0 +1,8 @@
+{
+  "code": "example:damage-reduction",
+  "tags": ["buff"],
+  "duration": { "type": "time", "value": 60, "unit": "seconds" },
+  "operations": [
+    { "type": "aura:damageReduction", "damageTypes": ["BluntAttack", "PiercingAttack", "SlashingAttack"], "value": 2 }
+  ]
+}

@@ -203,6 +203,76 @@ internal static class EntityModifierTests
         foreach (var id in new[]{"poison","fire","reduce","noheal"}) effects.Remove(target,id);
         Hit(EnumDamageType.Poison,40,"removal releases immunity");
         Hit(EnumDamageType.Fire,40,"removal releases resistance");
+        // Flat reductions resolve once after damage delegates, independently of registration order.
+        Definition Flat(string id, float amount, params string[] names)
+        {
+            var json = Sample("damage-reduction","test:"+id,amount).Spec.ToJson();
+            json["operations"]![0]!["damageTypes"] = new JArray(names);
+            return catalog.Compile(new(json));
+        }
+        var queries = new AuraSystem();
+        var flat = Flat("flat",3,"Poison","Poison","Heal");
+        var half = Modifier("half",.5f,"Fire","Heal");
+        check(!effects.Apply(new Survivor(),flat,"flat",1,false),"flat reduction requires vanilla health");
+        effects.Apply(target,flat,"flat",1,false);
+        effects.Apply(target,half,"half",1,false);
+        Hit(EnumDamageType.Poison,43,"flat protection counts duplicate names once");
+        Hit(EnumDamageType.Heal,52,"flat Heal applies after percentage modifiers registered later");
+        Hit(EnumDamageType.BluntAttack,40,"flat reduction respects type filters");
+        check(queries.GetFlatDamageReduction(target,EnumDamageType.Poison)==3 &&
+            queries.GetDamageMultiplier(target,EnumDamageType.Poison)==1 &&
+            !queries.IsImmuneToDamage(target,EnumDamageType.Poison),"flat defense is separate from immunity and multipliers");
+        var choices = new[]{EnumDamageType.Fire,EnumDamageType.Poison};
+        check(queries.GetLeastResistedDamageTypeForAmount(target,4,choices)==EnumDamageType.Fire &&
+            queries.GetLeastResistedDamageTypeForAmount(target,10,choices)==EnumDamageType.Poison &&
+            queries.GetLeastResistedDamageTypeForAmount(target,6,choices)==EnumDamageType.Fire &&
+            queries.GetLeastResistedDamageType(target,choices)==EnumDamageType.Poison,
+            "amount-sensitive damage queries choose highest remaining HP with first-listed ties");
+        hp.Health=50;
+        check(effects.Apply(target,mixed,"large",1,false) && Near(hp.Health,43),"10 HP mixed hit selects poison and subtracts once");
+        var small = catalog.Compile(EffectSpec.Parse("""
+            {code:'test:small',operations:[{type:'aura:modifyHealthPercent',percent:-4,damageTypes:['Fire','Poison']}]}
+            """));
+        hp.Health=50;
+        check(effects.Apply(target,small,"small",1,false) && Near(hp.Health,48),"4 percent mixed hit prefers fire at 100 maximum HP");
+        effects.Apply(target,Flat("extra",8,"Poison","Heal"),"extra",1,false);
+        Hit(EnumDamageType.Poison,50,"positive reductions stack and clamp damage to zero");
+        Hit(EnumDamageType.Heal,50,"excess flat Heal reduction does not cause damage");
+        target.ReceiveDamage(new DamageSource {Type=EnumDamageType.Heal,Source=EnumDamageSource.Revive},35);
+        check(Near(hp.Health,35),"flat Heal reduction ignores revival");
+        effects.Remove(target,"extra");
+        effects.Apply(target,Flat("weak",-5,"Poison","Heal"),"weak-flat",1,false);
+        Hit(EnumDamageType.Poison,38,"negative flat contributions add vulnerability");
+        Hit(EnumDamageType.Heal,57,"negative Heal reduction adds to scaled healing");
+        effects.Apply(target,immune,"poison",1,false);
+        Hit(EnumDamageType.Poison,50,"flat vulnerability cannot undo immunity");
+        effects.Remove(target,"poison");
+        effects.Remove(target,"weak-flat");
+        effects.Apply(target,tagResistance,"tag-resistance",1,false);
+        Hit(EnumDamageType.Poison,41.5f,"tag resistance scales positive flat protection");
+        var predicted=effects.Preview(target,Flat("negative",-5,"Poison"),"negative",1,false,true);
+        check(predicted.Values.Single().Value==-2.5,"preview scales signed HP reduction");
+        effects.Remove(target,"tag-resistance");
+        effects.Remove(target,"half");
+        hp.Health=10;
+        target.ReceiveDamage(new DamageSource { Type=EnumDamageType.Heal, Source=EnumDamageSource.Internal,
+            Duration=TimeSpan.FromSeconds(2), TicksPerDuration=2 },20);
+        now+=1000;
+        hp.PayTick();
+        check(Near(hp.Health,17),"flat reduction applied once per healing payout");
+        effects.Detach(target);
+        check(queries.GetFlatDamageReduction(target,EnumDamageType.Heal)==0,"detach releases flat defense cache");
+        effects.Restore(target,false);
+        Hit(EnumDamageType.Poison,43,"restore rebuilds flat defense once");
+        effects.Remove(target,"flat");
+        check(queries.GetFlatDamageReduction(target,EnumDamageType.Heal)==0,"removing final flat defense restores baseline");
+        now+=1000;
+        hp.PayTick();
+        check(Near(hp.Health,53),"next healing pulse reads current flat defense");
+        effects.Apply(target,Sample("damage-reduction"),"shell",1,false);
+        Hit(EnumDamageType.BluntAttack,42,"sample reduces physical damage by two");
+        effects.Schedule.Dispatch(now+=61000);
+        Hit(EnumDamageType.BluntAttack,40,"timed flat reduction expires cleanly");
         var glow=Sample("emit-light");
         check(effects.Apply(target,glow,"glow",1,false) &&
             target.LightHsv.SequenceEqual(new byte[] {7,7,10}),"emitted light getter");
@@ -370,6 +440,52 @@ internal static class EntityModifierTests
         Tick(-8,.492,"environmental drain reduced");
         check(Near(meter.TempStabChangeVelocity,.8),"next velocity uses original input");
         Tick(8,.54,"recovery unchanged");
+        double unmodifiedNextVelocity = meter.TempStabChangeVelocity;
+        const string recoveryName = "temporal-stability-recovery";
+        var recovery = Sample(recoveryName);
+        check(!effects.Apply(target,recovery,"wrong-host",1,true) &&
+            !effects.Apply(new Traveler {World=world,Api=api},recovery,"no-meter",1,true),
+            "stability recovery requires a player with a meter");
+        check(effects.Apply(traveler,recovery,"recover",1,true),"environmental recovery applied");
+        Tick(8,.56,"positive changes accelerated with drain protection present");
+        check(Near(meter.TempStabChangeVelocity,unmodifiedNextVelocity),"recovery restores original velocity before integration");
+        meter.OwnStability+=.1;
+        check(Near(meter.OwnStability,.66),"direct gains bypass environmental recovery");
+        Tick(-8,.492,"recovery does not modify drain");
+        Tick(0,.5,"no recovery from zero velocity");
+        effects.Apply(traveler,Sample(recoveryName,"example:slower",.5f),"slower",1,true);
+        Tick(8,.53,"recovery modifiers multiply");
+        effects.Enable(traveler,"slower",false);
+        Tick(8,.56,"disabled recovery excluded");
+        effects.Remove(traveler,"slower");
+        effects.Apply(traveler,tagResistance,"tag-resistance",1,false);
+        Tick(8,.55,"resistance attenuates recovery around one");
+        effects.Remove(traveler,"recover");
+        var scaled = recovery.Spec.ToJson();
+        scaled["operations"]![0]!["scaling"]=JObject.Parse("{source:'watchedAttribute',key:'focus'}");
+        traveler.WatchedAttributes.SetDouble("focus",.5);
+        var scaledRecovery = catalog.Compile(new(scaled));
+        check(Near(effects.Preview(traveler,scaledRecovery,"scaled",1,true,true).Values.Single().Value,1.125),
+            "preview combines scaling and resistance");
+        effects.Apply(traveler,scaledRecovery,"scaled",1,true);
+        Tick(8,.545,"live recovery matches preview");
+        effects.SetActionSpeed(false);
+        traveler.WatchedAttributes.SetDouble("focus",1);
+        Tick(8,.55,"watched recovery refresh independent of action speed");
+        effects.SetActionSpeed(true);
+        effects.Remove(traveler,"tag-resistance");
+        Tick(8,.56,"removing resistance restores full recovery");
+        effects.Remove(traveler,"scaled");
+        check(!traveler.WatchedAttributes.HasAttribute("aura:temporalRecovery"),"recovery key cleaned");
+        Tick(8,.54,"removing recovery restores vanilla");
+        scaled["operations"]![0]!["scaling"]=JObject.Parse("{source:'stackAttribute',key:'power'}");
+        var potion = new ItemStack(new Item { Code=new("test:potion") });
+        potion.Attributes.SetDouble("power",.5);
+        var snapshot = effects.Sample(catalog.Compile(new(scaled)),potion)!;
+        potion.Attributes.SetDouble("power",1);
+        check(!snapshot.NeedsStack && effects.Apply(traveler,snapshot,"potion",1,true),"item recovery sampled");
+        Tick(8,.55,"stack snapshot interpolates from one");
+        effects.Remove(traveler,"potion");
         effects.Apply(traveler,Sample("temporal-stability-drain","example:second",.5f),"armor",1,true);
         Tick(-8,.496,"drain reductions multiply");
         meter.OwnStability-=.1;
@@ -396,7 +512,10 @@ internal static class EntityModifierTests
         }
         effects.Apply(traveler,Sample("temporal-stability-drain","example:immune",0),"immune",1,true);
         Tick(-8,.5,"zero drain leaves stability unchanged");
+        effects.Apply(traveler,Sample(recoveryName,"example:blocked",0),"blocked",1,true);
+        Tick(8,.5,"zero recovery blocks positive changes");
         effects.Uninstall([traveler,target]);
+        Tick(8,.54,"uninstall resets recovery");
         Tick(-8,.49,"uninstall resets drain");
         effects.Clear();
     }

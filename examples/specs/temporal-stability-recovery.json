@@ -1,0 +1,6 @@
+{
+  "code": "example:temporal-stability-recovery",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "operations": [{ "type": "aura:temporalStabilityRecovery", "value": 1.5 }]
+}

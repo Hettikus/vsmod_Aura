@@ -8,8 +8,10 @@ internal sealed partial class Effects
 {
     // One operation's contribution at the current inputs, before combined caps or vanilla callbacks.
     private OperationPrediction? PreviewValues(Definition def, Entity host, int tier, ItemStack? stack,
-        EnvironmentSample sample, float magnitude, float? snapshot, List<OperationPreview> values, ref bool complete)
+        EnvironmentSample sample, StatSample? stats, float magnitude, float? snapshot, List<OperationPreview> values, ref bool complete)
     {
+        if (def.Reactions.Length > 0) complete = false;
+        if (def.Operations is [ReactionMarker]) return null;
         var settings = def.Spec.ToJson()["operations"]!;
         for (int i = 0; i < def.Operations.Length; i++)
         {
@@ -30,10 +32,12 @@ internal sealed partial class Effects
             if (op is MovementModifier move && !MovementEnabled(move) || op is ActionSpeed && !actionSpeedEnabled ||
                 op is ModifyEntityProperty && !propertiesEnabled ||
                 !pollingEnabled && scale?.Source is ("altitude" or "external")) continue;
-            double factor = scale?.Source == "external" ? scale.Normalize(scale.Input.ExternalValue(sample.External)) :
+            double factor = scale?.Source == "stat" ? scale.Normalize(scale.Input.StatValue(stats!)) :
+                scale?.Source == "external" ? scale.Normalize(scale.Input.ExternalValue(sample.External)) :
                 scale?.Factor(stack, host) ?? 1;
             switch (op)
             {
+                case DropAggro aggro: Add("radius", aggro.Radius); break;
                 case ModifyStat stat:
                     if (stat.Amount(tier) is float amount) Add((string)data["stat"]!, Response.Scale(amount * factor, magnitude));
                     else complete = false;
@@ -47,7 +51,7 @@ internal sealed partial class Effects
                     double n = step.Scaled(factor * magnitude);
                     Add("value", step.Multiply ? Math.Max(0,n) : n);
                     break;
-                case ActionSpeed speed: Add("multiplier", Math.Max(0, 1 + (speed.Scaled(factor)-1)*magnitude)); break;
+                case ScaledMultiplier multiplier: Add("multiplier", Math.Max(0, 1 + (multiplier.Scaled(factor)-1)*magnitude)); break;
                 case ModifyStackLimit limit: Add("slots", limit.Bonus(tier)); break;
                 case ModifyHealth or ModifyHealthPercent or HealthPulse or ModifyMaxHealth:
                     double hp = data["percent"] is {} percent
@@ -55,7 +59,12 @@ internal sealed partial class Effects
                             * ((float)percent / 100f) : (float)data["value"]!;
                     Add(op is HealthPulse ? "hpPerPulse" : "hp", Response.Scale(hp, magnitude));
                     break;
+                case ModifyBodyTemperature temperature:
+                    Add("degreesPerPulse", temperature.Amount(magnitude));
+                    Add("targetTemperature", temperature.Target(host.GetBehavior<EntityBehaviorBodyTemperature>()!));
+                    break;
                 case ModifyTemporalStabilityPercent: Add("percent", (float)data["percent"]! * magnitude); break;
+                case DamageReduction reduction: Add("value", reduction.Amount(magnitude)); break;
                 case DamageModifier damage: Add("multiplier", damage.Factor(magnitude)); break;
                 case NaturalRegenMultiplier regen: Add("multiplier", Response.Multiply(regen.Multiplier, magnitude)); break;
                 case TemporalStabilityDrain drain: Add("multiplier", Response.Multiply(drain.Multiplier, magnitude)); break;

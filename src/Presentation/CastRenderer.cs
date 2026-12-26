@@ -20,7 +20,11 @@ internal sealed partial class StatusHud
         {
             foreach (var layer in VisualLayer.Read(JArray.Parse(packet.Layers)))
             {
+                if (layer is AnimationLayer animation && (!packet.Periodic || config.EnableContinuousEffects) &&
+                    capi.World.GetEntityById(packet.EntityId) is {} host && host.Pos.Dimension==packet.Dimension)
+                    RequestAnimation(host,animation,packet.NearbyRange);
                 if (layer is SoundLayer sound) QueueSound(packet,sound);
+                if (layer is ShaderLayer shader && config.ShowScreenEffects) shaderTimeline.Cast(shader,clock);
                 if (layer is ScreenLayer screen && config.ShowScreenEffects)
                 {
                     if (overlays.Count >= 12) overlays.RemoveAt(0);

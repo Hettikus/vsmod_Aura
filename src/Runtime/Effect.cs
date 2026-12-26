@@ -49,7 +49,10 @@ internal sealed partial class Effect
         return true;
     }
     internal EnvironmentSample? Environment;
-    internal bool MeetsConditions = true;
+    internal StatSample? Stats;
+    internal string? StatCycle;
+    internal bool InputsReady = true;
+    internal bool MeetsConditions => InputsReady && StatCycle == null;
     internal List<Action>? ConditionListeners;
     internal int Count;
     internal int? Limit;
@@ -59,14 +62,15 @@ internal sealed partial class Effect
     internal StorageLink? Link;
     internal List<Action>? Listeners;
     internal Dictionary<MovementModifier,double>? MovementValues;
-    internal Dictionary<ActionSpeed,double>? ActionValues;
+    internal Dictionary<ScaledMultiplier,double>? MultiplierValues;
     internal Dictionary<ModifyEntityProperty,double>? PropertyValues;
     internal Dictionary<string,float>? ScaledValues;
     internal required TimerState Timer;
     internal required Entity Host;
     internal required Action<long> Wake;
+    internal AnimationPresentation? Presentation;
     internal HitBudget? Budget;
-    internal int? ChargesLeft => Definition.Hit?.Charges - Budget?.Spent;
+    internal int? ChargesLeft => Definition.Charges - Budget?.Spent;
     internal long CooldownLeft(long now) => Math.Max(0, (Budget?.Until ?? 0) - (PausedAt ?? now));
     internal long? PausedAt;
     internal bool Expired(long now) => Timer.End <= (PausedAt ?? now);
@@ -76,7 +80,7 @@ internal sealed partial class Effect
     internal EffectStatus Snapshot(long now) => new(Id, Definition.Code, Source, Tier, Enabled,
         Remaining(now), Array.AsReadOnly(Definition.Tags), Definition.Icon)
         { RemainingCharges = ChargesLeft, CooldownRemainingMs = CooldownLeft(now),
-            PatchFailure = Definition.PatchFailure, MagnitudeFactor = Response.Magnitude, DurationRate = Rate, IsImmuneSuppressed = Response.Immune,
+            PatchFailure = Definition.PatchFailure, InstanceMagnitude = InstanceMagnitude, MagnitudeFactor = Response.Magnitude, DurationRate = Rate, IsImmuneSuppressed = Response.Immune,
             BaseRemainingMs = Rate == 1 && Rounding == 0 ? Remaining(now) : BaseRemaining(now) is double ms ? CeilMs(ms) : null,
             Spec = Definition.Spec, IsPaused = PausedAt != null, IsGrant = Grant, Origin = Origin, StackCount = Count, StackLimit = Limit };
 

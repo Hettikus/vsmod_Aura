@@ -8,6 +8,7 @@ public sealed record EffectStatus(string Id, string Code, string Source, int Tie
     public int? RemainingCharges { get; init; }
     public long CooldownRemainingMs { get; init; }
     public required EffectSpec Spec { get; init; }
+    public float InstanceMagnitude { get; init; } = 1;
     public float MagnitudeFactor { get; init; } = 1;
     public double DurationRate { get; init; } = 1;
     public long? BaseRemainingMs { get; init; }

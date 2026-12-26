@@ -4,7 +4,9 @@
 
 For example, a shrine can store three healing charges. Your interaction handler chooses the player and calls `Apply`. Alternatively, a workstation can supply a bonus through `Link` while a player uses it. Your mod calls `Unlink` when the player stops.
 
-For automatic grants in a cuboid, full-height column or room, use [AuraEmitter](AreaEmitters.md). **Storage does not emit effects.** Adding the behavior alone creates no entries, scans no chunks and grants no bonuses. It does not change nearby inventories or grant effects automatically on placement or load.
+For effects on the block itself, see [placed block visuals and light](VisualsandSound.md#placed-blocks). Use `"target": "block"` and supply the entry through the server API or the optional `properties.onPlaced` dictionary. Each key is a storage ID. Placement runs once, so reloading a chunk keeps the original timer. Adding an empty behavior creates no entries.
+
+For automatic grants to nearby entities in a cuboid, full-height column or room, use [AuraEmitter](AreaEmitters.md).
 
 ## Save compatibility
 
@@ -27,6 +29,8 @@ Existing affected coatings retain their data and release stacking slots during [
 ## Hit reaction budgets
 
 [Deflection](EffectTypes.md#hit-deflection) uses an attempt count separate from the doses of a stored consumable. A stored potion can spend one dose to give the drinker a five-attempt defense. Player statuses save their own spent attempts and cooldown deadline. Automatic armor wearer grants keep that state on the item under the coating row, indexed by child position. When the final charged child runs out, Aura removes the stored coating unless it also supplies an item operation or an unlimited wearer effect. A temporarily inactive child with charges left still counts. Keep the order of reactive children stable when toggling a coating. Reapplying the coating with `Set` while it is already enabled starts a fresh budget.
+
+[Event reactions](Reactions.md) share this ownership model. Each status has one attempt count and one cooldown deadline per rule. Keep the listener order stable across grant updates. The [poisoned blade](../examples/specs/poisoned-blade.json) keeps its five attempts on the item. Poison already applied to a victim has its own timer and survives removal of the blade coating.
 
 ## Attach storage to a block
 
@@ -139,15 +143,21 @@ if (storage.Get("example:reservoir") is { } entry)
     storage.Set(entry with { Enabled = false });
 ```
 
-A block can store entity effects. Item modifiers, wear budgets and inputs that require an item stack need item storage instead. The [host storage reference](DEVELOPERS.md#host-storage) also covers item slots, stacks and entities.
+A block can store entity effects alongside its own light and presentation entries. Item modifiers, wear budgets and inputs that require an item stack need item storage instead. The [host storage reference](DEVELOPERS.md#host-storage) also covers item slots, stacks and entities.
+
+## Effects on the block itself
+
+`TryAdd` and `TrySet` activate block entries directly. Use `PreviewApplication`, `GetActiveEffects` and `GetSuppressedEffects` to inspect conflicts. Use the same stacking rules as item modifiers. A permanent entry displaced by a newer one can resume. Set `"overflow":"suppress"` on the incoming spec to preserve a displaced timed entry too. Its timer keeps running. These entries cannot carry charges or be applied or linked to an entity.
+
+Aura schedules the earliest deadline for each loaded block with timed entries. A permanent entry needs no deadline. Unloading detaches that callback and stops client particles. Reloading removes expired block entries, restores active layers and reconciles the previous light. Removal and uninstall clear loaded block effects. Keep Aura installed while loading previously unloaded affected chunks if their saved lighting needs cleanup.
 
 ## Persistence and cleanup
 
 - **Save and reload.** The behavior writes the complete effect specifications and entry state under `auraStorage` → `aura:stored` in the block entity's save tree. The block JSON supplies the behavior. Providers populate the individual entries through the API.
-- **Time.** `ExpiresAtMs` uses `aura.NowMs`, Aura's unpaused world clock. A block entry's deadline advances while its chunk is unloaded. Unlinked expired entries are removed on access. An entry with a 30-minute lifetime can supply a five-minute timed effect in its final minute. The applied snapshot keeps its own five-minute duration.
-- **Removal and unload.** Track live recipients in the provider. For loaded-only grants, unlink them when the source block is removed or unloaded. The behavior serializes data and does not perform that cleanup. Recheck eligibility and re-establish links after reload or reconnection. Moving data into a dropped item also requires provider code.
+- **Time.** `ExpiresAtMs` uses `aura.NowMs`, Aura's unpaused world clock. A block entry's deadline advances while its chunk is unloaded. Expired passive doses are removed on access. An entry with a 30-minute lifetime can supply a five-minute timed effect in its final minute. The applied snapshot keeps its own five-minute duration.
+- **Removal and unload of entity grants.** Track live recipients in the provider. For loaded-only grants, unlink them when the source block is removed or unloaded. The behavior serializes data and does not perform that cleanup. Recheck eligibility and re-establish links after reload or reconnection. Moving data into a dropped item also requires provider code.
 - **Area effects.** An unloaded block's saved data cannot by itself serve as a live emitter. Keeping an area active across source chunk unloads would require a separate persistent registry, recipient detection and membership checks. AuraStorage provides none of those automatically.
 
 ## Implementation and tests
 
-See [the block behavior and storage operations](../src/Storage/Storage.cs), [host access and unlinking](../src/Core/Applications.cs), [duration edits](../src/Runtime/Durations.cs) and [storage round-trip and link tests](../tests/SpecTests.cs).
+See [block deadlines](../src/Blocks/BlockEffects.cs), [block tests](../tests/BlockEffectTests.cs), [the block behavior and storage operations](../src/Storage/Storage.cs), [host access and unlinking](../src/Core/Applications.cs), [duration edits](../src/Runtime/Durations.cs) and [storage round-trip and link tests](../tests/SpecTests.cs).

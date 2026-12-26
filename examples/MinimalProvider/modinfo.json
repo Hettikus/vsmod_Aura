@@ -5,5 +5,5 @@
   "version": "0.1.0",
   "description": "A small example of registering and applying a timed Aura operation.",
   "side": "Universal",
-  "dependencies": { "game": "1.22.8", "aura": "0.5.77" }
+  "dependencies": { "game": "1.22.8", "aura": "0.5.90" }
 }

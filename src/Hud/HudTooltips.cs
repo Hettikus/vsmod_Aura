@@ -17,7 +17,8 @@ internal sealed partial class ItemTooltips
             var entry = new JObject { ["type"] = op["type"] };
             if (op["type"]?.ToString().StartsWith("aura:",StringComparison.Ordinal) == true)
                 foreach (var p in op.Properties())
-                    if (p.Name is "value" or "valueByTier" or "stat" or "property" or "operation" or "percent" or
+                    if (p.Name == "effect" && p.Value is JObject) continue;
+                    else if (p.Name is "valueFrom" or "value" or "valueByTier" or "stat" or "property" or "operation" or "percent" or
                         "lightHSV" or "tags" or "damageTypes" or "multiplier" or "strength" or "perceptionBonus" or
                         "magnitude" or "duration" or "count" or "tag" or "effect")
                         entry[p.Name] = p.Value;
@@ -26,7 +27,7 @@ internal sealed partial class ItemTooltips
         preview["operations"] = ops;
         if (data["trigger"] is JObject trigger && (string?)trigger["type"] is "onHitReceived" or "interval")
             preview["trigger"] = new JObject(trigger.Properties().Where(p => p.Name is "type" or "chance" or "attackType"
-                or "minimumDamage" or "maximumDamage" or "damageTypes"));
+                or "minimumDamage" or "maximumDamage" or "damageTypes" or "minGeneration" or "maxGeneration"));
         if (data["conditions"] != null) preview["conditions"] = data["conditions"];
         return preview.ToString(Formatting.None);
     }
@@ -75,6 +76,8 @@ internal sealed partial class ItemTooltips
                     string attack = T((string?)trigger["attackType"] ?? "any");
                     lines.Add(T("chance",attack,100*((double?)trigger["chance"] ?? 1)));
                     if (trigger["damageTypes"] is JArray types) lines.Add(string.Join(", ",types.Values<string>()));
+                    if (trigger["minGeneration"] != null || trigger["maxGeneration"] != null)
+                        lines.Add(T("attacker-generation",trigger["minGeneration"]?.ToString() ?? "0",trigger["maxGeneration"]?.ToString() ?? "∞"));
                     if (trigger["minimumDamage"] != null || trigger["maximumDamage"] != null)
                         lines.Add(T("incoming",trigger["minimumDamage"]?.ToString() ?? "0",trigger["maximumDamage"]?.ToString() ?? "∞"));
                 }

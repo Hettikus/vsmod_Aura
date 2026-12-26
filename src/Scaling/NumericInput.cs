@@ -13,6 +13,15 @@ internal sealed class NumericInput
     internal bool Polled => Source is "external" or "altitude" or "light" or "sunlight" or "daylight" or "blockLight" or "maxLight" or "temperature" or "hourOfDay" or "month" or "dayOfYear";
     internal string[] WatchKeys { get; } = [];
 
+    internal string[] StatKeys { get; } = [];
+    internal double StatValue(StatSample sample)
+    {
+        double n = sample.Get(StatKeys[0]);
+        if (StatKeys.Length == 1) return n;
+        double divisor = sample.Get(StatKeys[1]);
+        return divisor > 0 && double.IsFinite(divisor) ? n / divisor : double.NaN;
+    }
+
     internal string[] ExternalKeys { get; } = [];
     internal double ExternalValue(ExternalValues? values)
     {
@@ -31,6 +40,13 @@ internal sealed class NumericInput
     {
         Source = source;
         if (path == null) return;
+        if (source == "stat")
+        {
+            if (string.IsNullOrWhiteSpace(path) || divisor != null && string.IsNullOrWhiteSpace(divisor))
+                throw new ArgumentException("Expected a nonempty stat name");
+            StatKeys = divisor == null ? [path] : [path, divisor];
+            return;
+        }
         if (source == "external")
         {
             if (!Catalog.ValidSource(path) || (divisor != null && !Catalog.ValidSource(divisor)))
@@ -41,11 +57,11 @@ internal sealed class NumericInput
         key = ParsePath(path);
         relativeTo = divisor == null ? null : ParsePath(divisor);
         percentage = percent;
-        if (source == "watchedAttribute")
+        if (source is "watchedAttribute" or "generation")
         {
             if (key[0] == "stats" || relativeTo?[0] == "stats")
                 throw new ArgumentException("The watched stats tree is reserved");
-            if (key[0] is SmithingSpeed.Key or Stepping.Key or Climbing.Key or Climbing.SpeedKey or FallGravity.Key || relativeTo?[0] is SmithingSpeed.Key or Stepping.Key or Climbing.Key or Climbing.SpeedKey or FallGravity.Key)
+            if (key[0] is SmithingSpeed.Key or Stepping.Key or Climbing.Key or Climbing.SpeedKey or FallGravity.Key or GroundMovement.Key || relativeTo?[0] is SmithingSpeed.Key or Stepping.Key or Climbing.Key or Climbing.SpeedKey or FallGravity.Key or GroundMovement.Key)
                 throw new ArgumentException("Resolved movement and smithing modifiers cannot be used as an effect input");
             WatchKeys = relativeTo != null && relativeTo[0] != key[0] ? [key[0], relativeTo[0]] : [key[0]];
         }
@@ -63,7 +79,7 @@ internal sealed class NumericInput
     {
         if (obj["source"]?.Type != JTokenType.String) throw AuraValidationException.ForField(obj, "source", "Expected numeric source");
         string source = (string)obj["source"]!;
-        if (source is "external" or "watchedAttribute" or "entityAttribute" or "stackAttribute" or "collectibleAttribute")
+        if (source is "stat" or "external" or "watchedAttribute" or "entityAttribute" or "stackAttribute" or "collectibleAttribute")
         {
             if (obj["key"]?.Type != JTokenType.String || obj["relativeTo"] is { Type: not JTokenType.String })
                 throw AuraValidationException.ForField(obj, obj["key"]?.Type != JTokenType.String ? "key" : "relativeTo", "A numeric input path");
@@ -80,11 +96,12 @@ internal sealed class NumericInput
             }
         }
         if (obj["key"] != null || obj["relativeTo"] != null)
-            throw AuraValidationException.At((obj["key"] ?? obj["relativeTo"])!, "Only attribute and external inputs accept key and relativeTo");
+            throw AuraValidationException.At((obj["key"] ?? obj["relativeTo"])!, "Only attribute, stat and external inputs accept key and relativeTo");
         if (source is "durability" or "altitude") return new(source);
         if (!condition) throw AuraValidationException.ForField(obj, "source", "A supported scaling source");
         return source switch
         {
+            "generation" => new(source,source),
             "healthPercent" => new("watchedAttribute", "health.currenthealth", "health.maxhealth", true),
             "saturationPercent" => new("watchedAttribute", "hunger.currentsaturation", "hunger.maxsaturation", true),
             "temporalStability" => new("watchedAttribute", source),
@@ -181,6 +198,7 @@ internal sealed class NumericInput
 
     internal double Value(Entity? host, ItemStack? stack) => Source switch
     {
+        "generation" when host!=null => GenerationRange.Value(host),
         "entityAttribute" => Attribute(host?.Attributes),
         "watchedAttribute" => Attribute(host?.WatchedAttributes),
         "stackAttribute" => Attribute(stack?.Attributes),

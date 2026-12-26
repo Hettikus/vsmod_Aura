@@ -45,6 +45,8 @@ internal sealed class Condition
     private Condition[] children = [];
     internal Condition[] Children => children;
     internal bool FromStack { get; private init; }
+    internal IEnumerable<string> StatKeys => children.Length > 0 ?
+        children.SelectMany(c => c.StatKeys) : input?.StatKeys ?? [];
     internal IEnumerable<string> ExternalKeys => children.Length > 0 ?
         children.SelectMany(c => c.ExternalKeys) : input?.ExternalKeys ?? [];
     internal bool UsesAltitude => input?.Source == "altitude" || children.Any(c => c.UsesAltitude);
@@ -146,19 +148,21 @@ internal sealed class Condition
         return items.Count == 0 ? !any : null;
     }
 
-    internal bool Test(Entity? host, ItemStack? stack, EnvironmentSample? sample = null)
+    internal bool Test(Entity? host, ItemStack? stack, EnvironmentSample? sample = null, StatSample? stats = null)
     {
         if (children.Length != 0)
         {
             foreach (var child in children)
-                if (child.Test(host, stack, sample) == any) return any;
+                if (child.Test(host, stack, sample, stats) == any) return any;
             return !any;
         }
         if (Polled && (sample == null || host == null)) return false;
         if (input != null)
         {
             if (comparison != null) return comparison.Test(input, host, stack, negate);
-            double n = Polled ? sample!.Read(input, host!) : input.Value(host, stack);
+            double n = input.Source == "stat" && host != null
+                ? input.StatValue(stats ?? new StatSample(host, input.StatKeys))
+                : Polled ? sample!.Read(input, host!) : input.Value(host, stack);
             return double.IsFinite(n) && (n >= min && n <= max) != negate;
         }
         if (source == "underwater") return sample!.Liquid(host!) is {} liquid && keys.Contains(liquid) == expected;
@@ -175,10 +179,10 @@ internal sealed class Condition
 
 internal sealed partial class Effects
 {
-    private static int? FailedCondition(Definition def, Entity host, ItemStack? stack, EnvironmentSample? sample)
+    private static int? FailedCondition(Definition def, Entity host, ItemStack? stack, EnvironmentSample? sample, StatSample? stats)
     {
         for (int i = 0; i < def.Conditions.Length; i++)
-            if (!def.Conditions[i].Test(host, stack, sample)) return i;
+            if (!def.Conditions[i].Test(host, stack, sample, stats)) return i;
         return null;
     }
 
@@ -189,14 +193,15 @@ internal sealed partial class Effects
     private void WatchConditions(Effect effect)
     {
         effect.FailedConditionIndex = null;
-        effect.MeetsConditions = effect.Definition.PatchFailure == null && OperationsEnabled(effect.Definition);
-        if (!effect.MeetsConditions) return;
-        if (!effect.Enabled || effect.Definition.Conditions.Length == 0) return;
+        effect.InputsReady = effect.Definition.PatchFailure == null && OperationsEnabled(effect.Definition);
+        if (!effect.InputsReady || !effect.Enabled) return;
+        if (effect.Definition.StatKeys.Length > 0) WatchStats(effect);
+        if (effect.Definition.Conditions.Length == 0 && effect.Stats == null) return;
         if (effect.Definition.PollConditions) WatchAltitude(effect);
         effect.Environment = pollingEnabled && effect.Definition.PollConditions
             ? new() { External = altitudes[effect.Host].External } : null;
-        effect.FailedConditionIndex = FailedCondition(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment);
-        effect.MeetsConditions = effect.FailedConditionIndex == null;
+        effect.FailedConditionIndex = FailedCondition(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment, effect.Stats);
+        effect.InputsReady = effect.FailedConditionIndex == null && effect.Definition.ScalesReady(effect.Stats);
         foreach (var key in effect.Definition.Conditions.SelectMany(c => c.WatchKeys).Distinct())
         {
             Action listener = () => Recheck(effect);
@@ -207,6 +212,7 @@ internal sealed partial class Effects
 
     private void UnwatchConditions(Effect effect)
     {
+        if (effect.Stats != null) UnwatchStats(effect);
         if (effect.Definition.PollConditions) UnwatchAltitude(effect);
         if (effect.ConditionListeners == null) return;
         foreach (var listener in effect.ConditionListeners) effect.Host.WatchedAttributes.UnregisterListener(listener);
@@ -217,10 +223,11 @@ internal sealed partial class Effects
     {
         if (effect.Definition.PatchFailure != null || !OperationsEnabled(effect.Definition) || !effect.Enabled || !Present(effect) || effect.Expired(clock())) return;
         if (refresh) effect.Environment = sample;
-        effect.FailedConditionIndex = FailedCondition(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment);
-        bool pass = effect.FailedConditionIndex == null;
-        if (pass == effect.MeetsConditions) return;
-        effect.MeetsConditions = pass;
+        effect.FailedConditionIndex = FailedCondition(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment, effect.Stats);
+        bool pass = effect.FailedConditionIndex == null && effect.Definition.ScalesReady(effect.Stats);
+        if (pass == effect.InputsReady) return;
+        TrackTransition(effect);
+        effect.InputsReady = pass;
         // An operation can change its own input during activation (e.g. warming).
         // Let it finish registering its cleanup before running another balance.
         if (balancing.Contains(effect.Host))

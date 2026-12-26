@@ -1,0 +1,28 @@
+{
+  "code": "example:poison-coating",
+  "duration": { "type": "permanent" },
+  "activation": { "location": "held", "hand": "main" },
+  "wearerEffects": [
+    {
+      "code": "example:poisoned-blade",
+      "duration": { "type": "permanent" },
+      "charges": 5,
+      "trigger": { "type": "onDamageDealt", "attackType": "melee" },
+      "operations": [
+        {
+          "type": "aura:applyEffect",
+          "target": "victim",
+          "effect": {
+            "code": "example:poison",
+            "tags": ["poison", "debuff"],
+            "duration": { "type": "time", "value": 10, "unit": "seconds" },
+            "trigger": { "type": "interval", "value": 2, "unit": "seconds" },
+            "operations": [
+              { "type": "aura:modifyHealth", "value": -1, "damageTypes": ["Poison"] }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

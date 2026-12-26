@@ -83,6 +83,16 @@ internal static class SurvivalTests
         runtime.Schedule.Dispatch(now+=1000);
         check(host.Last==(EnumDamageType.Fire,10f) && host.Hits==hits+2,"pulse rechecks resistance and max HP");
         hp.MaxHealth=32;
+        var poison=catalog.Compile(EffectSpec.Parse("""
+        {code:'test:poison',tags:['poison'],trigger:{type:'interval',value:5,unit:'seconds'},
+        duration:{type:'time',value:60,unit:'seconds'},operations:[{type:'aura:modifyHealth',value:-4}]}
+        """));
+        runtime.Apply(host,poison,"poison",1,false);
+        check(Dose("partial-antidote") && runtime.List(host,true).Single(s=>s.Source=="poison").RemainingMs==45000,
+            "antidote shortens poison to 45 seconds");
+        runtime.Schedule.Dispatch(now+=5000);
+        check(host.Last==(EnumDamageType.Injury,2f),"partial poison now deals two HP per pulse");
+        runtime.Remove(host,"poison");
         foreach (var names in new[]{"[]","['Heal']","['poison']","[1]","['Fire','Heal']","null"})
         {
             bool refused=false;
@@ -166,12 +176,70 @@ internal static class SurvivalTests
         runtime.Schedule.Dispatch(now+=60000);
         check(breath.HasAir && breath.Oxygen<breath.MaxOxygen,"expiry allows natural recovery without refilling");
         runtime.SetPolling(true);
+        check(!Dose("body-warming"),"temperature pulses require a body temperature behavior");
         var temp=host.Attach(new EntityBehaviorBodyTemperature(host));
         temp.Initialize(host.Properties,JsonObject.FromJson("{}"));
+        temp.CurBodyTemperature=31;
+        var warm=Sample("body-warming");
+        var cool=Sample("body-cooling");
+        runtime.SetPolling(false);
+        temp.NormalBodyTemperature=38;
+        var resistance=catalog.Compile(EffectSpec.Parse("""
+        {code:'test:insulated',duration:{type:'permanent'},operations:[
+          {type:'aura:effectResistance',tags:['warmth'],magnitude:0.5}]}
+        """));
+        runtime.Apply(host,resistance,"insulated",1,true);
+        var predicted=runtime.Preview(host,warm,"warm",1,false,true);
+        check(predicted.Values.Single(v=>v.Parameter=="degreesPerPulse").Value==.125 &&
+            predicted.Values.Single(v=>v.Parameter=="targetTemperature").Value==38 &&
+            temp.CurBodyTemperature==31,"temperature preview scales the step and keeps the entity target");
+        check(runtime.Apply(host,warm,"warm",1,false),"temperature interval works with polling disabled");
+        runtime.Schedule.Dispatch(now+=4999);
+        check(temp.CurBodyTemperature==31,"first warming pulse waits for interval");
+        runtime.Schedule.Dispatch(++now);
+        check(temp.CurBodyTemperature==31.125f,"resistance affects warming");
+        runtime.Remove(host,"insulated");
+        runtime.Schedule.Dispatch(now+=15000);
+        check(temp.CurBodyTemperature==31.375f,"missed temperature pulses do not accumulate");
+        temp.CurBodyTemperature=37.875f;
+        runtime.Schedule.Dispatch(now+=5000);
+        check(temp.CurBodyTemperature==38,"warming stops at custom normal temperature");
+        temp.CurBodyTemperature=40;
+        int writes=0;
+        Action observe=()=>writes++;
+        host.WatchedAttributes.RegisterModifiedListener("bodyTemp",observe);
+        runtime.Schedule.Dispatch(now+=5000);
+        host.WatchedAttributes.UnregisterListener(observe);
+        check(temp.CurBodyTemperature==40 && writes==0,"warming above target leaves the watched tree alone");
+        temp.CurBodyTemperature=36;
+        runtime.Schedule.Dispatch(now+=5000);
+        check(temp.CurBodyTemperature==36.25f,"warming resumes after exposure");
+        runtime.Remove(host,"warm");
+        check(temp.CurBodyTemperature==36.25f,"removal keeps previous temperature changes");
+        temp.NormalBodyTemperature=37;
+        runtime.SetPolling(true);
+        check(runtime.Apply(host,cool,"chill",1,false),"negative temperature pulse applies");
+        runtime.Schedule.Dispatch(now+=5000);
+        check(temp.CurBodyTemperature==35.75f,"cooling lowers temperature");
+        temp.CurBodyTemperature=35.125f;
+        runtime.Schedule.Dispatch(now+=5000);
+        check(temp.CurBodyTemperature==35,"cooling stops at explicit target");
+        temp.CurBodyTemperature=34;
+        runtime.Schedule.Dispatch(now+=5000);
+        check(temp.CurBodyTemperature==34,"cooling cannot warm a cold host");
         temp.CurBodyTemperature=31;
         var protection=Sample("prevent-freezing");
         check(runtime.Apply(host,protection,"equipment",1,true) && temp.CurBodyTemperature==temp.NormalBodyTemperature,
             "warm an already freezing entity");
+        runtime.Schedule.Dispatch(now+=5000);
+        check(temp.CurBodyTemperature==37,"freeze protection wins below normal");
+        temp.CurBodyTemperature=40;
+        runtime.Schedule.Dispatch(now+=5000);
+        check(temp.CurBodyTemperature==39.5f,"freeze protection allows cooling above normal");
+        runtime.Schedule.Dispatch(now+=5000);
+        check(temp.CurBodyTemperature==39 && runtime.Count(host,cool.Code)==0,"cooling expires after final pulse");
+        runtime.Schedule.Dispatch(now+=5000);
+        check(temp.CurBodyTemperature==39,"expired cooling stops without rollback");
         temp.CurBodyTemperature=42;
         check(temp.CurBodyTemperature==42,"heat unaffected");
         temp.CurBodyTemperature=32;

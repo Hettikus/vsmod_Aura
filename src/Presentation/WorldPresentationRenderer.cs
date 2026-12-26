@@ -34,6 +34,9 @@ internal sealed partial class StatusHud
 {
     private void UpdateWorld()
     {
+        worldUniforms.Restore();
+        fullscreen.Draw(shaderTimeline.Custom);
+        highlights.Composite();
         if (clock>=nextConfigCheck)
         {
             nextConfigCheck=clock+1000;

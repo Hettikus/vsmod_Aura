@@ -1,0 +1,24 @@
+{
+  "code": "example:animation-rage",
+  "duration": { "type": "time", "value": 20, "unit": "seconds" },
+  "operations": [{ "type": "aura:modifyStat", "stat": "meleeWeaponsDamage", "value": 0.1 }],
+  "presentation": {
+    "onCast": [{
+      "type": "aura:animation",
+      "animation": "rage",
+      "speed": 1.2,
+      "sounds": [{
+        "frame": 5,
+        "sound": ["game:sounds/creature/hooved/large/redstag/roar1", "game:sounds/creature/hooved/large/redstag/roar2"],
+        "volume": 0.65,
+        "pitch": [0.85, 1]
+      }]
+    }],
+    "whileActive": [{
+      "type": "aura:animation",
+      "animation": "cough",
+      "mode": "periodic",
+      "interval": 5
+    }]
+  }
+}

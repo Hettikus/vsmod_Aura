@@ -1,0 +1,12 @@
+{
+  "code": "example:vampirism",
+  "duration": { "type": "permanent" },
+  "trigger": { "type": "onDamageDealt", "attackType": "melee" },
+  "operations": [
+    {
+      "type": "aura:modifyHealth",
+      "target": "self",
+      "valueFrom": { "source": "event.healthLost", "multiplier": 0.15 }
+    }
+  ]
+}

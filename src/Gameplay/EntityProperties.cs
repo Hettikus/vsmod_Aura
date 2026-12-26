@@ -68,6 +68,9 @@ internal sealed class ModifyEntityProperty : IAuraOperation
         else throw new ArgumentException("Use one value or valueByTier");
     }
 
+    internal bool HasMagnitude(int tier) => !Field.Boolean &&
+        (tiers == null ? value : tiers.GetValueOrDefault(tier, Multiply ? 1 : 0)) != (Multiply ? 1 : 0);
+
     internal double Scaled(double amount, double factor) =>
         Multiply ? 1 + (amount - 1) * factor : amount * factor;
 
@@ -296,7 +299,7 @@ internal sealed partial class Effects
                 {
                     UnwatchScaling(e);
                     e.PropertyValues = null;
-                    e.ActionValues = null;
+                    e.MultiplierValues = null;
                     e.MovementValues = null;
                     Watch(e);
                 }
@@ -308,8 +311,12 @@ internal sealed partial class Effects
 
     internal void ClearStaleProperties(Entity host)
     {
-        if (!active.ContainsKey(host)) { Stepping.Publish(host); Climbing.Clear(host); FallGravity.Publish(host); }
-        if (host is EntityPlayer && !active.ContainsKey(host)) SmithingSpeed.Publish(host, 1);
+        if (!active.ContainsKey(host)) { Stepping.Publish(host); Climbing.Clear(host); FallGravity.Publish(host); GroundMovement.Publish(host); }
+        if (host is EntityPlayer && !active.ContainsKey(host))
+        {
+            SmithingSpeed.Publish(host, 1);
+            EntityModifiers.PublishRecovery(host, 1);
+        }
         if (!propertyStates.ContainsKey(host)) PropertyOverrides.ClearSaved(host);
     }
 }

@@ -63,12 +63,12 @@ internal static class PatchIsolationTests
         groups.Install("tooltips", _=>throw new MissingMethodException("test tooltip target"));
         using (var hooks = new GameHooks(runtime,()=>now,groups))
         {
-            check(messages.Count==5 && groups.Failed("smithing") && groups.Describe("").Contains("Installed: 14, failed: 5"),
+            check(messages.Count==5 && groups.Failed("smithing") && groups.Describe("").Contains("Installed: 18, failed: 5"),
                 "patch failures logged once, independent groups continue and no retries");
             int successes=0;
             groups.LogInstalled(_=>successes++);
             groups.LogInstalled(_=>successes++);
-            check(successes==14 && groups.Describe("aura.durability").Contains("DamageItem"),"patch diagnostics list targets once");
+            check(successes==18 && groups.Describe("aura.durability").Contains("DamageItem"),"patch diagnostics list targets once");
             using (var client = new GameHooks(null,()=>now))
                 check(ReferenceEquals(GameHooks.Patches,groups),"single player shares patch groups");
             check(ReferenceEquals(GameHooks.Patches,groups) && api.IsOperationAvailable("aura:stepHeight") &&
@@ -112,7 +112,7 @@ internal static class PatchIsolationTests
         }
         using (var recovered = new GameHooks(runtime,()=>now))
         {
-            check(GameHooks.Patches.Describe("").Contains("Installed: 19, failed: 0") &&
+            check(GameHooks.Patches.Describe("").Contains("Installed: 23, failed: 0") &&
                 api.IsOperationAvailable("aura:emitLight"),"clean reinstall restores all groups");
             bool supportsKnockback = typeof(CollectibleObject).GetMethod("GetKnockbackStrength",[typeof(ItemStack)]) != null;
             var knockback=JObject.Parse("{type:'aura:modifyItemStat',stat:'knockbackStrength',value:1}");

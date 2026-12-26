@@ -11,6 +11,21 @@ internal sealed class EmitLight : IAuraOperation
     internal static byte[] DefaultLight => [0, 0, 10];
     internal byte[] Light { get; private set; } = [];
 
+    internal string? Anchor { get; private set; }
+
+    internal void ConfigureBlock(JObject settings)
+    {
+        if (settings["anchor"] is {} name)
+        {
+            if (name.Type != JTokenType.String || string.IsNullOrWhiteSpace(name.ToString()) || name.ToString().Length > 128)
+                throw AuraValidationException.At(name, "A nonempty block anchor up to 128 characters");
+            Anchor = name.ToString();
+            settings = (JObject)settings.DeepClone();
+            settings.Remove("anchor");
+        }
+        Configure(settings, false);
+    }
+
     internal bool Additive { get; private set; }
     internal bool BoostOnly { get; private set; }
     internal int Rgb { get; private set; }

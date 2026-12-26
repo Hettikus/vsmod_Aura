@@ -28,8 +28,9 @@ internal sealed partial class Effects
                 victims.Add(effect);
                 continue;
             }
-            if (effect.PausedAt != null || (effect.Timer.Due == null && effect.CooldownLeft(now) == 0)) continue;
+            if (effect.PausedAt != null || (effect.Presentation==null && effect.Timer.Due == null && (effect.Budget?.LastDeadline ?? 0) <= now)) continue;
             effect.PausedAt = now;
+            StopAnimations(effect);
             Schedule.Set(effect.Wake, null);
             Store(effect);
             paused.Add(effect);
@@ -68,7 +69,7 @@ internal sealed partial class Effects
         if (value is not ITreeAttribute row || !row.GetBool("persistThroughDeath")) return false;
         if (row.HasAttribute("pausedAt")) return true;
         if (row.TryGetLong("end") <= now) return false;
-        if (row.HasAttribute("end") || row.HasAttribute("next") || row.GetLong("cooldownUntil") > now) row.SetLong("pausedAt", now);
+        if (row.HasAttribute("end") || row.HasAttribute("next") || row.HasAttribute("reactions") || row.GetLong("cooldownUntil") > now) row.SetLong("pausedAt", now);
         return true;
     }
 
@@ -80,8 +81,9 @@ internal sealed partial class Effects
         {
             if (effect.PausedAt is not long paused) continue;
             effect.Timer = effect.Timer.Shift(now - paused);
-            if (effect.Budget is {} budget && budget.Until > paused) budget.Until += now - paused;
+            effect.Budget?.Shift(paused,now - paused);
             effect.PausedAt = null;
+            StartAnimations(effect,now);
             if (effect.Link != null) effect.Link = effect.Link with { End = effect.Timer.End };
             Store(effect);
             Schedule.Set(effect.Wake, effect.Due);
@@ -107,7 +109,7 @@ internal sealed partial class Effects
             if (value is not ITreeAttribute row || row.TryGetLong("pausedAt") is not long paused) continue;
             if (row.TryGetLong("end") is long end) row.SetLong("end", checked(end + (now - paused)));
             if (row.TryGetLong("next") is long next) row.SetLong("next", checked(next + (now - paused)));
-            if (row.GetLong("cooldownUntil") > paused) row.SetLong("cooldownUntil", row.GetLong("cooldownUntil") + now - paused);
+            HitBudget.ShiftSaved(row, paused, now - paused);
             row.RemoveAttribute("pausedAt");
         }
     }

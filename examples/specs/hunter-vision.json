@@ -1,0 +1,50 @@
+{
+  "code": "example:hunter-vision",
+  "duration": {
+    "type": "time",
+    "value": 60,
+    "unit": "seconds"
+  },
+  "presentation": {
+    "whileActive": [
+      {
+        "type": "aura:highlightEntities",
+        "maxGeneration": 0,
+        "tags": [
+          "animal"
+        ],
+        "minRange": 0,
+        "maxRange": 10,
+        "occlusion": "always",
+        "mode": "silhouette",
+        "opacity": 0.45,
+        "color": "#FF7038"
+      },
+      {
+        "type": "aura:highlightEntities",
+        "maxGeneration": 0,
+        "tags": [
+          "animal"
+        ],
+        "minRange": 10,
+        "maxRange": 30,
+        "occlusion": "vegetation",
+        "mode": "outline",
+        "color": "#FFCA52"
+      },
+      {
+        "type": "aura:highlightEntities",
+        "maxGeneration": 0,
+        "tags": [
+          "animal"
+        ],
+        "minRange": 30,
+        "maxRange": 50,
+        "occlusion": "visible",
+        "mode": "outline",
+        "color": "#FFEEC0",
+        "distanceFade": 0.75
+      }
+    ]
+  }
+}

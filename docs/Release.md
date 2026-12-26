@@ -35,7 +35,7 @@ The [release script](../tests/release.py) runs the source checks and builds Aura
 | `aura-test-kit_<version>.zip` | Outer distribution archive with the runtime, test provider and testing instructions. Extract once. |
 | `SHA256SUMS` | SHA-256 digests of the ZIPs produced in this run. |
 
-On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_0.5.77.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
+On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_0.5.90.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
 
 ## Before publishing 1.0
 

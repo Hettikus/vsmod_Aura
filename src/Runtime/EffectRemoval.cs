@@ -49,10 +49,16 @@ internal sealed partial class Effects
 
     private int RemoveBatch(Effect[] effects, string reason)
     {
+        List<Effect>? endings = null;
+        if (!Administrative && reason is "expired" or "cleansed" or "depleted" or "removed")
+            foreach (var e in effects)
+                if (e.Count > 0 && e.Definition.Reactions.Length > 0 && Present(e) &&
+                    (reason != "removed" || e.Link == null)) (endings ??= new()).Add(e);
         var changes = effects.Where(Present).Select(e => Drop(e, reason)).ToArray();
         foreach (var host in effects.Select(e => e.Host).Distinct()) Balance(host);
         rearm();
         foreach (var change in changes) notify(change);
+        if (endings != null) foreach (var e in endings) Lifecycle(e,reason,true);
         return changes.Length;
     }
 
@@ -71,7 +77,7 @@ internal sealed partial class Effects
     {
         UnwatchScaling(effect);
         effect.PropertyValues = null;
-        effect.ActionValues = null;
+        effect.MultiplierValues = null;
         effect.MovementValues = null;
         if (effect.Count > 0) effect.Run((op, ctx) => op.Deactivate(ctx), error);
         effect.ScaledValues = null;
@@ -80,6 +86,7 @@ internal sealed partial class Effects
 
     private void Stop(Effect effect)
     {
+        StopAnimations(effect);
         UnwatchConditions(effect);
         effect.Reserved = false;
         Schedule.Set(effect.Wake, null);
@@ -93,8 +100,15 @@ internal sealed partial class Effects
         Stepping.Publish(host);
         Climbing.Clear(host);
         FallGravity.Publish(host);
-        if (host is Vintagestory.API.Common.EntityPlayer) SmithingSpeed.Publish(host, 1);
+        GroundMovement.Publish(host);
+        if (host is Vintagestory.API.Common.EntityPlayer)
+        {
+            SmithingSpeed.Publish(host, 1);
+            EntityModifiers.PublishRecovery(host, 1);
+        }
         reactions.Remove(host);
+        eventIndex.Remove(host);
+        transitions.Remove(host);
         bonuses.Remove(host);
         if (propertyStates.Remove(host, out var state)) state.Resolve(host, null);
         else PropertyOverrides.ClearSaved(host);
@@ -107,6 +121,7 @@ internal sealed partial class Effects
 
     internal void Clear()
     {
+        ClearBlockEffects(false);
         bonuses.Clear();
         foreach (var host in active.Keys.ToArray()) Detach(host);
     }
@@ -120,6 +135,7 @@ internal sealed partial class Effects
         int removed = 0;
         try
         {
+            ClearBlockEffects(true);
             // Include dormant records, unconfirmed grants and hosts outside LoadedEntities.
             foreach (var host in active.Keys.Concat(loaded).Distinct().ToArray())
             {

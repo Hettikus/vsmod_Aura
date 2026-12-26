@@ -26,6 +26,58 @@ Use the [effect schema](../schema/aura-effect.schema.json) and [validation guide
 
 A compatible addition is optional and leaves the behavior of existing input unchanged. A renamed field, different default, newly required field or reinterpretation of an existing value needs a breaking-change review. Set the minimum Aura dependency when using newly added functionality. Older libraries can reject unknown fields.
 
+### Creature highlights in 0.5.90
+
+The JSON baseline adds private [creature highlighting](VisualsandSound.md#creature-highlights), presentation-only statuses, [generation filters](Reactions.md#generation-filters) and the host `generation` condition. Client settings add `ShowEntityHighlights` and `MaxHighlightedEntities`. The provider API and save format stay at v1.
+
+### Terrain-dependent movement in 0.5.89
+
+The JSON baseline adds two continuous operations, [`aura:groundSpeed` and `aura:terrainPenaltyResistance`](EffectTypes.md#terrain-dependent-movement). Both support optional terrain filters, mount selection and existing scaling. The provider API and save format stay at v1.
+
+### Fullscreen shaders in 0.5.88
+
+The optional [shader layer](VisualsandSound.md#fullscreen-shaders) extends presentation JSON. Custom programs use [a pair of client assets and named uniforms](VisualsandSound.md#supplying-a-custom-shader). No change to public C# signatures or the save format.
+
+### Character animations in 0.5.87
+
+The optional [animation layer](VisualsandSound.md#character-animations) extends presentation JSON. Provider API and save format versions stay unchanged. Animation poses and pending cosmetic attempts are transient. Active effects start new presentation intervals on restore.
+
+### Partial cleansing in 0.5.86
+
+The optional [cleanse reductions](EffectTypes.md#partial-cleansing) extend the JSON baseline. Existing requests with neither field retain full removal. [Provider methods](DEVELOPERS.md#editing-magnitude) add `PartialCleanse`, `SetMagnitude`, `MultiplyMagnitude`, `EffectStatus.InstanceMagnitude` and the optional `IMagnitudeOperation` interface. The original `Cleanse` signature is unchanged. Entity save rows can contain an optional float `instanceMagnitude` that defaults to 1. Version 1 remains readable.
+
+### Gradual body temperature in 0.5.85
+
+The [modifyBodyTemperature operation](EffectTypes.md#gradual-body-temperature) extends the JSON baseline for interval triggers. It accepts a signed nonzero `value` in °C per pulse and an optional `targetTemperature` from 31 to 45 °C. The provider API and save format are unchanged.
+
+### Temporal stability recovery in 0.5.84
+
+The [temporalStabilityRecovery operation](EffectTypes.md#temporal-stability-recovery) extends the JSON baseline with a nonnegative multiplier and optional scaling. Existing drain and instant operations keep their semantics. The provider API and save format are unchanged.
+
+### Flat damage reduction in 0.5.83
+
+The [damageReduction operation](EffectTypes.md#flat-damage-reduction) extends the JSON baseline. The [provider API](DEVELOPERS.md#resistance-queries) adds `GetFlatDamageReduction` and `GetLeastResistedDamageTypeForAmount`. Existing multiplier queries retain their original semantics. Mixed Aura damage now selects a type using the current hit amount. No save format change is required.
+
+### Drop aggro in 0.5.82
+
+The [dropAggro](EffectTypes.md#drop-aggro) operation extends the JSON baseline for standalone instant effects and reaction actions. The provider API and save format are unchanged.
+
+### Player visibility in 0.5.81
+
+Added the [hidePlayerShape operation](EffectTypes.md#player-visibility) and [RegisterPlayerShapePart](DEVELOPERS.md#registering-player-shape-parts) to the candidate JSON and provider contracts. The original effect stores logical keys. Re-register custom keys each startup so restored effects can resolve them. Watched visibility is derived from active sources. The v1 save format is unchanged.
+
+### Blended stat inputs in 0.5.80
+
+The optional [`stat` source](EffectTypes.md#blended-stat-inputs) extends numeric conditions and entity scaling. It uses `key` and optional `relativeTo`. The JSON schema fingerprint changes. The public API and save format stay unchanged. Runtime validation checks dependencies between fields that the editor schema cannot compare.
+
+### Event reactions in 0.5.79
+
+Adds `RegisterTrigger` and `FireTrigger` and the optional [event reaction syntax](Reactions.md). Existing deflection and instant specifications remain valid. The first cooldown and shared attempt count use the original fields. Additional cooldown slots are stored under the optional `reactions` subtree of the same owner. The declaration order identifies each slot. Providers should preserve that order across grant updates. The save format version remains 1.
+
+### Placed block effects in 0.5.78
+
+The optional `target: "block"` schema adds [placed block effects](VisualsandSound.md#placed-blocks). Existing entity and item input stays unchanged. `AuraStorageBehavior` now overrides additional Vintage Story lifecycle and mesh callbacks. Provider calls and the save version remain unchanged. A stored block row carries a `block` flag. The optional block entity field `aura:blockLight` records the previous light per cell so reload can remove stale emissions.
+
 ### Hot item permissions in 0.5.77
 
 This pre-1.0 change replaces the combined `aura:heatResistantHands` operation in the [candidate JSON baseline](../contracts/json-v1.json). Replace each true `allowHolding` flag with `{"type":"aura:heatResistHold"}` and each true `allowCrafting` flag with `{"type":"aura:heatResistCraft"}`. Omit false flags. Use [distinct wearer effect codes](EffectTypes.md#heat-resistant-hands) for independent items or put both operations in one effect for a combined grant.

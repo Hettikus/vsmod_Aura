@@ -36,11 +36,14 @@ internal sealed partial class Effects
     }
 
     internal static string[] Cycles(IEnumerable<Effect> effects) =>
-        effects.Where(e => e.Enabled && e.MeetsConditions && e.Cycle != null).Select(e => e.Cycle!).Distinct().ToArray();
+        effects.Where(e => e.Enabled).Select(e => e.StatCycle ?? (e.MeetsConditions ? e.Cycle : null))
+            .OfType<string>().Distinct().ToArray();
 
     internal string Conditions(Effect e)
     {
         var conditions = e.Definition.Conditions;
+        if (e.StatCycle != null) return "Circular stat inputs: " + e.StatCycle;
+        if (!e.Definition.ScalesReady(e.Stats)) return "Unavailable stat scaling input.";
         if (conditions.Length == 0) return "No activation conditions.";
         var rows = (JArray)e.Definition.Spec.ToJson()["conditions"]!;
         var lines = new List<string> { $"Current gate {(e.MeetsConditions ? "open" : "closed")}. Live checks below." };
@@ -77,6 +80,7 @@ internal static class CommandDiagnostics
     {
         string state = !e.Enabled ? "disabled" : e.PausedAt != null ? "paused" :
             e.Definition.PatchFailure is {} failure ? $"suppressed ({failure})" :
+            e.StatCycle != null ? "suppressed (stat cycle)" :
             e.Response.Immune ? "suppressed (immunity)" : !e.MeetsConditions ? "suppressed (conditions)" :
             !e.Reserved ? "suppressed (stack limit)" : "active";
         return $"[{e.CommandId}] {e.Definition.Code}  {Time(e.Remaining(now))}  {state}";
@@ -87,7 +91,7 @@ internal static class CommandDiagnostics
         var status = e.Snapshot(now);
         var lines = new List<string> {
             Summary(e,now), $"Tier {e.Tier}, stacks {stacks}/{e.Limit}, tags {string.Join(", ",status.Tags)}",
-            $"Magnitude {status.MagnitudeFactor:G5}x, base time {Time(status.BaseRemainingMs)}, rate {status.DurationRate:G5}x",
+            $"Magnitude {status.MagnitudeFactor:G5}x (instance {status.InstanceMagnitude:G5}x), base time {Time(status.BaseRemainingMs)}, rate {status.DurationRate:G5}x",
             $"Dispellable {status.Spec.Dispellable ?? (!e.Grant && e.Timer.End.HasValue)}, persists through death {status.Spec.PersistThroughDeath}"
         };
         if (e.Timer.Interval is long interval)
@@ -95,10 +99,12 @@ internal static class CommandDiagnostics
         if (!admin) return string.Join("\n",lines);
         lines.Add($"ID {e.Id} | source {e.Source} | {(e.Link!=null ? "link "+e.Link.Id : e.Grant ? "grant" : "independent")}");
         if (e.Origin is {} origin) lines.Add($"Origin {origin.HostType} {origin.HostCode}");
-        foreach (var op in status.Spec.ToJson()["operations"]!.Cast<JObject>())
+        var spec = status.Spec.ToJson();
+        if (spec["reactions"] is {} reactions) lines.Add(reactions.ToString(Formatting.None));
+        foreach (var op in (spec["operations"] as JArray ?? []).Cast<JObject>())
         {
             string detail = op.ToString(Formatting.None);
-            if ((string?)op["type"] is "aura:modifyHealth" or "aura:modifyHealthPercent" or "aura:modifyTemporalStabilityPercent")
+            if (op["valueFrom"] == null && (string?)op["type"] is "aura:modifyHealth" or "aura:modifyHealthPercent" or "aura:modifyTemporalStabilityPercent")
             {
                 double amount = (double)(op["value"] ?? op["percent"])!;
                 detail += $" → {amount*status.MagnitudeFactor:G6}{(op["percent"]!=null ? "%" : " HP")} before recipient modifiers";
@@ -122,9 +128,9 @@ internal static class CommandDiagnostics
     {
         var lines = new List<string>();
         foreach (var e in effects.Where(e=>e.Count>0))
-        foreach (var op in e.Definition.Spec.ToJson()["operations"]!.Cast<JObject>())
+        foreach (var op in (e.Definition.Spec.ToJson()["operations"] as JArray ?? []).Cast<JObject>())
             if ((string?)op["type"] is "aura:effectImmunity" or "aura:effectResistance" or "aura:damageResistance"
-                or "aura:damageImmunity" or "aura:healingMultiplier")
+                or "aura:damageImmunity" or "aura:damageReduction" or "aura:healingMultiplier")
                 lines.Add($"{Summary(e,now)} {e.Source} {op.ToString(Formatting.None)} (factor {e.Response.Magnitude:G5})");
         return Lines(lines);
     }

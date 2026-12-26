@@ -1,4 +1,198 @@
 {
+  "hunter-vision": {
+    "code": "auratestprovider:hunter-vision",
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "presentation": {
+      "whileActive": [
+        {
+          "type": "aura:highlightEntities",
+          "maxGeneration": 0,
+          "tags": [
+            "animal"
+          ],
+          "minRange": 0,
+          "maxRange": 10,
+          "occlusion": "always",
+          "mode": "silhouette",
+          "opacity": 0.45,
+          "color": "#FF7038"
+        },
+        {
+          "type": "aura:highlightEntities",
+          "maxGeneration": 0,
+          "tags": [
+            "animal"
+          ],
+          "minRange": 10,
+          "maxRange": 30,
+          "occlusion": "vegetation",
+          "mode": "outline",
+          "color": "#FFCA52"
+        },
+        {
+          "type": "aura:highlightEntities",
+          "maxGeneration": 0,
+          "tags": [
+            "animal"
+          ],
+          "minRange": 30,
+          "maxRange": 50,
+          "occlusion": "visible",
+          "mode": "outline",
+          "color": "#FFEEC0",
+          "distanceFade": 0.75
+        }
+      ]
+    }
+  },
+  "hunter-pulse": {
+    "code": "auratestprovider:hunter-pulse",
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "presentation": {
+      "whileActive": [
+        {
+          "type": "aura:highlightEntities",
+          "maxGeneration": 0,
+          "tags": [
+            "animal"
+          ],
+          "minRange": 0,
+          "maxRange": 40,
+          "occlusion": "occluded",
+          "mode": "silhouette",
+          "color": "#FF974D",
+          "opacity": 0.6,
+          "pulse": {
+            "interval": 8,
+            "speed": 20,
+            "duration": 3
+          }
+        }
+      ]
+    }
+  },
+  "trail-rider": {
+    "code": "auratestprovider:trail-rider",
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:groundSpeed",
+        "subject": "both",
+        "value": 1.2,
+        "terrain": {
+          "layer": "below",
+          "minSpeed": 1.01
+        }
+      },
+      {
+        "type": "aura:terrainPenaltyResistance",
+        "subject": "both",
+        "value": 0.5,
+        "terrain": {
+          "blocks": [
+            "game:snowlayer-*"
+          ]
+        }
+      }
+    ]
+  },
+  "screen-shaders": {
+    "code": "auratestprovider:screen-shaders",
+    "duration": {
+      "type": "time",
+      "value": 10,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyStat",
+        "stat": "walkspeed",
+        "value": -0.05
+      }
+    ],
+    "presentation": {
+      "onCast": [
+        {
+          "type": "aura:shader",
+          "shader": "game:frost",
+          "strength": 0.7,
+          "fadeIn": 0.5,
+          "hold": 2,
+          "fadeOut": 1
+        }
+      ],
+      "whileActive": [
+        {
+          "type": "aura:shader",
+          "shader": "auratestprovider:ripple",
+          "strength": 0.7,
+          "fadeIn": 1,
+          "parameters": {
+            "waveSpeed": 3,
+            "distortion": 0.008
+          }
+        }
+      ]
+    }
+  },
+  "animation-rage": {
+    "code": "auratestprovider:animation-rage",
+    "duration": {
+      "type": "time",
+      "value": 20,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyStat",
+        "stat": "meleeWeaponsDamage",
+        "value": 0.1
+      }
+    ],
+    "presentation": {
+      "onCast": [
+        {
+          "type": "aura:animation",
+          "animation": "rage",
+          "speed": 1.2,
+          "sounds": [
+            {
+              "frame": 5,
+              "sound": [
+                "game:sounds/creature/hooved/large/redstag/roar1",
+                "game:sounds/creature/hooved/large/redstag/roar2"
+              ],
+              "volume": 0.65,
+              "pitch": [
+                0.85,
+                1
+              ]
+            }
+          ]
+        }
+      ],
+      "whileActive": [
+        {
+          "type": "aura:animation",
+          "animation": "cough",
+          "mode": "periodic",
+          "interval": 5
+        }
+      ]
+    }
+  },
   "effect-immunity": {
     "code": "auratestprovider:effect-immunity",
     "tags": [
@@ -43,6 +237,21 @@
       {
         "type": "aura:teleport",
         "destination": "spawn"
+      }
+    ]
+  },
+  "partial-antidote": {
+    "code": "auratestprovider:partial-antidote",
+    "operations": [
+      {
+        "type": "aura:cleanse",
+        "tags": [
+          "auratestprovider:poison",
+          "-buff"
+        ],
+        "count": 2,
+        "magnitudeReduction": 0.5,
+        "durationReduction": 0.25
       }
     ]
   },
@@ -329,6 +538,70 @@
           7,
           10
         ]
+      }
+    ]
+  },
+  "body-warming": {
+    "code": "auratestprovider:body-warming",
+    "tags": [
+      "buff",
+      "warmth"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "trigger": {
+      "type": "interval",
+      "value": 5,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyBodyTemperature",
+        "value": 0.25
+      }
+    ]
+  },
+  "body-cooling": {
+    "code": "auratestprovider:body-cooling",
+    "tags": [
+      "debuff",
+      "chill"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 30,
+      "unit": "seconds"
+    },
+    "trigger": {
+      "type": "interval",
+      "value": 5,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:modifyBodyTemperature",
+        "value": -0.5,
+        "targetTemperature": 35
+      }
+    ]
+  },
+  "temporal-stability-recovery": {
+    "code": "auratestprovider:temporal-stability-recovery",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:temporalStabilityRecovery",
+        "value": 1.5
       }
     ]
   },
@@ -855,6 +1128,57 @@
         "type": "aura:modifyStat",
         "stat": "walkspeed",
         "value": 0.05
+      }
+    ]
+  },
+  "ghost-armor": {
+    "code": "auratestprovider:ghost-armor",
+    "duration": {
+      "type": "time",
+      "unit": "seconds",
+      "value": 30
+    },
+    "operations": [
+      {
+        "type": "aura:hidePlayerShape",
+        "parts": [
+          "player",
+          "worn",
+          "backpack",
+          "held",
+          "tag"
+        ]
+      }
+    ]
+  },
+  "drop-aggro": {
+    "code": "auratestprovider:drop-aggro",
+    "operations": [
+      {
+        "type": "aura:dropAggro",
+        "radius": 20
+      }
+    ]
+  },
+  "damage-reduction": {
+    "code": "auratestprovider:damage-reduction",
+    "tags": [
+      "buff"
+    ],
+    "duration": {
+      "type": "time",
+      "value": 60,
+      "unit": "seconds"
+    },
+    "operations": [
+      {
+        "type": "aura:damageReduction",
+        "damageTypes": [
+          "BluntAttack",
+          "PiercingAttack",
+          "SlashingAttack"
+        ],
+        "value": 2
       }
     ]
   }

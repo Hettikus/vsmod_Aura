@@ -19,7 +19,7 @@ internal sealed partial class StatusHud
     private ContinuousBudget continuousBudget=new();
     private readonly record struct Pose(ItemStack Stack,Matrix4x4 Matrix,float[]? Hand,float[]? Normal,ItemSlot? HiddenSlot=null);
     private readonly Dictionary<(Entity Host,ItemStack Stack),Pose> held=new();
-    private readonly record struct Source(Entity Host,ItemStack? Stack,string Json,int Index);
+    private readonly record struct Source(Entity Host,ItemStack? Stack,string Json,int Index,BlockParticle? Block=null);
     private readonly record struct Candidate(Source Key,ActiveLayer Layer,double Distance,Pose Pose,int Lod);
     private readonly List<Candidate> candidates=[];
     private readonly Dictionary<Source,Playback> playing=new();
@@ -30,6 +30,7 @@ internal sealed partial class StatusHud
     {
         internal readonly long Start=start;
         internal long Next,Seen,AudioUpdate;
+        internal CharacterPlayback? Gesture;
         internal ILoadedSound? Loop;
         internal float Volume;
         internal void Stop()
@@ -71,6 +72,7 @@ internal sealed partial class StatusHud
 
     private void Forget(Entity host,EntityDespawnData reason)
     {
+        ClearAnimations(host);
         if (watchers.Remove(host,out var read)) host.WatchedAttributes.UnregisterListener(read);
         publicLayers.Remove(host);
     }
@@ -78,14 +80,19 @@ internal sealed partial class StatusHud
     private void SetActive(HudSnapshot snapshot)
     {
         worldOffset=snapshot.WorldMs-clock;
+        bool changedGeneration = generation != snapshot.Generation;
         generation=snapshot.Generation;
+        if (changedGeneration) RefreshBlocks();
         nearby=Math.Clamp(snapshot.NearbyRange,1,256);
         try { personal=(snapshot.Active ?? []).Select(json=>ActiveLayer.ReadOne(JObject.Parse(json))).ToArray(); }
         catch (Exception ex) { personal=[]; capi.Logger.Warning("[Aura] Invalid private presentation: {0}",ex.Message); }
+        shaderTimeline.SetActive(personal,clock);
+        highlights.SetActive(personal,clock);
     }
 
     private void ClearActive()
     {
+        ClearAnimations();
         foreach (var host in watchers.Keys.ToArray()) Forget(host,null!);
         foreach (var state in playing.Values) state.Stop();
         playing.Clear();
@@ -95,6 +102,7 @@ internal sealed partial class StatusHud
         candidates.Clear();
         expired.Clear();
         tools.Clear();
+        ClearBlocks();
         continuousBudget=new();
         generation=-1;
     }
@@ -151,7 +159,8 @@ internal sealed partial class StatusHud
 
     private void Gather(Entity local)
     {
-        for (int i=0;i<personal.Length;i++) AddCandidate(local,personal[i],i);
+        for (int i=0;i<personal.Length;i++)
+            if (personal[i].Visual is not (ShaderLayer or HighlightLayer)) AddCandidate(local,personal[i],i);
         foreach (var (host,layers) in publicLayers)
             if (host!=local)
                 for (int i=0;i<layers.Length;i++) AddCandidate(host,layers[i],i);
@@ -171,6 +180,7 @@ internal sealed partial class StatusHud
                     foreach (var layer in def.Spec.Continuous)
                         if (layer.Tool!=null) AddCandidate(key.Host,layer,index++,pose);
         }
+        if (config.ContinuousParticleBudget > 0 && !capi.IsGamePaused) GatherBlocks(local);
         candidates.Sort(static (a,b)=>a.Distance.CompareTo(b.Distance));
     }
 
@@ -203,7 +213,8 @@ internal sealed partial class StatusHud
             if (v is ScreenLayer && (!config.ShowScreenEffects || ++screens>12) ||
                 v is ParticleLayer && ++emitters>32 ||
                 v is SoundLayer && (config.SoundVolume<=0 || ++sounds>8)) continue;
-            if (!playing.TryGetValue(c.Key,out var state)) playing.Add(c.Key,state=new(clock));
+            var state = c.Key.Block?.State;
+            if (state == null && !playing.TryGetValue(c.Key,out state)) playing.Add(c.Key,state=new(clock));
             state.Seen=frame;
             if (clock<state.Next) continue;
             try
@@ -212,6 +223,11 @@ internal sealed partial class StatusHud
                 {
                     float fade=screen.FadeIn==0 ? 1 : Math.Min(1,(clock-state.Start)/(1000*screen.FadeIn));
                     activeScreens.Add((screen,fade*screen.Opacity,state));
+                    continue;
+                }
+                if (v is AnimationLayer animation)
+                {
+                    RequestAnimation(c.Key.Host,animation,nearby,state);
                     continue;
                 }
                 if (capi.IsGamePaused) continue;
@@ -226,6 +242,7 @@ internal sealed partial class StatusHud
                 capi.Logger.Warning("[Aura] Skipping continuous layer: {0}",ex.Message);
             }
         }
+        UpdateAnimations();
         expired.Clear();
         foreach (var (key,state) in playing)
             if (state.Seen!=frame) { state.Stop(); expired.Add(key); }
@@ -241,7 +258,9 @@ internal sealed partial class StatusHud
         if (left==0) return;
         var rng=Random.Shared;
         int count=p.Count(rng,left);
-        if (c.Layer.Tool is {} tool) count=EmitTool(c.Pose,tool,p,count,rng);
+        if (c.Key.Block is {} block)
+            count=EmitAnchor(block.Anchor,block.Layer.Tool!,block.Model,Matrix4x4.Identity,block.Origin,p,count,rng);
+        else if (c.Layer.Tool is {} tool) count=EmitTool(c.Pose,tool,p,count,rng);
         else
         {
             var packet=Location(c.Key.Host);
@@ -279,7 +298,6 @@ internal sealed partial class StatusHud
             pose=pose with { Matrix=HandMatrix(renderer.ModelMat,hand,transform) };
         }
         var camera=local.CameraPos;
-        var weights=anchor.Prepare(tool,pose.Matrix);
         var correction=Matrix4x4.Identity;
         if (pose.Hand!=null && pose.Normal!=null)
         {
@@ -287,17 +305,24 @@ internal sealed partial class StatusHud
             if (Matrix4x4.Invert(view*ToolAnchor.Matrix(pose.Normal),out var inverse))
                 correction=view*ToolAnchor.Matrix(pose.Hand)*inverse;
         }
+        return EmitAnchor(anchor,tool,pose.Matrix,correction,camera,p,count,rng);
+    }
+
+    private int EmitAnchor(ToolAnchor anchor,ToolEmitter tool,Matrix4x4 model,Matrix4x4 correction,
+        Vec3d originBase,ParticleLayer p,int count,Random rng)
+    {
+        var weights=anchor.Prepare(tool,model);
         for (int i=0;i<count;i++)
         {
-            if (!anchor.Sample(tool,weights,pose.Matrix,rng,out var pos,out var normal)) return i;
+            if (!anchor.Sample(tool,weights,model,rng,out var pos,out var normal)) return i;
             pos=Vector3.Transform(pos,correction);
-            var origin=camera.AddCopy(pos.X+p.Offset.X.Sample(rng),pos.Y+p.Offset.Y.Sample(rng),pos.Z+p.Offset.Z.Sample(rng));
+            var origin=originBase.AddCopy(pos.X+p.Offset.X.Sample(rng),pos.Y+p.Offset.Y.Sample(rng),pos.Z+p.Offset.Z.Sample(rng));
             var v=Velocity(p,rng);
             if (tool.Motion=="normal") v.Add(normal.X*tool.Speed,normal.Y*tool.Speed,normal.Z*tool.Speed);
             if (tool.Motion=="local")
             {
                 var localVelocity=new Vector3(v.X,v.Y,v.Z);
-                var world=Vector3.TransformNormal(localVelocity,pose.Matrix);
+                var world=Vector3.TransformNormal(localVelocity,model);
                 if (world.LengthSquared()>0) world*=localVelocity.Length()/world.Length();
                 v.Set(world.X,world.Y,world.Z);
             }

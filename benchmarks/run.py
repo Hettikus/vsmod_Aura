@@ -19,7 +19,7 @@ games = {"1.22.8": Path(os.getenv("VS_1228", ".refs/1.22.8/vintagestory")),
 version = json.loads(Path("modinfo.json").read_text())["version"]
 out = Path("dist/benchmarks")
 out.mkdir(parents=True,exist_ok=True)
-if not set(suites) <= {"application","scheduler","scaling","equipment","network","area","emitter","resistance","stress","population","statcost","tagmatch","mix","single","profile"}:
+if not set(suites) <= {"reactions","application","scheduler","scaling","equipment","network","area","emitter","resistance","stress","population","statcost","tagmatch","mix","single","profile"}:
     raise SystemExit("Unknown suite")
 name = "aura-" + version + ("-"+"-".join(suites) if suites else "")
 metadata = dict(version=version, runner_sha256=hashlib.sha256((runner/"Aura.Benchmarks.dll").read_bytes()).hexdigest(), platform=platform.platform(), dotnet=subprocess.check_output(

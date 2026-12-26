@@ -5,7 +5,7 @@ using Vintagestory.API.Server;
 
 namespace AuraSample;
 
-public sealed class Stride : IAuraOperation
+public sealed class Stride : IMagnitudeOperation
 {
     private float bonus;
 

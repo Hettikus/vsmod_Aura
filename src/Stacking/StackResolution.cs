@@ -116,11 +116,9 @@ internal sealed partial class Effects
             var budget = HitBudget.Load(def, null, link, calendar);
             if (previous.Budget is {} old && budget != null && link?.Wearer != true)
             {
-                budget.Spent = old.Spent;
-                budget.Until = old.Until;
-                if (previous.Definition.Hit?.Cooldown == def.Hit?.Cooldown) budget.Interval = old.Interval;
+                budget.Carry(old,previous.Definition,def);
             }
-            if (budget?.Spent >= def.Hit?.Charges) return Reject(ApplicationFailure.NoCharges);
+            if (budget?.Spent >= def.Charges) return Reject(ApplicationFailure.NoCharges);
             previous.Budget = budget;
             long? nextInterval = def.Interval?.Resolve(calendar());
             bool keepTimer = previous.Link == null && link == null;
@@ -162,6 +160,7 @@ internal sealed partial class Effects
         {
             Budget = HitBudget.Load(def, row, link, calendar),
             Host = host, Definition = def, Source = source, Tier = tier, Grant = grant, Origin = origin, Transient = transient,
+            InstanceMagnitude = Effect.SavedMagnitude(row),
             MaxHealthSnapshot = row?.HasAttribute("maxHp") == true ? row.GetFloat("maxHp") : null,
             Rate = link == null ? row?.GetDouble("durationRate", 1) ?? 1 : 1,
             Rounding = link == null ? row?.GetDouble("rounding") ?? 0 : 0,
@@ -185,8 +184,7 @@ internal sealed partial class Effects
                 incoming.Timer = incoming.Timer with { Next = refresh.Timer.Next };
             if (refresh.Budget is {} old && incoming.Budget is {} next)
             {
-                next.Spent = old.Spent;
-                next.Until = old.Until;
+                next.Carry(old,refresh.Definition,def);
                 if (incoming.ChargesLeft <= 0) return Reject(ApplicationFailure.NoCharges);
             }
             incoming.MaxHealthSnapshot = refresh.MaxHealthSnapshot;
@@ -201,7 +199,8 @@ internal sealed partial class Effects
             permanent.Displaced = ++sequence;
             Store(permanent);
         }
-        var removed = discard.Where(Present).Select(e => Drop(e, "replaced")).ToArray();
+        var replaced = discard.Count == 0 ? [] : discard.Where(e => Present(e) && e.Count > 0 && e.Definition.Reactions.Length > 0).ToArray();
+        var removed = discard.Count == 0 ? [] : discard.Where(Present).Select(e => Drop(e, "replaced")).ToArray();
         bool stacked = Count(host, def.Code) > 0;
         Add(incoming);
         var (outcome, reason) = refresh != null ? (ApplicationOutcome.Refreshed, "refreshed")
@@ -210,6 +209,9 @@ internal sealed partial class Effects
             : (ApplicationOutcome.Applied, "applied");
         var result = Report(incoming, outcome, details, Commit(incoming, reason, details), removed);
         foreach (var change in removed) notify(change);
+        foreach (var old in replaced) Lifecycle(old,"replaced",true);
+        if (saved == null && refresh == null && incoming.Count > 0 && link == null)
+            Lifecycle(incoming,"onApply");
         return result;
     }
 
@@ -287,6 +289,8 @@ internal sealed partial class Effects
         {
             pendingConditions.Remove(host);
             balancing.Remove(host);
+            if (silent) transitions.Remove(host);
+            else FlushTransitions(host);
         }
     }
 
@@ -345,6 +349,8 @@ internal sealed partial class Effects
     {
         if (clearing) return;
         var all = Participants(host, true);
+        if (statWatches.TryGetValue(host, out var watch) && watch.GraphDirty)
+            watch.ResolveCycles(all);
         var providers = all.Where(e => e.MeetsConditions && e.Definition.Defenses.Length > 0).ToArray();
         DefenseGraph? graph = null;
         HashSet<Effect> chosen;
@@ -384,22 +390,26 @@ internal sealed partial class Effects
             foreach (var e in map.Values)
             {
                 if ((e.Enabled && e.Definition.PatchFailure == null) || e.Expired(now)) continue;
-                var dormant = graph?.For(e) ?? Response.Normal;
-                if (e.SetRate(dormant.Rate, now))
+                var dormant = e.WithMagnitude(graph?.For(e) ?? Response.Normal);
+                bool rateChanged = e.SetRate(dormant.Rate, now);
+                if (rateChanged)
                 {
                     Store(e);
                     Schedule.Set(e.Wake, e.Due);
-                    if (e != primary) changes.Add(new(host, "resistanceChanged", e.Snapshot(now)));
                 }
+                e.Response = dormant;
+                if ((rateChanged || e.MagnitudeDirty) && e != primary)
+                    changes.Add(new(host, e.MagnitudeDirty ? "magnitudeChanged" : "resistanceChanged", e.Snapshot(now)));
+                e.MagnitudeDirty = false;
             }
         }
         foreach (var e in all)
         {
             if (!Present(e)) continue;
-            var response = graph?.For(e) ?? Response.Normal;
+            var response = e.WithMagnitude(graph?.For(e) ?? Response.Normal);
             if (response.Immune && !e.Grant && e.Timer.End.HasValue)
             {
-                if (e.Definition.Defenses.Length > 0) pendingConditions.Add(host);
+                if (e.Definition.Defenses.Length > 0 || e.StatCycle != null) pendingConditions.Add(host);
                 changes.Add(Drop(e, "immune"));
                 continue;
             }
@@ -409,7 +419,8 @@ internal sealed partial class Effects
                 Store(e);
                 Schedule.Set(e.Wake, e.Due);
             }
-            bool adjusted = e.Response != response || rateChanged;
+            bool adjusted = e.Response != response || rateChanged || e.MagnitudeDirty;
+            if (e.Reserved != chosen.Contains(e)) TrackTransition(e);
             e.Reserved = chosen.Contains(e);
             int count = e.Reserved && e.MeetsConditions ? 1 : 0;
             // Keep the rank when a provider reconnects before its competitor.
@@ -427,13 +438,15 @@ internal sealed partial class Effects
                 Deactivate(e);
                 e.Response = response;
                 e.Count = count;
+                if (count==0) StopAnimations(e);
+                else if (e.Definition.Spec.Continuous.Length>0) StartAnimations(e,now);
                 e.Limit = limit;
                 Schedule.Set(e.Wake, e.Due);
                 if (count > 0)
                 {
                     e.Run((op, ctx) =>
                     {
-                        if (op is ModifyStat { Scale.Source: "external" }) return;
+                        if (op is ModifyStat { Scale.Source: "external" or "stat" }) return;
                         if (pollingEnabled || op is not ModifyStat { Scale.Source: "altitude" }) op.Activate(ctx);
                     }, error);
                     Watch(e);
@@ -441,9 +454,12 @@ internal sealed partial class Effects
             }
             e.Limit = limit;
             e.Response = response;
-            if (e != primary) changes.Add(new(host, adjusted ? "resistanceChanged" : "stacksChanged", e.Snapshot(now)));
+            if (e != primary) changes.Add(new(host, e.MagnitudeDirty ? "magnitudeChanged" :
+                adjusted ? "resistanceChanged" : "stacksChanged", e.Snapshot(now)));
+            e.MagnitudeDirty = false;
         }
         SyncHits(host, all);
+        SyncEvents(host, all);
         SyncScaledModifiers(host);
         SyncWalls(host);
         var running = all.Where(e => e.Count > 0 && Present(e));

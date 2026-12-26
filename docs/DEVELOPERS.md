@@ -2,9 +2,9 @@
 
 Start with [Aura Sample](MinimalProvider.md) for a complete custom operation. For existing operations, see the [effect reference](EffectTypes.md), [examples](../examples/specs) and [validation guide](Validation.md). [Server responsibilities and costs](Server.md) cover deployment.
 
-The optional [AuraTestProvider](AuraTestProvider.md) demonstrates [custom operation registration](../testprovider/Provider.cs), [stored and direct effects](../testprovider/Live.cs) and [43 presets](../testprovider/presets.json). Run `python3 testprovider/build.py` after building and packaging Aura. The provider and test kit are separate ZIPs in `dist`.
+The optional [AuraTestProvider](AuraTestProvider.md) demonstrates [custom operation registration](../testprovider/Provider.cs), [stored and direct effects](../testprovider/Live.cs) and [50 presets](../testprovider/presets.json). Run `python3 testprovider/build.py` after building and packaging Aura. The provider and test kit are separate ZIPs in `dist`.
 
-Aura manages effect state on the server and renders visuals on the client. Add `"aura": "0.5.77"` to your mod's dependencies and reference Aura.dll, VintagestoryAPI.dll and Newtonsoft.Json.dll when compiling. Install the same Aura ZIP on server and clients. Use the server thread for every mutation. Register operation types in your server-side `Start` before assets load. Apply effects once the world and recipient are ready.
+Aura manages effect state on the server and renders visuals on the client. Add `"aura": "0.5.90"` to your mod's dependencies and reference Aura.dll, VintagestoryAPI.dll and Newtonsoft.Json.dll when compiling. Install the same Aura ZIP on server and clients. Use the server thread for every mutation. Register operation types in your server-side `Start` before assets load. Apply effects once the world and recipient are ready.
 
 ```csharp
 using Aura;
@@ -49,7 +49,7 @@ else if (result.Failure == ApplicationFailure.StackLimitReached)
 | `ApplyDirect` or stored `Apply` | `Executed` for an instant operation, or `Applied`, `Refreshed` or `Stacked` for a lasting instance |
 | `UpsertGrant` or stored `Link` | A new grant, a restored grant (`Restored`), a tier or specification change (`Updated`), or a repeated grant (`Unchanged`) |
 | `UpsertGrant(..., tier: 0)` | `Removed` if present or `Unchanged` if already absent |
-| `storage.TryAdd` or `storage.TrySet` | `Stored` for a new passive dose, `Applied` for an active item application, or `Updated` / `Unchanged` for storage edits |
+| `storage.TryAdd` or `storage.TrySet` | `Stored` for a new passive dose, `Applied` for an active item or block application, or `Updated` / `Unchanged` for storage edits |
 
 `Outcome.None` means failure. Inspect `Failure` for reasons such as `Immune`, `ConditionsFailed`, `StackLimitReached`, `SourceConflict`, `NoCharges`, `NoApplicableEffect` or `DestinationUnavailable`. See [the complete enums](../src/Core/ApplicationResults.cs). A successful lasting application can have `Suppressed == true`. The effect is retained and can become active later. `InstanceId` identifies the retained instance or the storage key for storage writes. Instant executions have no retained instance.
 
@@ -87,7 +87,7 @@ Preview on the server thread against an already loaded recipient. Use the same s
 | `aura.PreviewGrant(target, spec, source, tier)` | `aura.UpsertGrant`, including tier zero removal |
 | `storage.PreviewApply(id, target, source, tier)` | Spend a stored dose with `storage.Apply` |
 | `storage.PreviewLink(id, target, source, tier)` | Supply a linked grant with `storage.Link` |
-| `storage.PreviewApplication(spec, id).Prediction` | Apply an item modifier to this stack |
+| `storage.PreviewApplication(spec, id).Prediction` | Apply a modifier to this stack or placed block |
 
 The four recipient methods default to tier 1. Item previews retain their existing `Replaced` and `Suppressed` ID arrays. Read `Prediction` for the common `EffectApplicationPreview`. Omit the storage ID to model a new independent coating. The item preview covers the item itself. Equipping it and granting its wearer effects is a separate action.
 
@@ -106,7 +106,7 @@ foreach (var value in preview.Values)
 - `Outcome`, `Failure`, `CustomReason`, `ReplacedCount`, `SuppressedCount` and `Details` use the application contract. Request `details: true` or enable server Debug reports for affected IDs, failed condition indices and blocking tags.
 - `StackCount` and `StackLimit` describe the current same-code stack. `ResultingStackCount` estimates the active count after application. The incoming dose may itself grant more capacity.
 - `MagnitudeMultiplier` and `DurationRate` use existing defenses. At 50% magnitude resistance and 50% duration resistance a 60-second +0.2 modifier predicts +0.1 and 40 seconds. `BaseDurationMs` and `EffectiveDurationMs` are null without a time budget. Linked storage keeps its own deadline at rate 1.
-- `Values` lists individual contributions at current inputs. Healing and damage use HP before downstream game callbacks. A pulse shows HP per pulse. Multipliers are scaled around 1. Watched writes report the projected numerical attribute after clamping. The list excludes combined stat totals and future changes. Check suppression before displaying values as active bonuses.
+- `Values` lists individual contributions at current inputs. Healing and damage use HP before downstream game callbacks. A health pulse shows HP per pulse. Temperature previews report signed `degreesPerPulse` after magnitude resistance and the resolved `targetTemperature` in °C. The actual change depends on body temperature when the pulse runs. Multipliers are scaled around 1. Watched writes report the projected numerical attribute after clamping. The list excludes combined stat totals and future changes. Check suppression before displaying values as active bonuses.
 - `Hit` gives chance, cooldown interval and remaining time in milliseconds, and remaining attempts. Previewing spends no charges, starts no cooldowns and rolls no dice.
 - Aura uses the existing defense state. It marks predictions incomplete when the affected defense or capacity dependencies could change, when final vision depends on client perception, or when spawn resolution would require game logic. It never simulates a new resistance graph, activates an operation, schedules a timer, or installs a listener during preview. Invalid specifications still throw.
 
@@ -127,11 +127,15 @@ Keep `Configure`, preview methods and public property getters free of side effec
 
 ## Continuous presentation
 
+A private [creature highlight](VisualsandSound.md#creature-highlights) works on a timed or permanent status with `whileEnabled` and no operations. See [hunter vision](../examples/specs/hunter-vision.json). Use `minRange` inclusive and `maxRange` exclusive for adjacent bands. The optional [generation filters](Reactions.md#generation-filters) on highlights and participant events include both endpoints.
+
 Use [`presentation.whileActive`](VisualsandSound.md#continuous-presentations) for recurring particles, lasting screen layers and looping or repeated sounds. See [active halo](../examples/specs/active-halo.json) and [dripping spear](../examples/specs/dripping-spear.json). Static held items use [logical anchors](VisualsandSound.md#tool-anchors). [`aura:itemAppearance`](VisualsandSound.md#item-appearance) replaces textures and sets native face glow on active item modifiers. See the [gilded spear](../examples/specs/gilded-spear.json). Client IMM settings control ongoing playback, particles per second and LOD start distance.
 
 ## Cast presentation
 
 See [Visuals and sound](VisualsandSound.md) for the full layer reference, particle patterns, sound parameters and examples.
+
+Use [`aura:shader`](VisualsandSound.md#fullscreen-shaders) to control a built-in shader input or name a pair of GLSL assets from your client mod. The [screen shader example](../examples/specs/screen-shaders.json) uses the test provider’s ripple program. [`aura:animation`](VisualsandSound.md#character-animations) plays a model animation with optional frame-timed sounds.
 
 Use [plane-cast.json](../examples/specs/plane-cast.json) for rising sparks. The [directional plane](VisualsandSound.md#directional-plane) can follow a recipient or body attachment, or stay at the cast location.
 
@@ -139,7 +143,7 @@ Use [translocator-streams.json](../examples/specs/translocator-streams.json) to 
 
 Use [golden-ring.json](../examples/specs/golden-ring.json) for [randomized particle counts, radii and starting heights](EffectTypes.md#cast-particles). Set `offset.y` for spawn height and `velocity.y` for subsequent vertical motion.
 
-Add [presentation.onCast](EffectTypes.md#cast-presentation) to a direct entity effect or a stored dose. See [frost-cast.json](../examples/specs/frost-cast.json) and [texture sizing and aspect ratios](EffectTypes.md#fullscreen-texture-preparation). No extra provider packets or render callbacks are needed. Observers receive only eligible particles and [sounds](EffectTypes.md#cast-sounds). See [splash-cast.json](../examples/specs/splash-cast.json) for a single cast with two ranges. Client settings can hide visuals independently of gameplay.
+Add [presentation.onCast](EffectTypes.md#cast-presentation) to a direct entity effect or a stored dose. See [frost-cast.json](../examples/specs/frost-cast.json) and [texture sizing and aspect ratios](EffectTypes.md#fullscreen-texture-preparation). No extra provider packets or render callbacks are needed. Observers receive only eligible particles, animations and [sounds](EffectTypes.md#cast-sounds). See [splash-cast.json](../examples/specs/splash-cast.json) for a single cast with two ranges. Client settings can hide visuals independently of gameplay.
 
 ## Three different objects
 
@@ -275,6 +279,14 @@ For a nested watched attribute, mark its top-level tree dirty after editing the 
 
 Use `NotifyAttributeChanged(entity, key)` for private entity attributes. This explicit refresh remains synchronous. Avoid calling it in addition to marking a watched root dirty, since it can bypass deferral.
 
+## Blended entity stats
+
+Use [`stat` inputs](EffectTypes.md#blended-stat-inputs) for `Entity.Stats` and [`external`](#external-numeric-sources) for public properties of entity behaviors. The [sample](../examples/specs/stat-speed.json) requires a registered `damageDealt` category. Providers can read stats from other mods without referencing their assemblies.
+
+Use `Entity.Stats.Set` and `Remove` for contributions. They mark `stats` dirty. Registering a category alone or mutating the values directly can leave existing readers unaware until another notification. If necessary, mark `entity.WatchedAttributes.MarkPathDirty("stats")` after completing the changes. Removing the last bonus can leave a valid base category. For optional integrations, check whether the provider mod is loaded separately.
+
+A preview can identify a stat cycle without altering any live effects. It reports an incomplete estimate when a loop affects the result. Previews do not simulate subsequent deferred changes. See [stat input tests](../tests/StatInputTests.cs).
+
 ## External numeric sources
 
 Use the recipient behavior's exact `PropertyName()` and the public C# property name, separated by a colon. For example, `thirst:CurrentHydration` reads `entity.GetBehavior("thirst").CurrentHydration` on a behavior exposing that property. Aura splits at the last colon so a behavior name can contain a domain. Use the same syntax for the optional `relativeTo` divisor. See the [version-specific HoD examples](Compatibility.md) and [full JSON](../examples/specs/external-scale.json).
@@ -329,6 +341,8 @@ Use [nested any and all groups](EffectTypes.md#condition-groups) to combine item
 
 ## Health, stability and protection
 
+[Gradual body temperature](EffectTypes.md#gradual-body-temperature) uses an interval trigger and the recipient's vanilla body temperature behavior. Use [warming](../examples/specs/body-warming.json) or [cooling](../examples/specs/body-cooling.json) for repeated changes. Use `preventFreezing` for a continuous floor. An instant `modifyWatchedAttribute` write to `bodyTemp.bodytemp` has no directional target.
+
 Use [flat HP](../examples/specs/flat-health.json) or [percentage HP](../examples/specs/health-percent.json) for an instant dose. For periodic payouts add an interval and duration as in [Bleeding](../examples/specs/bleeding.json). [Recovery](../examples/specs/recovery.json) combines periodic healing with a live health threshold. See [condition inputs, units and notifications](EffectTypes.md#numerical-activation-conditions). Check the return of `Apply` before consuming a dose. A suspended lasting effect still counts as accepted and reserves capacity.
 
 [Maximum HP bonuses](../examples/specs/vitality.json) add to `maxhealthExtraPoints`. Each independent percentage instance snapshots the current maximum including existing bonuses. Keep the grant source stable across tier updates and reconnects to retain the snapshot. Vanilla schedules recalculation.
@@ -370,7 +384,7 @@ player.Entity.ReceiveDamage(treatment, 20f);
 
 This schedules five 4 HP heals. Each tick under `value: 0.8` heals 3.2 HP before other modifiers and the maximum HP cap. Do not pre-scale the spell. Direct writes to `Health`, passive regeneration and revival bypass the modifier.
 
-Use [steady mind](../examples/specs/temporal-stability-drain.json) as a grant or link to a player. The multiplier acts on environmental drain independently of Prosequor. [Lantern glow](../examples/specs/emit-light.json) is a timed entity effect. To use it on equipment, change the duration to permanent and use the [equipment link](#equipment-links) pattern. The entity emits light while the link contributes. These operations accept `whileEnabled` and can share one specification when the target supports them all.
+Use [steady mind](../examples/specs/temporal-stability-drain.json) as a grant or link to a player. For environmental gains, use [temporal stability recovery](EffectTypes.md#temporal-stability-recovery). Both operations multiply their respective Prosequor rates when present. [Lantern glow](../examples/specs/emit-light.json) is a timed entity effect. To use it on equipment, change the duration to permanent and use the [equipment link](#equipment-links) pattern. The entity emits light while the link contributes. These operations accept `whileEnabled` and can share one specification when the target supports them all.
 
 ## Hot items
 
@@ -429,7 +443,7 @@ if (preview.CanApply)
 
 Read `preview.Replaced` and `preview.Suppressed` for storage IDs before committing. Omit the ID to preview an independent new entry. `CanApply(spec, id)` checks the same proposal. Invalid specifications raise validation errors. The preview does not reserve anything. Recheck before spending an ingredient if the stack may have changed.
 
-`GetActiveEffects()`, `GetSuppressedEffects()`, `IsActive(id)` and `IsSuppressed(id)` on storage describe item modifiers only. Disabled, expired and selected but condition-inactive entries belong to neither list. Use `List()` for all retained entries including consumables.
+`GetActiveEffects()`, `GetSuppressedEffects()`, `IsActive(id)` and `IsSuppressed(id)` on storage describe item or placed block modifiers. Disabled, expired and selected but condition-inactive entries belong to neither list. Use `List()` for all retained entries including consumables.
 
 Active rows run oldest first, then in JSON order. The server schedules only the next timed item expiry per tracked character, hotbar or backpack slot. A stack outside those slots checks deadlines on read.
 
@@ -525,7 +539,7 @@ Moving an item may recreate its slot-specific grant. The storage deadline, cumul
 
 For a separate timed status, call `Apply` on the intended recipient. A provider can keep a 30-minute coating on a sword and apply 15 seconds of poison to an enemy on hit. The enemy's poison then expires independently of the coating.
 
-`aura:emitLight` illuminates the recipient entity. Its optional `lightHSV` defaults to `[0, 0, 10]` (white). For [additive lighting](EffectTypes.md#emitted-light), set `"operation": "add"` on the light operation and allow enough copies on the wearer. See [stacking light](../examples/specs/stacking-light.json). Linking it to a wearer makes the wearer emit light. Aura currently has no operation for making an individual armor stack emit light on its own.
+`aura:emitLight` illuminates the recipient entity or a [placed block](VisualsandSound.md#placed-blocks). Its optional `lightHSV` defaults to `[0, 0, 10]` (white). For [additive lighting](EffectTypes.md#emitted-light), set `"operation": "add"` on the light operation and allow enough copies on the wearer. See [stacking light](../examples/specs/stacking-light.json). Linking it to a wearer makes the wearer emit light. Aura currently has no operation for making an individual armor stack emit light on its own.
 
 [condition.json](../examples/specs/condition.json) grants up to +0.1 walkspeed, with full strength at half durability. The same source works for clothing, armor and tools. Use a permanent or wear-limited entity effect. The provider owns equip and unequip events.
 
@@ -636,6 +650,26 @@ The tonic permits two copies of its own code, three distinct brew codes and one 
 
 A displaced permanent effect keeps its provider and can resume. If capacity falls, excess instances are suppressed and timed deadlines keep advancing. Suppressed effects do not pulse or contribute stats. Use `SetTagLimitModifier(target, "brew", source, bonus)` or `SetStackLimitModifier(target, code, source, bonus)` for a signed recipient bonus. Zero removes that provider's bonus. Reapply direct modifiers after login. Avoid counting the same talent twice.
 
+## Registering player shape parts
+
+In your mod's `Start`, register an exact group of element names before server `AssetsLoaded`. Use a stable key in your own namespace.
+
+```csharp
+if (api.Side == EnumAppSide.Server)
+{
+    var aura = api.ModLoader.GetModSystem<AuraSystem>();
+    aura.RegisterPlayerShapePart("wings:feathers", "LeftWing", "RightWing");
+}
+```
+
+```json
+{ "type": "aura:hidePlayerShape", "parts": ["wings:feathers", "tag"] }
+```
+
+Use the case-sensitive element names in the assembled player shape, including any prefixes applied by the model or wearable loader. Each match hides that element and its entire subtree. Choose specific names to avoid hiding unrelated children. Missing elements on another model have no effect. Unknown logical keys fail effect validation. Duplicate registrations and registrations with no names are rejected.
+
+The server resolves keys to names, unions overlapping groups and sends a single watched snapshot only when the result changes. Reserved built-ins use fixed mask bits. Custom parts require no bit allocation, client registration or new operation class. Clients rebuild a remote player's mesh for geometry changes. Held items and overhead tags use draw checks. Independent renderers are outside this API. See [player visibility](EffectTypes.md#player-visibility).
+
 ## Operation discovery
 
 Use this server API to decide which operations your mod can offer. Pass the exact, case-sensitive operation type from an `operations` entry, such as `aura:stepHeight`. One brew can use several operations. Its effect code, an instance ID and a tag are separate identifiers.
@@ -719,6 +753,7 @@ Call `aura.RegisterEffectType<MyOperation>("mymod:operation")` in server-side `S
 |---|---|---|
 | Instant | Omit duration or specify `{"type":"instant"}` | One `IInstantOperation` with `CanApply` and `ApplyOnce` |
 | Continuous | Timed, permanent or wear-limited equipment duration, optional `{"type":"whileEnabled"}` trigger | Implement `IAuraOperation.Activate` and undo only your own contribution in `Deactivate` |
+| [Event reactions](Reactions.md) | Combat, lifecycle, condition edges or a registered provider event | Use instant actions or `aura:applyEffect`. See [vampirism](../examples/specs/vampirism.json), [poisoned blade](../examples/specs/poisoned-blade.json) and [berserker](../examples/specs/berserker.json). |
 | Incoming attack | [Hit deflection](EffectTypes.md#hit-deflection) with `onHitReceived` | Use `aura:deflect` alone. See [talent](../examples/specs/arrow-catch.json) and [armor](../examples/specs/deflecting-armor.json). |
 | Periodic | Timed, permanent or wear-limited equipment duration and `"trigger":{"type":"interval","value":3,"unit":"seconds"}` | Handle `Pulse`. Missed intervals use `skip`. |
 
@@ -823,9 +858,32 @@ int removed = aura.Cleanse(player.Entity, tags: ["poison", "-buff"], count: 3);
 int removed = aura.Cleanse(player.Entity);
 ```
 
-For a conditional dose, pass the [antidote spec](../examples/specs/antidote.json) to `ApplyDirect` or store it and use `storage.Apply`. Both report `NoApplicableEffect` if no eligible instance was removed. Consume the item only on success. Aura handles charges on the stored entry. Each removed instance raises `Changed` with reason `cleansed`. A successful instant operation also emits `instant`.
+For a conditional dose, pass the [antidote spec](../examples/specs/antidote.json) to `ApplyDirect` or store it and use `storage.Apply`. Both report `NoApplicableEffect` if no eligible instance changed or was removed. Consume the item only on success. Aura handles charges on the stored entry. Each removed instance raises `Changed` with reason `cleansed`. A successful instant operation also emits `instant`.
 
 Use [selection and protection rules](EffectTypes.md#cleansing) to choose which effects are eligible. `status.Spec.Dispellable ?? (!status.IsGrant && status.RemainingMs.HasValue)` resolves the default for an applied status. Explicit provider removal, death and uninstall retain their own rules.
+
+### Editing magnitude
+
+Use [partial cleansing](EffectTypes.md#partial-cleansing) to apply tag filters, the dispel policy and a count limit. The result counts distinct changed or removed instances. Fractions are in [0, 1]. Both default to zero, so an empty call changes nothing.
+
+```csharp
+int changed = aura.PartialCleanse(player.Entity, magnitudeReduction: 0.5,
+    durationReduction: 0.25, tags: ["poison", "-buff"], count: 2);
+```
+
+For direct provider control, use an applied instance ID from `GetRetainedEffects`. These calls are independent examples.
+
+```csharp
+aura.MultiplyMagnitude(host, id, 0.5); // halve the current multiplier
+aura.SetMagnitude(host, id, 1.5);      // 150% of original strength
+aura.SetMagnitude(host, id, 1);        // restore original strength
+```
+
+- `EffectStatus.InstanceMagnitude` is the stored multiplier before defenses. `MagnitudeFactor` is the combined factor, including current magnitude resistance. At 50% resistance and 0.5 instance strength, the combined factor is 0.25. For an operation that multiplies by 1.4, the effective multiplier is 1.1.
+- Direct edits bypass dispel restrictions. They affect only the addressed live instance, including an equipment link. They never rewrite the source item. Unlinking and creating a fresh link starts a new instance. Use the existing [duration methods](#editing-durations) separately when the item's deadline itself should change.
+- Supply a finite nonnegative multiplier. The result must fit a float. The methods return false for invalid values, unknown or expired instances, disabled Aura, and effects without an eligible numeric operation. A valid unchanged value returns true. Setting zero leaves the status in place. Restore it with `SetMagnitude` because multiplying zero cannot raise it.
+- Reconfirming or updating a grant retains its multiplier. Refreshing a timed dose resets it. A changed instance raises `magnitudeChanged`, including a combined strength and timer edit. Timer-only edits raise `durationChanged`. The usual `cleansed` reason applies to full removals.
+- Custom numeric operations can implement [`IMagnitudeOperation`](../src/Runtime/Magnitudes.cs) in place of `IAuraOperation`. It adds no members. Opt in only if the operation applies the supplied factor. [Stride](../examples/MinimalProvider/Stride.cs) demonstrates this. Existing unmarked operations still receive `MagnitudeFactor` when part of an eligible mixed effect. A status consisting entirely of unmarked custom operations cannot be selected for strength-only edits.
 
 ## Effect defenses
 
@@ -877,18 +935,24 @@ var response = aura.GetEffectResistance(target, "poison", "debuff");
 bool poisonImmune = aura.IsImmuneToEffect(target, "poison", "debuff");
 bool fireImmune = aura.IsImmuneToDamage(target, EnumDamageType.Fire);
 double fireMultiplier = aura.GetDamageMultiplier(target, EnumDamageType.Fire);
+double fireReduction = aura.GetFlatDamageReduction(target, EnumDamageType.Fire);
+var preferredForHit = aura.GetLeastResistedDamageTypeForAmount(
+    target, 4f, EnumDamageType.Fire, EnumDamageType.Poison);
 var preferred = aura.GetLeastResistedDamageType(target, EnumDamageType.Fire, EnumDamageType.Frost);
 ```
 
 - `EffectResistanceInfo` exposes `Immune`, `MagnitudeMultiplier` and `DurationRate`. Check immunity first. The neutral result is `false, 1, 1`. A multiplier of 0.5 halves numerical contributions and a rate of 1.5 spends 1.5 seconds of duration each second. Pass all incoming tags including bypass tags. A tag query cannot predict stacking, activation conditions or a new defense's graph dependencies.
 - Damage queries include active Aura damage modifiers targeting the supplied type. Zero means immune, 1 means unchanged and 1.5 means 50% more damage. `Heal` includes `healingMultiplier` for ordinary healing. A revive or natural regeneration follows its own rules.
-- The least-resisted query requires one or more types. The highest multiplier wins and the first wins ties. All queries accept arrays through `params` where multiple values are supported.
+- `GetFlatDamageReduction` returns the signed total HP reduction after tag resistance. A flat reduction can absorb the entire hit without making the recipient immune. It is separate from `GetDamageMultiplier`.
+- For a known incoming HP amount use `GetLeastResistedDamageTypeForAmount`. Supply a finite nonnegative amount and at least one candidate. The greatest remaining HP damage wins after Aura percentage modifiers and [flat reduction](EffectTypes.md#flat-damage-reduction). `GetLeastResistedDamageType` remains a multiplier-only comparison. Both queries keep the first type on ties.
 - Queries never run damage handlers, roll deflection, change cooldowns or spend charges. Vanilla armor, shields and other mods' callbacks are outside the result.
 
 
 Use `GetActiveEffects`, `GetRetainedEffects`, `GetEffect(target, id)`, `GetStackCount`, `GetStackLimit`, `GetTagCount` and `GetTagLimit`. Inspect `Spec`, `Origin`, `IsGrant`, `Enabled`, `IsSuppressed` and `RemainingMs` on status snapshots. Subscribe to `Changed` for lifecycle events.
 
 ### Lifecycle notifications
+
+To raise gameplay events, use [RegisterTrigger and FireTrigger](Reactions.md#provider-events). A preview of an effect with reactions is incomplete because the event context is unknown. Previewing never rolls, spends charges or executes a reaction.
 
 Subscribe to `aura.Changed` on the server and unsubscribe on disposal. An `EffectChange` includes the recipient in `Host`, a `Reason` string and an `EffectStatus` snapshot. Match the instance ID to follow one application. Match the effect code to observe all providers of that effect. A change to one stack can trigger notifications for other affected instances. Keep callbacks short and use the application result for rejections.
 
@@ -935,16 +999,20 @@ Each group installs once under `aura.<group>`. Aura logs each installation failu
 
 | Group | Gameplay dependency or fallback |
 |---|---|
+| `reactions` | Health pipeline observation for [combat and healing events](Reactions.md#combat-events) |
+| `shieldreaction` | Vanilla shield protection for `onBlock` |
 | `deflection` | `deflect` and armor hit identification, independent of wear modification |
 | `smithing` | `actionSpeed` |
 | `stepping` | `stepHeight`, `stepUpSpeed` |
 | `climbing` | `wallClimbing`, `climbingSpeed` |
+| `groundmovement` | [`groundSpeed`, `terrainPenaltyResistance`](EffectTypes.md#terrain-dependent-movement) |
 | `fallgravity` | `fallGravity` |
 | `falldamage` | Falls use vanilla landing damage if this fails |
 | `regeneration` | `naturalRegenMultiplier` |
 | `oxygen` | `oxygenDeprivation` |
-| `stability` | `temporalStabilityDrain` |
-| `lighting` | `emitLight` |
+| `stability` | `temporalStabilityDrain`, `temporalStabilityRecovery` |
+| `lighting` | Entity `emitLight` |
+| `blocklighting` | Placed block `emitLight`. Check this group separately. Visual-only entries need neither light hook. |
 | `hotitems` | `heatResistHold`, `heatResistCraft` |
 | `itemstats` | `attackPower`, `attackRange`, `miningSpeed`, `toolTier`, `maxDurability` and supported `knockbackStrength` |
 | `wearablestats` | `walkSpeed`, `rangedWeaponsSpeed`, `rangedWeaponsAcc`, `healingeffectivness`, `hungerrate`, `warmth` |

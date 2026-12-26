@@ -34,6 +34,13 @@ internal static class TooltipTests
         storage.Set(new("light",EffectSpec.Parse(Sample("stacking-light"))));
         check(Show().Contains("+ HSV 7, 7, 7"),"tooltip distinguishes additive light");
         storage.Remove("light");
+        storage.Add("chill",EffectSpec.Parse(Sample("body-cooling")));
+        check(Show().Contains("Body temperature -0.5 °C → 35 °C"),"temperature tooltip includes signed step and target");
+        storage.Remove("chill");
+        storage.Add("weak",EffectSpec.Parse(Sample("partial-antidote")));
+        check(Show().Contains("strength −50%") && Show().Contains("remaining time −25%"),
+            "partial cleanser tooltip distinguishes both reductions");
+        storage.Remove("weak");
         string first = Show();
         check(config.ShowItemTooltips && first.StartsWith("Vanilla") && first.Contains("Flexibility") &&
             first.Contains("Walking speed ×0.75") && first.Contains("Durability loss ×1.3") &&

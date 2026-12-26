@@ -8,28 +8,44 @@ internal sealed record Definition(EffectSpec Spec, string[] Tags, string[] Exclu
 {
     internal string? PatchFailure { get; init; }
     internal Activation Activation { get; init; } = Activation.Equipped;
+    internal Reaction[] Reactions { get; init; } = [];
+    internal Reaction[] LifecycleRules { get; init; } = [];
+    internal int RuleCount => Reactions.Length + (Hit == null ? 0 : 1);
+    internal HitRule Rule(int index) => Hit == null ? Reactions[index].Filter : index == 0 ? Hit : Reactions[index-1].Filter;
+    internal int? Charges => RuleCount == 0 ? null : Rule(0).Charges;
     internal HitRule? Hit { get; init; }
     internal EffectSpec[] WearerEffects { get; init; } = [];
     internal IconRegion? IconUV { get; init; }
     internal ModifyStackLimit[] StackLimits { get; } = Operations.OfType<ModifyStackLimit>().ToArray();
     internal EffectDefense[] Defenses { get; } = Operations.OfType<EffectDefense>().ToArray();
     internal Condition[] Conditions { get; init; } = [];
-    internal bool NeedsStack => Conditions.Any(c => c.FromStack) || Operations.Any(op => op is ModifyStat { Scale.FromStack: true } or ModifyEntityProperty { Scale.FromStack: true } or ActionSpeed { Scale.FromStack: true } or MovementModifier { Scale.FromStack: true });
+    internal bool NeedsStack => Conditions.Any(c => c.FromStack) || Operations.Any(op => Scaling.Of(op)?.FromStack == true);
     internal bool HasProperties { get; } = Operations.Any(o => o is ModifyEntityProperty);
     internal bool HasStepping { get; } = Operations.Any(o => o is MovementModifier { Kind: MovementKind.StepHeight or MovementKind.StepSpeed });
     internal bool HasClimbing { get; } = Operations.Any(o => o is WallClimbing or MovementModifier { Kind: MovementKind.ClimbSpeed });
     internal bool HasActionSpeed { get; } = Operations.Any(o => o is ActionSpeed);
-    internal bool SwitchableOnly { get; } = Operations.All(o => o is ModifyEntityProperty or ActionSpeed or MovementModifier { Kind: not MovementKind.FallGravity } or WallClimbing);
+    internal bool SwitchableOnly { get; } = Operations.All(o => o is ModifyEntityProperty or ActionSpeed or MovementModifier { Kind: MovementKind.StepHeight or MovementKind.StepSpeed or MovementKind.ClimbSpeed } or WallClimbing);
     internal bool Environmental { get; init; }
     internal bool AltitudeCondition { get; init; }
     internal bool AltitudeScaling { get; } = Operations.Any(op => Scaling.Of(op)?.Source == "altitude");
+    internal string[] StatKeys { get; init; } = [];
+    internal string[] StatOutputs { get; init; } = [];
+    internal NumericInput[] StatScales { get; init; } = [];
+    internal bool ScalesReady(StatSample? stats)
+    {
+        foreach (var input in StatScales)
+            if (stats == null || !double.IsFinite(input.StatValue(stats))) return false;
+        return true;
+    }
     internal string[] ExternalConditions { get; init; } = [];
     internal string[] ExternalScaling { get; init; } = [];
     internal string[] ExternalKeys { get; init; } = [];
     internal bool PollConditions => Environmental || AltitudeCondition || ExternalConditions.Length > 0;
     internal WearDuration? Wear { get; init; }
-    internal static bool IsInstant(IAuraOperation op) => op is IInstantOperation or CleanseOperation or ModifyWatchedAttribute or Teleport;
-    internal bool IsItem => Operations.Length == 0 || Operations[0] is IItemOperation;
+    internal static bool IsInstant(IAuraOperation op) => op is IInstantOperation or DropAggro or CleanseOperation or ModifyWatchedAttribute or Teleport;
+    internal bool IsBlock => Spec.IsBlock;
+    internal bool IsItem => Operations.Length == 0 ? !IsBlock : Operations[0] is IItemOperation;
+    internal bool StoredModifier => IsBlock || IsItem;
     internal string Code => Spec.Code;
 
     internal static float Number(JObject owner, string key) => owner[key] is {} value
@@ -78,10 +94,13 @@ internal sealed partial class Catalog
     {
         Register<EffectDefense>("aura:effectImmunity");
         Register<EffectDefense>("aura:effectResistance");
+        Register<DropAggro>("aura:dropAggro");
         Register<Teleport>("aura:teleport");
         Register<CleanseOperation>("aura:cleanse");
         Register<ModifyWatchedAttribute>("aura:modifyWatchedAttribute");
         Register<WallClimbing>("aura:wallClimbing");
+        Register<MovementModifier>("aura:groundSpeed");
+        Register<MovementModifier>("aura:terrainPenaltyResistance");
         Register<MovementModifier>("aura:fallGravity");
         Register<MovementModifier>("aura:climbingSpeed");
         Register<MovementModifier>("aura:stepHeight");
@@ -97,10 +116,13 @@ internal sealed partial class Catalog
         Register<AllowCharacterSelection>("aura:allowCharacterSelection");
         Register<ModifyHealth>("aura:modifyHealth");
         Register<ModifyHealthPercent>("aura:modifyHealthPercent");
+        Register<ModifyBodyTemperature>("aura:modifyBodyTemperature");
         Register<ModifyTemporalStabilityPercent>("aura:modifyTemporalStabilityPercent");
         Register<EmitLight>("aura:emitLight");
         Register<TemporalStabilityDrain>("aura:temporalStabilityDrain");
+        Register<TemporalStabilityRecovery>("aura:temporalStabilityRecovery");
         Register<Deflect>("aura:deflect");
+        Register<DamageReduction>("aura:damageReduction");
         Register<DamageModifier>("aura:damageResistance");
         Register<DamageModifier>("aura:damageImmunity");
         Register<DamageModifier>("aura:healingMultiplier");
@@ -108,6 +130,7 @@ internal sealed partial class Catalog
         Register<OxygenDeprivation>("aura:oxygenDeprivation");
         Register<WaterBreathing>("aura:waterBreathing");
         Register<PreventFreezing>("aura:preventFreezing");
+        Register<HidePlayerShape>("aura:hidePlayerShape");
         Register<HeatResistHold>("aura:heatResistHold");
         Register<HeatResistCraft>("aura:heatResistCraft");
         Register<NightVision>("aura:nightVision");

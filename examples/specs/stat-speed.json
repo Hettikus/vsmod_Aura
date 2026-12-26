@@ -1,0 +1,18 @@
+{
+  "code": "example:stat-speed",
+  "duration": { "type": "permanent" },
+  "conditions": [{ "source": "stat", "key": "damageDealt", "min": 1 }],
+  "operations": [
+    {
+      "type": "aura:modifyStat",
+      "stat": "walkspeed",
+      "value": 0.1,
+      "scaling": {
+        "source": "stat",
+        "key": "damageDealt",
+        "zeroEffectAt": 1,
+        "fullEffectAt": 1.5
+      }
+    }
+  ]
+}

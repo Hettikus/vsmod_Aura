@@ -148,35 +148,11 @@ internal sealed class DefenseGraph
 #endif
         var nodes = candidates.Where(e => e.MeetsConditions && e.Definition.Defenses.Length != 0).ToArray();
         snapshot = nodes.Select(e => (e, e.Definition, e.Tier)).ToArray();
-        var assigned = new HashSet<Effect>();
-        var index = new Dictionary<Effect,int>();
-        var low = new Dictionary<Effect,int>();
-        var stack = new Stack<Effect>();
-        var groups = new List<List<Effect>>();
-        void Visit(Effect v)
+        var groups = EffectComponents.Find(nodes, static (v,w) =>
+            v.Definition.Defenses.Any(op => op.Matches(w.Definition.Tags)));
+        foreach (var group in groups)
         {
-            index[v] = low[v] = index.Count;
-            stack.Push(v);
-            foreach (var w in nodes)
-            {
-                if (!v.Definition.Defenses.Any(op => op.Matches(w.Definition.Tags))) continue;
-                if (!index.ContainsKey(w))
-                {
-                    Visit(w);
-                    low[v] = Math.Min(low[v], low[w]);
-                }
-                else if (!assigned.Contains(w)) low[v] = Math.Min(low[v], index[w]);
-            }
-            if (low[v] != index[v]) return;
-            var group = new List<Effect>();
-            Effect member;
-            do
-            {
-                member = stack.Pop();
-                assigned.Add(member);
-                group.Add(member);
-            } while (member != v);
-            groups.Add(group);
+            var v = group[^1];
             if (warn && (group.Count > 1 || v.Definition.Defenses.Any(op => op.Matches(v.Definition.Tags))))
             {
                 string key = string.Join(", ", group.Select(e => $"{e.Definition.Code} ({e.Source})"));
@@ -185,7 +161,6 @@ internal sealed class DefenseGraph
             }
             else if (warn) v.Cycle = null;
         }
-        foreach (var node in nodes) if (!index.ContainsKey(node)) Visit(node);
         // Tarjan emits sinks first. Publish a group's contributions only after
         // evaluating every member, so no internal edge is ever applied.
         for (int i = groups.Count - 1; i >= 0; i--)
@@ -193,7 +168,7 @@ internal sealed class DefenseGraph
             foreach (var e in groups[i]) resolved[e] = profile.Resolve(e.Definition.Tags);
             foreach (var e in groups[i])
                 if (!resolved[e].Immune)
-                    foreach (var op in e.Definition.Defenses) profile.Add(resolved[e].Magnitude, op);
+                    foreach (var op in e.Definition.Defenses) profile.Add(e.WithMagnitude(resolved[e]).Magnitude, op);
         }
     }
 

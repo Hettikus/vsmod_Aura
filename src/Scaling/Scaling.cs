@@ -9,7 +9,7 @@ internal sealed record Scaling(NumericInput Input, double Zero, double Full, dou
     internal static Scaling? Of(IAuraOperation op) => op switch
     {
         ModifyStat stat => stat.Scale, MovementModifier step => step.Scale,
-        ActionSpeed speed => speed.Scale, ModifyEntityProperty property => property.Scale, _ => null
+        ScaledMultiplier multiplier => multiplier.Scale, ModifyEntityProperty property => property.Scale, _ => null
     };
     internal string Source => Input.Source;
     internal bool FromStack => Input.FromStack;
@@ -167,17 +167,17 @@ internal sealed partial class Effects
             else if (op is MovementModifier step && MovementEnabled(step))
             {
                 scale = step.Scale;
-                if (scale?.Source != "external" && (pollingEnabled || scale?.Source != "altitude")) step.Sample(effect);
+                if (scale?.Source is not ("external" or "stat") && (pollingEnabled || scale?.Source != "altitude")) step.Sample(effect);
             }
-            else if (actionSpeedEnabled && op is ActionSpeed speed)
+            else if (op is ScaledMultiplier multiplier && MultiplierEnabled(multiplier))
             {
-                scale = speed.Scale;
-                if (scale?.Source != "external" && (pollingEnabled || scale?.Source != "altitude")) speed.Sample(effect);
+                scale = multiplier.Scale;
+                if (scale?.Source is not ("external" or "stat") && (pollingEnabled || scale?.Source != "altitude")) multiplier.Sample(effect);
             }
             else if (propertiesEnabled && op is ModifyEntityProperty property)
             {
                 scale = property.Scale;
-                if (scale?.Source != "external" && (pollingEnabled || scale?.Source != "altitude")) property.Sample(effect);
+                if (scale?.Source is not ("external" or "stat") && (pollingEnabled || scale?.Source != "altitude")) property.Sample(effect);
             }
             else continue;
             if (scale?.Source is "altitude" or "external") WatchAltitude(effect);
@@ -187,6 +187,8 @@ internal sealed partial class Effects
         if (pollingEnabled && effect.Definition.ExternalScaling.Length > 0 &&
             altitudes.TryGetValue(effect.Host, out var watch) && watch.External != null)
             UpdateScales(effect, null, watch.External, true);
+        if (effect.Definition.StatScales.Length > 0)
+            UpdateScales(effect, null, null, true, effect.Stats);
         if (keys == null) return;
         foreach (var key in keys)
         {
@@ -203,16 +205,16 @@ internal sealed partial class Effects
         effect.Run((op, ctx) =>
         {
             if (!dirtyRoots.Empty && (Scaling.Of(op) is not {} scaling || !dirtyRoots.Overlaps(scaling.Input.WatchKeys))) return;
-            if (op is ModifyStat { Scale: {} scale } && scale.Source is not ("altitude" or "external") && scale.FromStack == item &&
+            if (op is ModifyStat { Scale: {} scale } && scale.Source is not ("altitude" or "external" or "stat") && scale.FromStack == item &&
                 scale.Input.DependsOn(key)) op.Activate(ctx);
             if (op is MovementModifier { Scale: {} mode } step && MovementEnabled(step) &&
-                mode.Source is not ("altitude" or "external") && mode.FromStack == item && mode.Input.DependsOn(key))
+                mode.Source is not ("altitude" or "external" or "stat") && mode.FromStack == item && mode.Input.DependsOn(key))
                 changed |= step.Sample(effect);
-            if (actionSpeedEnabled && op is ActionSpeed { Scale: {} input } speed &&
-                input.Source is not ("altitude" or "external") && input.FromStack == item && input.Input.DependsOn(key))
-                changed |= speed.Sample(effect);
+            if (op is ScaledMultiplier { Scale: {} input } multiplier && MultiplierEnabled(multiplier) &&
+                input.Source is not ("altitude" or "external" or "stat") && input.FromStack == item && input.Input.DependsOn(key))
+                changed |= multiplier.Sample(effect);
             if (propertiesEnabled && op is ModifyEntityProperty { Scale: {} source } property &&
-                source.Source is not ("altitude" or "external") && source.FromStack == item && source.Input.DependsOn(key))
+                source.Source is not ("altitude" or "external" or "stat") && source.FromStack == item && source.Input.DependsOn(key))
             {
                 changed |= property.Sample(effect);
             }
@@ -270,9 +272,9 @@ internal sealed partial class Effects
         for (int i = 0; i < def.Operations.Length; i++)
         {
             var property = def.Operations[i] as ModifyEntityProperty;
-            var speed = def.Operations[i] as ActionSpeed;
+            var multiplier = def.Operations[i] as ScaledMultiplier;
             var step = def.Operations[i] as MovementModifier;
-            var scale = step?.Scale ?? speed?.Scale ?? property?.Scale ?? (def.Operations[i] as ModifyStat)?.Scale;
+            var scale = Scaling.Of(def.Operations[i]);
             if (scale?.FromStack != true) continue;
             var op = (JObject)data["operations"]![i]!;
             double factor = scale.Factor(stack, null);
@@ -280,7 +282,7 @@ internal sealed partial class Effects
                 property.Scaled((double)value!, factor);
             op.Remove("scaling");
             if (step != null) op["value"] = step.Scaled(factor);
-            else if (speed != null) op["multiplier"] = speed.Scaled(factor);
+            else if (multiplier != null) op[multiplier is ActionSpeed ? "multiplier" : "value"] = multiplier.Scaled(factor);
             else if (op["valueByTier"] is JObject tiers)
                 foreach (var p in tiers.Properties().ToArray()) p.Value = SampleValue(p.Value);
             else op["value"] = SampleValue(op["value"]);

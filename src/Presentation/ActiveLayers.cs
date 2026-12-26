@@ -6,6 +6,7 @@ namespace Aura;
 
 internal sealed record ActiveLayer(VisualLayer Visual, int Interval, ToolEmitter? Tool, string Json)
 {
+    internal bool Block { get; init; }
     internal const string Key = "aura:activeVisuals";
 
     internal static ActiveLayer[] Read(JToken? value)
@@ -26,16 +27,20 @@ internal sealed record ActiveLayer(VisualLayer Visual, int Interval, ToolEmitter
     private static ActiveLayer Parse(JToken token)
     {
         if (token.DeepClone() is not JObject o) throw new ArgumentException("Expected an active layer");
-        if ((string?)o["type"]=="aura:itemAppearance")
-            return new(ItemAppearance.ReadLayer(o),0,null,token.ToString(Formatting.None));
+        if ((string?)o["type"]=="aura:highlightEntities")
+            return new(HighlightLayer.Read(o),0,null,token.ToString(Formatting.None));
+        if ((string?)o["type"] is "aura:itemAppearance" or "aura:blockAppearance")
+            return new(ItemAppearance.ReadLayer(o),0,null,token.ToString(Formatting.None))
+                { Block = (string?)o["type"] == "aura:blockAppearance" };
         ToolEmitter? tool = null;
-        if ((string?)o["attachment"] == "item")
+        bool block = (string?)o["attachment"] == "block";
+        if (block || (string?)o["attachment"] == "item")
         {
             tool = ToolEmitter.Read(o);
             o.Remove("attachment");
             if ((string?)o["type"]!="aura:particles" || o["position"]!=null || o["attachmentPoint"]!=null ||
                 (string?)o["shape"] is not (null or "point"))
-                throw new ArgumentException("Tool anchors use point particles");
+                throw new ArgumentException("Shape anchors use point particles");
             o["shape"]="point";
         }
         var interval = o["interval"] == null ? (float?)null : Definition.Number(o["interval"]);
@@ -43,10 +48,28 @@ internal sealed record ActiveLayer(VisualLayer Visual, int Interval, ToolEmitter
         if (interval is <.05f or >60 || o["duration"]!=null || o["hold"]!=null || o["fadeOut"]!=null && (string?)o["type"]!="aura:particles" ||
             o["delay"]!=null || (string?)o["attachment"]=="cast")
             throw new ArgumentException("Invalid continuous timing or attachment");
-        var visual = VisualLayer.Parse(o);
-        if (visual is ScreenLayer && interval.HasValue) throw new ArgumentException("Continuous screens have no interval");
+        var visual = (string?)o["type"]=="aura:animation" ? AnimationLayer.Read(o,true,interval) : VisualLayer.Parse(o);
+        if (visual is ScreenLayer or ShaderLayer && interval.HasValue) throw new ArgumentException("Continuous screens have no interval");
         float seconds = interval ?? (visual is ParticleLayer p ? p.Shape=="twinStreams" ? .05f : .25f : 0);
-        return new(visual,(int)Math.Round(seconds*1000),tool,token.ToString(Formatting.None));
+        if (block && o["radius"] != null) throw new ArgumentException("Block particles use the anchor distribution");
+        if (block && visual.Audience != "nearby") throw new ArgumentException("Block particles require nearby audience");
+        return new(visual,(int)Math.Round(seconds*1000),tool,token.ToString(Formatting.None)) { Block = block };
+    }
+
+    internal static IEnumerable<string> Visible(Effect e,bool self)
+    {
+        if (e.PausedAt!=null) yield break;
+        var layers=e.Definition.Spec.Continuous;
+        for (int i=0;i<layers.Length;i++)
+        {
+            var layer=layers[i];
+            if (layer.Visual.Audience==(self ? "others" : "self")) continue;
+            if (layer.Visual is AnimationLayer)
+            {
+                if (e.Presentation?.Loops.TryGetValue(i,out string? json)==true) yield return json;
+            }
+            else yield return layer.Json;
+        }
     }
 
     internal static void Publish(Entity host, IEnumerable<Effect> effects)
@@ -55,9 +78,8 @@ internal sealed record ActiveLayer(VisualLayer Visual, int Interval, ToolEmitter
         if (attrs == null) return;
         List<string>? layers = null;
         foreach (var e in effects)
-            if (e.PausedAt == null)
-                foreach (var layer in e.Definition.Spec.Continuous)
-                    if (layer.Visual.Audience!="self") (layers ??= []).Add(layer.Json);
+            if (e.Definition.Spec.Continuous.Length>0)
+                foreach (var jsonLayer in Visible(e,false)) (layers ??= []).Add(jsonLayer);
         var previous = attrs.GetString(Key);
         if (layers == null)
         {

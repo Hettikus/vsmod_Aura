@@ -10,27 +10,41 @@ using Vintagestory.GameContent;
 
 namespace Aura;
 
-internal enum MovementKind { StepHeight, StepSpeed, ClimbSpeed, FallGravity }
+internal enum MovementKind { StepHeight, StepSpeed, ClimbSpeed, FallGravity, GroundSpeed, TerrainResistance }
 
 internal sealed class MovementModifier : IAuraOperation
 {
     internal MovementKind Kind { get; private set; }
     internal bool Multiply { get; private set; }
     internal Scaling? Scale { get; private set; }
+    internal GroundRule? Ground { get; private set; }
     private double value;
 
     public void Configure(JObject settings, bool periodic)
     {
-        if (periodic || settings.Properties().Any(p => p.Name is not ("type" or "operation" or "value" or "scaling")))
-            throw new ArgumentException("Movement modifiers require a continuous numeric operation");
         Kind = (string?)settings["type"] switch
         {
             "aura:stepHeight" => MovementKind.StepHeight,
             "aura:stepUpSpeed" => MovementKind.StepSpeed,
             "aura:climbingSpeed" => MovementKind.ClimbSpeed,
+            "aura:groundSpeed" => MovementKind.GroundSpeed,
+            "aura:terrainPenaltyResistance" => MovementKind.TerrainResistance,
             "aura:fallGravity" => MovementKind.FallGravity,
             _ => throw new ArgumentException("Unknown movement modifier")
         };
+        bool terrain = Kind is MovementKind.GroundSpeed or MovementKind.TerrainResistance;
+        if (periodic || settings.Properties().Any(p => p.Name is not ("type" or "operation" or "value" or "scaling")
+            && !(terrain && p.Name is "terrain" or "subject")))
+            throw new ArgumentException("Movement modifiers require a continuous numeric operation");
+        if (terrain) Ground = GroundRule.Read(settings,Kind == MovementKind.TerrainResistance);
+        if (Kind == MovementKind.TerrainResistance)
+        {
+            value = Definition.Number(settings,"value");
+            if (value is < 0 or > 1 || settings["operation"] != null)
+                throw AuraValidationException.ForField(settings,"value","A resistance from 0 to 1 without an operation field");
+            Scale = Scaling.Read(settings["scaling"]);
+            return;
+        }
         bool factorOnly = Kind != MovementKind.StepHeight;
         Multiply = ((string?)settings["operation"] ?? (factorOnly ? "multiply" : "add")) switch
         {
@@ -44,7 +58,8 @@ internal sealed class MovementModifier : IAuraOperation
         Scale = Scaling.Read(settings["scaling"]);
     }
 
-    internal double Scaled(double factor) => Multiply ? 1 + (value - 1) * factor : value * factor;
+    internal double Scaled(double factor) => Kind == MovementKind.TerrainResistance ? Math.Clamp(value * factor,0,1) :
+        Multiply ? 1 + (value - 1) * factor : value * factor;
 
     internal bool Sample(Effect e, double? factor = null)
     {
@@ -71,24 +86,30 @@ internal sealed partial class Effects
     private bool MovementEnabled(MovementModifier op) => op.Kind switch
     {
         MovementKind.ClimbSpeed => climbingEnabled,
-        MovementKind.FallGravity => true,
+        MovementKind.FallGravity or MovementKind.GroundSpeed or MovementKind.TerrainResistance => true,
         _ => steppingEnabled
     };
 
     private void SyncMovement(Entity host)
     {
+        List<GroundRule>? ground = null;
         double add = 0, heightLog = 0, speedLog = 0, climbLog = 0, gravityLog = 0;
         if (active.TryGetValue(host, out var map))
             foreach (var e in map.Values)
             {
                 if (e.Count == 0 || e.MovementValues == null) continue;
                 foreach (var (op, value) in e.MovementValues)
-                    if (op.Kind == MovementKind.FallGravity) gravityLog += Math.Log(value);
+                    if (op.Ground is {} rule)
+                    {
+                        if (value != (rule.Resistance ? 0 : 1)) (ground ??= new()).Add(rule with { Value = value });
+                    }
+                    else if (op.Kind == MovementKind.FallGravity) gravityLog += Math.Log(value);
                     else if (op.Kind == MovementKind.ClimbSpeed) climbLog += Math.Log(value);
                     else if (op.Kind == MovementKind.StepSpeed) speedLog += Math.Log(value);
                     else if (op.Multiply) heightLog += Math.Log(value);
                     else add += value;
             }
+        GroundMovement.Publish(host,ground);
         FallGravity.Publish(host, (float)Math.Clamp(Math.Exp(gravityLog), .05, 3));
         Climbing.SetSpeed(host, (float)Math.Clamp(Math.Exp(climbLog), .5, 2));
         Stepping.Publish(host, add, Math.Exp(Math.Min(700, heightLog)), (float)Math.Clamp(Math.Exp(speedLog), .5, 2));

@@ -1,0 +1,29 @@
+{
+  "code": "auratestprovider:trail-rider",
+  "duration": {
+    "type": "time",
+    "value": 60,
+    "unit": "seconds"
+  },
+  "operations": [
+    {
+      "type": "aura:groundSpeed",
+      "subject": "both",
+      "value": 1.2,
+      "terrain": {
+        "layer": "below",
+        "minSpeed": 1.01
+      }
+    },
+    {
+      "type": "aura:terrainPenaltyResistance",
+      "subject": "both",
+      "value": 0.5,
+      "terrain": {
+        "blocks": [
+          "game:snowlayer-*"
+        ]
+      }
+    }
+  ]
+}

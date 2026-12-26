@@ -9,13 +9,11 @@ namespace Aura;
 [Flags]
 internal enum SpeedAction { Smithing = 1 }
 
-internal sealed class ActionSpeed : IAuraOperation
+internal sealed class ActionSpeed : ScaledMultiplier
 {
     internal SpeedAction Actions { get; private set; }
-    internal double Multiplier { get; private set; }
-    internal Scaling? Scale { get; private set; }
 
-    public void Configure(JObject settings, bool periodic)
+    public override void Configure(JObject settings, bool periodic)
     {
         if (periodic || settings.Properties().Any(p => p.Name is not ("type" or "actions" or "multiplier" or "scaling"))
             || settings["actions"] is not JArray { Count: > 0 } actions)
@@ -31,18 +29,6 @@ internal sealed class ActionSpeed : IAuraOperation
         if (Multiplier <= 0) throw AuraValidationException.ForField(settings, "multiplier", "Expected a positive speed multiplier");
         Scale = Scaling.Read(settings["scaling"]);
     }
-
-    internal double Scaled(double factor) => Multiplier * factor + (1 - factor);
-
-    internal bool Sample(Effect effect, double? factor = null)
-    {
-        double scaled = Scaled(factor ?? Scale?.Factor(effect.Link?.Stack, effect.Host) ?? 1);
-        double value = Math.Max(0, 1 + (scaled - 1) * effect.Response.Magnitude);
-        var values = effect.ActionValues ??= new();
-        if (values.TryGetValue(this, out var previous) && previous == value) return false;
-        values[this] = value;
-        return true;
-    }
 }
 
 internal sealed partial class Effects
@@ -54,23 +40,6 @@ internal sealed partial class Effects
         if (actionSpeedEnabled == enabled) return;
         actionSpeedEnabled = enabled;
         RefreshSwitch(e => e.HasActionSpeed);
-    }
-
-    private void SyncScaledModifiers(Entity host)
-    {
-        SyncProperties(host);
-        SyncMovement(host);
-        if (host is not EntityPlayer) return;
-        // Sum logs so large opposing contributions cancel before the final clamp.
-        double smithing = 0;
-        if (actionSpeedEnabled && active.TryGetValue(host, out var map))
-            foreach (var effect in map.Values)
-            {
-                if (effect.Count == 0 || effect.ActionValues == null) continue;
-                foreach (var (op, factor) in effect.ActionValues)
-                    if ((op.Actions & SpeedAction.Smithing) != 0) smithing += Math.Log(factor);
-            }
-        SmithingSpeed.Publish(host, (float)Math.Clamp(Math.Exp(smithing), 0.5, 2));
     }
 }
 

@@ -1,5 +1,7 @@
 {
   "EnableContinuousEffects": true,
+  "ShowEntityHighlights": true,
+  "MaxHighlightedEntities": 24,
   "ContinuousParticleBudget": 256,
   "ParticleLodStart": 8,
   "SoundVolume": 100,

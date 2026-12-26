@@ -45,7 +45,7 @@ public sealed partial class AuraSystem
         var behavior = block.GetBehavior<AuraStorageBehavior>()
             ?? throw new ArgumentException("Block entity needs the AuraStorage behavior");
         return new(runtime, behavior.Attributes, new("block", block.Block.Code.ToString()),
-            () => block.MarkDirty(), EnsureOnline, hostTags);
+            behavior.Changed, EnsureOnline, hostTags);
     }
 
     public void Validate(EffectSpec spec) => catalog.Compile(spec);

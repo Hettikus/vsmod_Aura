@@ -43,8 +43,7 @@ internal sealed partial class Effects
         // Cat Eyes has five possible output steps. Combine each curve after
         // applying magnitude, without sending the player's Perception.
         var running = Participants(player).Where(e=>e.Count>0).ToArray();
-        packet.Active = running.Where(e=>e.PausedAt==null).SelectMany(e=>e.Definition.Spec.Continuous)
-            .Where(l=>l.Visual.Audience!="others").Select(l=>l.Json).ToArray();
+        packet.Active = running.Where(e=>e.Definition.Spec.Continuous.Length>0).SelectMany(e=>ActiveLayer.Visible(e,true)).ToArray();
         var counts = running.CountBy(e => e.Definition.Code).ToDictionary();
         packet.Items = running.Select(e =>
         {
@@ -62,7 +61,7 @@ internal sealed partial class Effects
             {
                 Code = e.Definition.Code, Icon = e.Definition.Icon, IconUV = e.Definition.IconUV, Tags = e.Definition.Tags,
                 Preview = e.Definition.Spec.Preview, Source = e.Origin?.HostCode,
-                MaxCharges = e.Definition.Hit?.Charges ?? 0, Stacks = counts[e.Definition.Code],
+                MaxCharges = e.Definition.Charges ?? 0, Stacks = counts[e.Definition.Code],
                 StackLimit = e.Limit ?? 1, Tier = e.Tier, IntervalMs = e.Timer.Interval ?? 0,
                 Charges = e.ChargesLeft, CooldownMs = e.Budget?.Interval ?? 0, CooldownRemainingMs = e.CooldownLeft(now),
                 RemainingMs = e.Remaining(now), Paused = e.PausedAt != null

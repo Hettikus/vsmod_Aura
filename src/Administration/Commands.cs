@@ -156,6 +156,15 @@ public sealed partial class AuraSystem
 
     private string Execute(Caller caller, bool admin, string command, string args)
     {
+        if (command is not ("clear" or "remove" or "uninstall" or "held")) return ExecuteCore(caller,admin,command,args);
+        bool previous = runtime.Administrative;
+        runtime.Administrative = true;
+        try { return ExecuteCore(caller,admin,command,args); }
+        finally { runtime.Administrative = previous; }
+    }
+
+    private string ExecuteCore(Caller caller, bool admin, string command, string args)
+    {
         Entity Resolve(string token) => Target(caller,token,admin);
         var now = runtime.Time;
         switch (command)

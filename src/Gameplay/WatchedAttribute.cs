@@ -34,6 +34,7 @@ internal sealed class ModifyWatchedAttribute : IAuraOperation
     private string[] path = [];
     private string operation = "";
     private bool? flag;
+    internal bool Numeric => flag == null;
     private double number;
     private decimal? precise;
 

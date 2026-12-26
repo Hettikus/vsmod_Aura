@@ -24,13 +24,14 @@ internal static class HealthChange
         return types.ToArray();
     }
 
-    internal static void Apply(Entity host, float amount, EnumDamageType[]? types)
+    internal static void Apply(Entity host, float amount, EnumDamageType[]? types, Entity? cause = null)
     {
         if (amount == 0) return;
         host.ReceiveDamage(new DamageSource
         {
             Source = EnumDamageSource.Internal,
-            Type = amount > 0 ? EnumDamageType.Heal : types == null ? EnumDamageType.Injury : DamageModifier.LeastResisted(host, types),
+            CauseEntity = amount < 0 && cause != host ? cause : null,
+            Type = amount > 0 ? EnumDamageType.Heal : types == null ? EnumDamageType.Injury : DamageModifier.LeastResisted(host, types, Math.Abs(amount)),
             IgnoreInvFrames = true
         }, Math.Abs(amount));
     }
@@ -49,7 +50,9 @@ internal sealed class ModifyHealth : IInstantOperation
     }
 
     public bool CanApply(Entity host) => HealthChange.CanApply(host, amount);
-    public void ApplyOnce(Entity host, float magnitudeFactor) => HealthChange.Apply(host, Response.Scale(amount, magnitudeFactor), types);
+    public void ApplyOnce(Entity host, float magnitudeFactor) => ApplyReaction(host,magnitudeFactor,null);
+    internal void ApplyReaction(Entity host, float magnitudeFactor, Entity? cause) =>
+        HealthChange.Apply(host, Response.Scale(amount, magnitudeFactor), types,cause);
 }
 
 internal sealed class ModifyHealthPercent : PercentChange
@@ -62,8 +65,9 @@ internal sealed class ModifyHealthPercent : PercentChange
     }
 
     public override bool CanApply(Entity host) => HealthChange.CanApply(host, Fraction);
-    public override void ApplyOnce(Entity host, float magnitudeFactor) =>
-        HealthChange.Apply(host, Response.Scale(host.GetBehavior<EntityBehaviorHealth>()!.MaxHealth * Fraction, magnitudeFactor), types);
+    public override void ApplyOnce(Entity host, float magnitudeFactor) => ApplyReaction(host,magnitudeFactor,null);
+    internal void ApplyReaction(Entity host, float magnitudeFactor, Entity? cause) =>
+        HealthChange.Apply(host, Response.Scale(host.GetBehavior<EntityBehaviorHealth>()!.MaxHealth * Fraction, magnitudeFactor), types,cause);
 }
 
 // Retained health operations use Aura's normal pulse phase and skip policy.

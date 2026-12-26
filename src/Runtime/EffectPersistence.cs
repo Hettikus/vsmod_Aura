@@ -26,6 +26,7 @@ internal sealed partial class Effect
         row.SetBool("enabled", Enabled);
         row.SetInt("tier", Tier);
         row.SetLong("order", Order);
+        if (InstanceMagnitude != 1) row.SetFloat("instanceMagnitude", InstanceMagnitude);
         if (Rate != 1) row.SetDouble("durationRate", Rate);
         if (Rounding != 0) row.SetDouble("rounding", Rounding);
         if (Timer.Duration is long duration) row.SetLong("duration", duration);
@@ -105,8 +106,7 @@ internal sealed partial class Effects
                 long? pausedAt = Read("pausedAt");
                 var timer = new TimerState(Read("duration"), Read("end"), Read("interval"), Read("next"))
                     .Shift(pausedAt.HasValue ? now - pausedAt.Value : shift);
-                if (row.TryGetLong("cooldownUntil") is long until && until > 0)
-                    row.SetLong("cooldownUntil", until + (pausedAt.HasValue ? now - pausedAt.Value : shift));
+                HitBudget.ShiftSaved(row, 0, pausedAt.HasValue ? now - pausedAt.Value : shift);
                 if (pausedAt != null)
                 {
                     if (host.Alive) { row.RemoveAttribute("pausedAt"); pausedAt = null; }
@@ -120,7 +120,7 @@ internal sealed partial class Effects
                 if (row.GetString("spec") is not string json) { rows.RemoveAttribute(id); continue; }
                 if (row.GetBool("grant") || row.GetString("source") is not string source) continue;
                 var def = catalog.Compile(EffectSpec.Parse(json));
-                if (def.IsItem || def.Code != row.GetString("code") || !Allowed(host, def) ||
+                if (def.StoredModifier || def.Code != row.GetString("code") || !Allowed(host, def) ||
                     Definition.IsInstant(def.Operations[0]) ||
                     timer.Interval <= 0 || timer.Interval.HasValue != timer.Next.HasValue ||
                     timer.Interval.HasValue != def.Interval.HasValue || timer.End.HasValue != timer.Duration.HasValue) continue;
@@ -128,6 +128,7 @@ internal sealed partial class Effects
                 {
                     Budget = HitBudget.Load(def, row, null, calendar),
                     Host = host, Definition = def, Id = id, Source = source, Tier = row.GetInt("tier"),
+                    InstanceMagnitude = Effect.SavedMagnitude(row),
                     Rate = row.GetDouble("durationRate", 1), Rounding = row.GetDouble("rounding"),
                     Enabled = true, Grant = false, Timer = timer, PausedAt = pausedAt, Wake = null!, Displaced = row.GetLong("displaced"),
                     Origin = row.GetTreeAttribute("origin") is { } origin ? EffectOrigin.Read(origin) : null,

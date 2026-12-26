@@ -33,6 +33,7 @@ public sealed partial class AuraSystem
         if (unpaused == null)
             tickListener = server.Event.RegisterGameTickListener(dt => tickMs += dt * 1000d, 50);
         initialized = true;
+        StartBlockEffects();
         if (pendingWatchSettings is {} settings)
         {
             pendingWatchSettings = null;

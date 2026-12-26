@@ -174,15 +174,15 @@ internal static class ItemModifiers
         }
     }
 
-    internal static List<ItemCandidate> Candidates(ITreeAttribute root, ITreeAttribute rows, long now, bool includeUnavailable = false)
+    internal static List<ItemCandidate> Candidates(ITreeAttribute root, ITreeAttribute rows, long now, bool includeUnavailable = false, bool block = false)
     {
         List<ItemCandidate> result = [];
         foreach (var pair in rows.Where(p => p.Value is ITreeAttribute r &&
-            r.GetBool("item") && r.GetBool("enabled") && !Expired(root, r, now))
+            r.GetBool(block ? "block" : "item") && r.GetBool("enabled") && !Expired(root, r, now))
             .OrderByDescending(p => ((ITreeAttribute)p.Value).GetLong("order")))
         {
             var row = (ITreeAttribute)pair.Value;
-            if (Read(row) is { IsItem: true } def && (includeUnavailable || def.PatchFailure == null))
+            if (Read(row) is {} def && (block ? def.IsBlock : def.IsItem) && (includeUnavailable || def.PatchFailure == null))
                 result.Add(new(pair.Key, def, row.HasAttribute("end") || row.HasAttribute("wearEnd")));
         }
         return result;

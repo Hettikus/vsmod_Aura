@@ -1,8 +1,18 @@
 # Aura investigation backlog
 
-The [effect reference](EffectTypes.md#built-in-operations) lists the 36 available operations. Checkboxes below track remaining work and investigations. Use 1.22.8 and 1.23.0-pre.5 for future verification.
+Reviewed against **Aura 0.5.90**. The [1.0 release checklist](checklist1.0.md) has **11 of 13 steps complete**. [Live verification](checklist1.0.md#step-10-live-verification) and [release preparation](checklist1.0.md#step-13-release-preparation) remain open. Use Vintage Story 1.22.8 and 1.23.0-pre.5 for verification.
+
+The [effect reference](EffectTypes.md#built-in-operations) lists the 43 available operations. This backlog also tracks optional investigations beyond 1.0. Checked entries describe completed work only within the stated scope.
 
 See [companion mod proposals](CompanionMods.md) for larger gameplay systems outside Aura’s scope.
+
+## Placed block effects
+
+- [x] Support [block-owned effects](VisualsandSound.md#placed-blocks) through [AuraStorage](AuraStorage.md#effects-on-the-block-itself). Providers can use placement presets or start and stop permanent or timed effects through the storage API.
+- [x] Reuse `aura:emitLight` for the controller or an owned multiblock cell. Support anchored particles, texture replacement and vertex glow independently. [Automated checks](../tests/BlockEffectTests.cs) cover mixed light, rotation, suppression, expiry, unloading, restoration and cleanup on both versions.
+- [x] Check the Simple Alchemy workbench shape offline on both versions. All four orientations resolved the five enabled faces of `alembic/bowl-center/candle/tip` and the expected multiblock cell.
+- [ ] Verify the [timed block example](../examples/specs/block-forge.json) in-world with a matching shape and anchor. Check texture, glow and particle placement from two clients in all four orientations. Disable continuous effects on one client and confirm world light remains visible to both.
+- [ ] Check light propagation and removal on expiry, explicit removal, breakage and chunk reload after expiry. Verify native light returns and neighboring cells stay unchanged. Include a block with its own light getter and check whether it calls the base implementation.
 
 ## Client-side previews
 
@@ -16,6 +26,8 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 - [ ] Test larder spoilage across chunk boundaries and both load orders. Vanilla applies the rate at the first successful transition update to all elapsed calendar hours. Decide whether to accept this behavior or settle elapsed progress before reattaching cooling. Include partially loaded rooms and first access before the regular container tick.
 
 ## Vintage Story 1.23 armor
+
+[Flat damage reduction](EffectTypes.md#flat-damage-reduction) is available on players and creatures. It leaves armor tiers, protection tables, coverage and durability calculations unchanged.
 
 - [ ] Revisit the [1.23 armor system](https://github.com/anegostudios/vssurvivalmod/blob/7870ec0f3e/Systems/CombinedWearables/CollectibleBehaviors/CollectibleBehaviorCombinedArmor.cs) once support for 1.22.x ends. Evaluate damage-specific tiers, the reduction table, layered wear, legacy armor and cached tooltips. Keep the finished piece as the only effect host. Leave vanilla protection and hit selection unchanged during dual-version support.
 
@@ -35,6 +47,11 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 - [ ] **Later** — Consider a per-effect flag to disable stepping modifiers while sneaking.
 - [ ] **Later** — Investigate `maxWalkableSlopeGrade` for [1.23 collider slopes](https://github.com/anegostudios/vsessentialsmod/blob/81c063ad72/Entity/Behavior/BehaviorPlayerPhysics.cs#L596-L641). Keep slope limits independent of step height and ascent speed.
 
+## Enemy AI compatibility
+
+- [x] Add [`aura:dropAggro`](EffectTypes.md#drop-aggro) for the vanilla pursuit and melee task families. Keep visibility and detection range independent.
+- [ ] Investigate compatibility with custom AI tasks and threat systems, starting with Opttage IA, Expanded AI Tasks and Outlaw Mod on versions they support. Check target tracking, memory, pack alerts, ranged attacks and reacquisition. Verify that interruption leaves unrelated targets, flee tasks, guards and friendly followers alone. Consider optional integrations only where the vanilla task checks miss a real case.
+
 ## Gameplay operations
 
 These are candidates for investigation from the [EffectLib](https://github.com/Llama3013/vs-effectlib/tree/7d798a075ad47346bfe2a423c983f40d322a870b/EffectLib) and [ArcanumLib](https://github.com/DreadMob/ArcanumLib/tree/a0a72f232e574240e13c4f3a9e45b71b5f30f5c3/src/Effects) comparison. Some would change earlier design decisions.
@@ -48,6 +65,8 @@ These are candidates for investigation from the [EffectLib](https://github.com/L
 The [entity property modifier](EffectTypes.md#entity-property-modifiers) supports seven numeric and four boolean fields, including weight, knockback resistance and climbing. The [server switch](Server.md#entity-property-switch) defaults to off. [Automated checks](../tests/PropertyTests.cs) cover isolation, conflict resolution, serialized updates and restoration.
 
 - [ ] Investigate compatibility with other mods that write the same property. Test changes before activation, during a contribution, after suspension and on removal. Decide how to preserve external edits when restoring a captured baseline. Check mods that retain a reference to the original properties object.
+- [ ] Verify [fullscreen shaders](VisualsandSound.md#fullscreen-shaders) with other rendering mods and both game versions. Check shader reload, multiple resolutions, scene capture and the client log with missing or invalid shader files.
+- [ ] Verify [animation playback and sound](VisualsandSound.md#character-animations) in both camera modes and multiplayer on 1.22.8 and 1.23.0-pre.5. Check interruption, native and custom audio, alias conflicts, custom models, late joins, and overlapping loop cleanup. See the [rage preset](AuraTestProvider.md#try-a-single-preset).
 - [ ] Test remote observers, late joins, chunk reloads, mounted and swimming camera behavior and prediction during climbing on a multiplayer server. Verify which replicated fields can stay server-only.
 - [ ] Measure network traffic and CPU for large groups using polling-based scaling. Compare fixed weight with altitude-scaled weight, including unchanged snapshots.
 
@@ -66,6 +85,8 @@ Proposed for a future release. An alias supplies an existing operation type and 
 - [ ] Check that aliases and explicit operations behave identically. Cover unknown targets, duplicate names, cycles and invalid parameters.
 
 ## Teleport verification
+
+Use the older source snapshots below to understand version differences. Run live checks on 1.22.8 and 1.23.0-pre.5.
 
 [Normal-world recall](EffectTypes.md#teleport) uses a single operation for both destinations. Cross-dimensional travel remains out of scope.
 
@@ -93,15 +114,15 @@ Proposed for a future release. An alias supplies an existing operation type and 
 
 ## Eligibility, dispelling and resistance
 
-- [ ] Verify dynamic light from held lanterns and glowing entities against server light readings.
 - [ ] **Deferred** — Custom condition registration. Prefer [existing attribute inputs](EffectTypes.md#vanilla-attribute-reference) and provider notifications. Revisit when a provider cannot expose a usable attribute.
-- [ ] **Deferred to providers** — The calling mod handles application probability and cooldowns before requesting an Aura effect. Aura handles attempt chance and cooldown for [hit deflection](EffectTypes.md#hit-deflection).
+- **Provider responsibility.** The calling mod handles application probability and cooldowns before requesting an Aura effect. Aura handles chance and cooldown for [registered event reactions](Reactions.md) and [hit deflection](EffectTypes.md#hit-deflection).
+- [ ] Verify shield blocks, fatal attacks, shot attribution, return damage and held coating transfer on a live multiplayer server. Verify cleanup on death and admin removal.
+- [ ] Consider additional built-in events for crafting, consumption, movement and area entry when a provider needs them. Providers can already [register events](Reactions.md#provider-events).
 - [x] [Bulk removal](DEVELOPERS.md#bulk-removal) supports exact code, domain, tag, source and all applied instances on one recipient. [Cleansing](EffectTypes.md#cleansing) already supports all eligible instances, tag filters, exclusions and count limits.
 
 ## Stacking and timing
 
 - [ ] Revisit custom control points, step and smoothstep interpolation, exponential and logarithmic curves if a provider needs behavior beyond [power scaling](EffectTypes.md#power-scaling). Examples include a peak at half health or discrete tiers.
-
 - [ ] Explore shared timers for stacks with simultaneous expiry or one stack removed per interval. [Same-effect and tag limits](DEVELOPERS.md#stacking) already work with independent instances.
 - [ ] Revisit calendar-following deadlines only if a use case needs them. Current durations intentionally freeze the calendar conversion at creation.
 - [ ] Evaluate generic provider potency and duration multipliers alongside existing per-instance values and scaling.
@@ -121,6 +142,17 @@ Proposed for a future release. An alias supplies an existing operation type and 
 - [ ] Later, add `uvMode: "stretch"` to map the full replacement texture onto each selected face individually. Keep `"preserve"` as the default.
 - [ ] Explore transparent emissive masks for details such as colored runes. Compare a second render pass with a custom shader. Check bloom on and off, model-specific UV mappings, animation and the cost of multiple simultaneous layers.
 - [ ] Verify first-person and third-person rendering, inventory icons and dropped stacks on both supported versions. Check conflicts with mod-provided meshes and the 1.23 animated item renderer.
+
+## ItemStack illumination
+
+The [held activation](DEVELOPERS.md#item-activation) and `wearerEffects` combination already lights the player. [Item appearance](VisualsandSound.md#item-appearance) brightens the mesh. The proposed extension would let a stack supply its own light even after it leaves the player's hand.
+
+- [x] Confirm the shared getter is a viable integration point. Vanilla `EntityPlayer.LightHsv` and `EntityItem.LightHsv` pass the stack to `CollectibleObject.GetLightHsv`. Aura currently handles placed blocks only in that hook.
+- [ ] Verify dynamic light from held lanterns and glowing entities against server light readings.
+- [ ] Extend [`aura:emitLight`](EffectTypes.md#emitted-light) to individual stacks through the existing [`CollectibleObject.GetLightHsv` hook](../src/Blocks/BlockLighting.cs). Preserve placed block handling. When VS supplies a stack and no position, read its active modifiers and merge with native light. Keep shared collectible definitions unchanged. Check suppression, expiry and overlap with held `wearerEffects` to avoid counting the same source twice.
+- [ ] Verify both hands, dropping, pickup and ground storage. Check cached ground storage lighting on expiry and overrides that bypass the base getter.
+- [ ] Investigate thrown spears. The vanilla projectile carries `ProjectileStack` but has no corresponding stack light query in the published source. Check the transition from held stack to projectile to dropped item.
+- [ ] Investigate light positioned at a model anchor. The shared getter supplies HSV only. Held light follows the player, so placing light at the spear tip needs a separate positioning mechanism.
 
 ## Provider extensions
 

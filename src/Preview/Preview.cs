@@ -61,7 +61,7 @@ internal sealed partial class Effects
         EffectApplicationPreview Fail(ApplicationFailure reason, int? index = null, string? tag = null, string? custom = null)
             => preview with { Result = Reject(reason, custom, details, index, tag) };
         if (Disabled) return Fail(ApplicationFailure.Disabled);
-        if (def.IsItem) return Fail(ApplicationFailure.InvalidTarget);
+        if (def.StoredModifier) return Fail(ApplicationFailure.InvalidTarget);
         if ((def.Wear != null && link == null) || (link?.Stack == null && def.NeedsStack))
             return Fail(ApplicationFailure.InvalidHost);
         if (string.IsNullOrWhiteSpace(source)) return Fail(ApplicationFailure.InvalidSource);
@@ -96,6 +96,11 @@ internal sealed partial class Effects
             return Fail(ApplicationFailure.SourceConflict);
 
         var response = IncomingTags(host, def.Tags);
+        if (grant)
+        {
+            float instance = previous?.InstanceMagnitude ?? Effect.SavedMagnitude(row);
+            response = response with { Magnitude = Response.Scale(response.Magnitude, instance) };
+        }
         long? duration = link != null ? link.End - now : def.Lifetime?.Resolve(calendar());
         if (grant && link == null && previous?.Link == null && row?.GetBool("linked") != true)
             duration = previous?.BaseRemaining(now) is double left ? Effect.CeilMs(left) :
@@ -109,7 +114,8 @@ internal sealed partial class Effects
             sample.External = new(catalog, host, error);
             sample.External.Acquire(def.ExternalKeys, false);
         }
-        int? failed = FailedCondition(def, host, link?.Stack, instant || pollingEnabled ? sample : null);
+        var stats = StatSample.Read(host, def);
+        int? failed = FailedCondition(def, host, link?.Stack, instant || pollingEnabled ? sample : null, stats);
         if (instant && failed != null) return Fail(ApplicationFailure.ConditionsFailed, failed);
         if (response.Immune && (instant || !grant && duration.HasValue)) return Fail(ApplicationFailure.Immune);
 
@@ -118,8 +124,9 @@ internal sealed partial class Effects
         if (instant)
         {
             var op = def.Operations[0];
-            if (op is CleanseOperation cleanse && CleanseCandidates(host, cleanse).Length == 0)
+            if (op is CleanseOperation cleanse && !CanCleanse(host, cleanse))
                 return Fail(ApplicationFailure.NoApplicableEffect);
+            if (op is DropAggro aggro && !aggro.CanApply(host)) return Fail(ApplicationFailure.NoApplicableEffect);
             if (op is Teleport teleport)
             {
                 if (!teleport.Preview(host, out complete)) return Fail(ApplicationFailure.DestinationUnavailable);
@@ -132,7 +139,7 @@ internal sealed partial class Effects
             }
             if (op is IInstantOperation builtIn && op.GetType().Assembly == typeof(Effects).Assembly && !builtIn.CanApply(host))
                 return Fail(ApplicationFailure.OperationRejected);
-            var custom = PreviewValues(def, host, tier, null, sample, response.Magnitude, null, values, ref complete);
+            var custom = PreviewValues(def, host, tier, null, sample, stats, response.Magnitude, null, values, ref complete);
             if (custom.HasValue) return Fail(ApplicationFailure.OperationRejected, custom: custom.Value.Reason);
             return preview with { Result = Accept(ApplicationOutcome.Executed), Values = values, IsComplete = complete };
         }
@@ -145,7 +152,7 @@ internal sealed partial class Effects
             Host = host, Definition = def, Source = source, Tier = tier, Grant = grant, Link = link,
             Id = saved ?? "", Order = grant ? previous?.Order ?? row?.TryGetLong("order") ?? long.MaxValue : long.MaxValue,
             Enabled = !grant || (previous?.Enabled ?? row?.GetBool("enabled",true) ?? true),
-            MeetsConditions = failed == null && OperationsEnabled(def), Wake = _ => {},
+            InputsReady = failed == null && OperationsEnabled(def) && def.ScalesReady(stats), Wake = _ => {},
             Timer = new(duration, duration == null ? null : checked(now + duration), null, null)
         };
         var discard = new HashSet<Effect>();
@@ -154,17 +161,18 @@ internal sealed partial class Effects
             !Plan(candidate, discard, out refresh, out var tag))
             return Fail(ApplicationFailure.StackLimitReached, tag: tag);
         var prior = grant ? previous : refresh;
-        if (def.Hit is {} hit && budget != null)
+        if (def.RuleCount > 0 && budget != null)
         {
+            var hit = def.Rule(0);
             var old = prior?.Budget;
             int? remaining = hit.Charges - (old?.Spent ?? budget.Spent);
-            long interval = old != null && prior!.Definition.Hit?.Cooldown == hit.Cooldown ? old.Interval : budget.Interval;
+            long interval = old != null && prior!.Definition.Rule(0).Cooldown == hit.Cooldown ? old.Interval : budget.Interval;
             preview = preview with { Hit = new(hit.Chance, interval, remaining,
                 Math.Max(0, (old?.Until ?? budget.Until) - (prior?.PausedAt ?? now))) };
             if (remaining <= 0 && !unchanged) return Fail(ApplicationFailure.NoCharges);
         }
         var snapshot = prior?.MaxHealthSnapshot ?? (grant && row?.HasAttribute("maxHp") == true ? row.GetFloat("maxHp") : null);
-        var rejection = PreviewValues(def, host, tier, link?.Stack, sample, response.Magnitude, snapshot, values, ref complete);
+        var rejection = PreviewValues(def, host, tier, link?.Stack, sample, stats, response.Magnitude, snapshot, values, ref complete);
         if (rejection.HasValue) return Fail(ApplicationFailure.OperationRejected, custom: rejection.Value.Reason);
 
         var all = Participants(host, true);
@@ -175,7 +183,16 @@ internal sealed partial class Effects
         var eligible = all.Where(e => e != prior && !discard.Contains(e) && !e.Response.Immune);
         if (candidate.Enabled && !response.Immune) eligible = eligible.Append(candidate);
         var chosen = SelectStacks(host, eligible.OrderBy(e => e.Order).ToArray(), displaced);
-        bool Active(Effect e) => chosen.Contains(e) && e.MeetsConditions;
+        HashSet<Effect>? cycles = null;
+        if (def.StatOutputs.Length > 0 || statWatches.ContainsKey(host))
+        {
+            var members = all.Where(e => e != prior && !discard.Contains(e) && e.Stats != null);
+            if (candidate.Enabled && OperationsEnabled(def)) members = members.Append(candidate);
+            cycles = StatWatch.CyclicGroups(members).SelectMany(group => group).ToHashSet();
+            // The preview does not replay stat writes or dependent capacity changes.
+            if (cycles.Count > 0 || all.Any(e => e.StatCycle != null)) complete = false;
+        }
+        bool Active(Effect e) => chosen.Contains(e) && e.InputsReady && cycles?.Contains(e) != true;
         var hidden = all.Where(e => e != prior && !discard.Contains(e) && e.Count > 0 && !Active(e)).ToArray();
         var resumed = all.Where(e => e != prior && e.Count == 0 && Active(e)).ToArray();
         static bool Provider(Definition d) => d.Defenses.Length != 0 || d.Operations.Any(o => o is ModifyStackLimit);
@@ -192,6 +209,6 @@ internal sealed partial class Effects
                 hidden.Select(e => e.Id).ToArray(), resumed.Select(e => e.Id).ToArray(), failed) : null
         };
         return preview with { Result = result, Values = values, IsComplete = complete,
-            ResultingStackCount = chosen.Count(e => e.MeetsConditions && e.Definition.Code == def.Code) };
+            ResultingStackCount = chosen.Count(e => Active(e) && e.Definition.Code == def.Code) };
     }
 }

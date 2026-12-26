@@ -20,6 +20,7 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
     internal long Generation { get; private set; }
     internal bool Disabled { get; private set; }
     private bool clearing;
+    internal bool Administrative;
 
     internal void InitializeWorld(long generation, bool disabled)
     {
@@ -37,11 +38,13 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
     private static bool SupportsTarget(Entity host, Definition definition) =>
         (definition.Hit == null || host.GetBehavior<Vintagestory.GameContent.EntityBehaviorHealth>() != null) &&
         (!definition.HasProperties || host.Properties != null) &&
-        (!definition.Operations.Any(op => op is TemporalStabilityDrain) ||
+        (!definition.Operations.Any(op => op is TemporalStabilityDrain or TemporalStabilityRecovery) ||
             (host is Vintagestory.API.Common.EntityPlayer && host.GetBehavior<Vintagestory.GameContent.EntityBehaviorTemporalStabilityAffected>() != null)) &&
-        (host is Vintagestory.API.Common.EntityPlayer || !definition.Operations.Any(op => op is NightVision or NightVisionProsequor or HotItemPermission or WallClimbing or ActionSpeed)) &&
+        (host is Vintagestory.API.Common.EntityPlayer || !definition.Operations.Any(op => op is NightVision or NightVisionProsequor or HotItemPermission or HidePlayerShape or WallClimbing or ActionSpeed)) &&
         (!definition.Operations.Any(op => op is HealthPulse or ModifyMaxHealth or NaturalRegenMultiplier) ||
             host.GetBehavior<Vintagestory.GameContent.EntityBehaviorHealth>() is { MaxHealth: > 0 }) &&
+        (!definition.Operations.Any(op => op is ModifyBodyTemperature) ||
+            host.GetBehavior<Vintagestory.GameContent.EntityBehaviorBodyTemperature>() != null) &&
         (!definition.Operations.Any(op => op is OxygenDeprivation) ||
             host.GetBehavior<Vintagestory.GameContent.EntityBehaviorBreathe>() != null) &&
         definition.Operations.OfType<Protection>().All(op => op.Supports(host));
@@ -160,7 +163,7 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
     {
         details |= DetailedReports;
         if (Disabled) return Reject(ApplicationFailure.Disabled);
-        if (def.IsItem) return Reject(ApplicationFailure.InvalidTarget);
+        if (def.StoredModifier) return Reject(ApplicationFailure.InvalidTarget);
         if ((def.Wear != null && link == null) || (link?.Stack == null && def.NeedsStack))
             return Reject(ApplicationFailure.InvalidHost);
         DiscardInvalid(host);
@@ -190,13 +193,17 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
             sample!.External = new(catalog, host, error);
             sample.External.Acquire(def.ExternalKeys, false);
         }
-        if (FailedCondition(def, host, link?.Stack, sample) is int index)
+        if (FailedCondition(def, host, link?.Stack, sample, StatSample.Read(host, def)) is int index)
             return Reject(ApplicationFailure.ConditionsFailed, details: details, condition: index);
         var response = Incoming(host, def);
         if (response.Immune) return Reject(ApplicationFailure.Immune);
         if (operation is ModifyWatchedAttribute write)
         {
             if (!write.TryApply(host, response.Magnitude)) return Reject(ApplicationFailure.OperationRejected);
+        }
+        else if (operation is DropAggro aggro)
+        {
+            if (!aggro.TryApply(host, depth > 0)) return Reject(ApplicationFailure.NoApplicableEffect);
         }
         else if (operation is Teleport teleport)
         {

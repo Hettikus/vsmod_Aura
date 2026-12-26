@@ -50,7 +50,11 @@ public sealed partial class AuraSystem
 
     private void AreaDeath(Entity host, DamageSource cause)
     {
-        if (host is not EntityPlayer) areas?.Exit(host);
+        if (host is not EntityPlayer)
+        {
+            runtime.CombatDeath(host,cause);
+            areas?.Exit(host);
+        }
     }
 
     private void AreaDirty(Vec3i pos, IWorldChunk chunk, EnumChunkDirtyReason reason) => DirtyColumn(pos.X,pos.Z);

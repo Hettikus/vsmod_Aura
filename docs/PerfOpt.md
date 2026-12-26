@@ -16,6 +16,70 @@ Track optimization priorities, workload definitions and findings here. See [Perf
 | 8 | [Reduce allocations during deferred processing](#single-root-deferred-updates) | ✅ [Measured in 0.5.73](#single-root-results) |
 | 9 | [Mass area-effect removal](#mass-area-effect-removal) | ✅ [Batch removal measured in 0.5.74](#batch-removal-results) |
 | 10 | [Stack selection and resistance caching](#stack-selection-and-resistance-caching) | ✅ [Measured in 0.5.72](#single-effect-results) |
+| 11 | [Event reactions](#event-reactions) | ✅ [Measured in 0.5.79 on both versions](#reaction-results) |
+
+## Event reactions
+
+Set the [Windows game paths](WindowsTests.md#performance-benchmarks) and run `py -3 .\benchmarks\run.py reactions`. The combined report is `dist/benchmarks/aura-0.5.79-reactions.json`. Keep the same power mode and close other intensive applications. Preserve the report before repeating the run.
+
+The [26 cases](../benchmarks/ReactionBenchmarks.cs) use the actual health method and Aura server hooks on simulated entities. Each row collects at least 21 timed samples. Compare median and P95 wall time and allocated bytes on the same game version. The first 15 rows average 64 consecutive hits per sample. Their reported time and allocations are **per hit** and size counts listeners on the combatants. HP reset and outcome checks happen outside the timed batch.
+
+| Rows under `reactions/` | What to compare |
+| --- | --- |
+| `vanilla`, `hooks-empty`, `other-host`, `other-event` | Each hit deals one HP. Compare vanilla, hooks with no listeners anywhere, a listener on an unrelated entity and an unrelated listener on the victim. |
+| `filter-miss`, `cooldown-skip`, `roll-failed`, `counter` | Melee hits against 1, 10 or 50 projectile-only listeners. Compare with one cooling listener, a zero-chance roll, then 1 or 10 successful actions that only increment a counter. |
+| `deflect`, `lifesteal`, `thorns`, `both` | Guaranteed deflection, 15% healing, 25% retaliation and both reactions on the same strike. The latter executes two nested health calls. |
+| `charged-roll-0`, `charged-roll-1` | One failed or successful attempt. Both write a ten-second cooldown and spend one of five charges. |
+| `poison-fresh`, `poison-refresh`, `poison-last-charge` | One hit with the example blade. Compare first application, refreshing an existing poison and a refresh that also removes the exhausted coating. The simulated item stores charges. The victim owns the timer. |
+| `condition-stay`, `condition-cross` | One HP update that stays above 20% or crosses below it. The crossing runs one counter action. |
+| `expire-only`, `expire-child` | Expire Berserker with and without its exhaustion follow-up. Both keep the kill listener. |
+| `population-miss`, `population-hit` | One batch of 100 melee hits across 100 independent pairs. All 200 entities have nine passive statuses and one listener. The controls select projectiles. Matching listeners apply lifesteal and thorns. Time and allocation cover **all 100 hits**, throughput counts hits per second. |
+
+The fixture skips world simulation, animations, sound, inventory synchronization and network delivery. Its world interface uses a .NET proxy, so additional side checks can incur fixture overhead. A positive allocation difference alone cannot establish that the same allocation occurs on a live server. The charge cases use deterministic 0% and 100% outcomes to isolate persistence and action cost. The runner stops if HP, attempts, timers, coating removal or action counts differ from the expected results.
+
+## Reaction results
+
+Both 0.5.79 per-version files contain all 26 expected cases with 101 samples each. The files omit the combined report’s build hashes and machine metadata. The results describe simulated combat on the maintainer’s machine. No live server tick rate or network cost was measured.
+
+**100 attacks across 200 entities.** Each combatant had ten statuses. Activating lifesteal on each attacker and thorns on each victim added 0.273 ms and 0.271 ms to the respective batch medians compared with two nonmatching listeners per pair. The additional allocation was 118,400 bytes per batch on both versions.
+
+| 100-hit batch | 1.22.8 median / P95 ms | 1.23.0-pre.5 median / P95 ms | Bytes per batch |
+| --- | ---: | ---: | ---: |
+| Both filters miss | 0.1154 / 0.1176 | 0.1102 / 0.1183 | 34,400 |
+| Lifesteal and thorns | 0.3884 / 0.4076 | 0.3807 / 0.4011 | 152,800 |
+
+**Single hits and transitions.** Times below are microseconds. The first 15 rows show the distribution of 64-hit sample averages. From `charged-roll-0` onward each sample times one event. Allocation is the mean in bytes per event, including the underlying game method and fixture. Deflection prevents the usual HP change, so its time cannot be treated as the overhead of adding a listener to a damaging hit.
+
+| Case | 1.22.8 median / P95 µs | 1.23.0-pre.5 median / P95 µs | Bytes 1.22.8 / pre.5 |
+| --- | ---: | ---: | ---: |
+| `vanilla` | 0.656 / 0.708 | 0.630 / 0.703 | 160 / 160 |
+| `hooks-empty` | 0.678 / 0.691 | 0.686 / 0.711 | 208 / 208 |
+| `other-host` | 0.748 / 0.761 | 0.748 / 0.766 | 256 / 256 |
+| `other-event` | 0.906 / 0.944 | 0.897 / 0.934 | 344 / 344 |
+| `filter-miss` × 1 | 1.011 / 1.116 | 0.980 / 1.033 | 344 / 344 |
+| `filter-miss` × 10 | 1.617 / 1.639 | 1.667 / 1.709 | 344 / 344 |
+| `filter-miss` × 50 | 4.198 / 4.361 | 4.258 / 4.592 | 344 / 344 |
+| `cooldown-skip` | 1.247 / 1.300 | 1.264 / 1.323 | 344 / 344 |
+| `roll-failed` | 1.256 / 1.331 | 1.333 / 1.564 | 544 / 544 |
+| `counter` × 1 | 1.312 / 1.597 | 1.341 / 1.595 | 544 / 544 |
+| `counter` × 10 | 4.183 / 4.594 | 4.220 / 5.078 | 2,344 / 2,344 |
+| `deflect` | 0.553 / 0.578 | 0.558 / 0.584 | 560 / 560 |
+| `lifesteal` | 2.358 / 2.417 | 2.298 / 2.347 | 936 / 936 |
+| `thorns` | 2.294 / 2.798 | 2.302 / 2.439 | 936 / 936 |
+| `both` | 3.889 / 4.411 | 3.747 / 4.111 | 1,528 / 1,528 |
+| `charged-roll-0` | 3.300 / 4.100 | 3.200 / 5.400 | 1,512 / 1,512 |
+| `charged-roll-1` | 3.400 / 4.200 | 3.300 / 4.200 | 1,512 / 1,512 |
+| `poison-fresh` | 40.100 / 42.200 | 40.500 / 44.000 | 20,693 / 20,694 |
+| `poison-refresh` | 41.200 / 44.700 | 41.500 / 45.600 | 21,493 / 21,493 |
+| `poison-last-charge` | 68.900 / 74.400 | 67.700 / 74.100 | 41,413 / 41,414 |
+| `condition-stay` | 0.300 / 0.400 | 0.300 / 0.400 | 0 / 0 |
+| `condition-cross` | 3.800 / 4.600 | 3.800 / 4.600 | 2,808 / 2,808 |
+| `expire-only` | 3.600 / 7.000 | 3.600 / 6.900 | 2,376 / 2,376 |
+| `expire-child` | 41.000 / 47.800 | 42.600 / 56.500 | 19,306 / 19,306 |
+
+**Optimization priorities.** Empty hooks added 0.022 and 0.056 µs to the vanilla medians. Increasing rejected listeners from one to 50 kept allocation at 344 bytes per hit. These results give little reason to change listener indexing. Failed and successful charged attempts both allocated 1,512 bytes, consistent with both consuming a charge and saving a cooldown.
+
+Applying exhaustion on expiry added about 37–39 µs and 16.9 kB to ordinary expiry. Using the last coating charge added 26–28 µs and about 19.9 kB over a normal poison refresh. The [reaction parser](../src/Reactions/ReactionSpec.cs) compiles the child to validate it, then [action execution](../src/Reactions/ReactionEngine.cs) compiles the stored specification again for each entity application. A useful next measurement would isolate that compilation from applying the child and from coating cleanup. These timings combine those costs and cannot establish how much caching would save. Any reuse must preserve independent operation state for different recipients.
 
 ## Mass area-effect removal
 
@@ -168,7 +232,7 @@ The single-effect tests use stable providers and distinct effect codes without c
 
 ## Phase profile
 
-Run `py -3 .\benchmarks\run.py profile` by itself after setting the [Windows game paths](WindowsTests.md#performance-benchmarks). Upload `dist/benchmarks/aura-0.5.74-profile.json`. This optional run uses a separate optimized Profile build. The standard 283 cases use Release.
+Run `py -3 .\benchmarks\run.py profile` by itself after setting the [Windows game paths](WindowsTests.md#performance-benchmarks). Upload `dist/benchmarks/aura-0.5.74-profile.json`. This optional run uses a separate optimized Profile build. The standard suite uses Release.
 
 The six [population cases](#equal-population-comparison) repeat with no matches. Cases C, E and F also run with all ten effects matching a resistance. With five providers each tag is used twice. These are fresh applications. The runner checks ten stat writes, the effective values, timers and baseline after cleanup.
 
@@ -283,7 +347,7 @@ Run the [tag matching suite](../benchmarks/TagMatchBenchmarks.cs) after setting 
 py -3 .\benchmarks\run.py tagmatch
 ```
 
-Upload `dist/benchmarks/aura-0.5.74-tagmatch.json`. The updated runner has 283 standard cases per version. This subset has 21.
+Upload `dist/benchmarks/aura-0.5.74-tagmatch.json`. The 0.5.74 runner had 283 standard cases per version. This subset has 21.
 
 | Permanent resistances | Tags per effect | Matching effects out of ten | Cases |
 |---:|---|---|---:|

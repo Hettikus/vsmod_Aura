@@ -83,7 +83,7 @@ internal sealed class AreaEmitter
             if (t is not JObject row) throw new ArgumentException("Expected a complete effect specification");
             var spec = new EffectSpec(row);
             var def = catalog.Compile(spec);
-            if (def.Hit != null || def.IsItem || def.NeedsStack || def.Wear != null || def.Interval != null ||
+            if (def.RuleCount != 0 || def.StoredModifier || def.NeedsStack || def.Wear != null || def.Interval != null ||
                 (string?)row["duration"]?["type"] != "permanent" || def.HostExclusions.Intersect(tags).Any())
                 throw new ArgumentException($"Emitter requires an eligible permanent whileEnabled entity effect: {spec.Code}");
             return spec;

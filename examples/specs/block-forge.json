@@ -1,0 +1,24 @@
+{
+  "code": "example:charged-core",
+  "target": "block",
+  "duration": { "type": "time", "value": 30, "unit": "seconds" },
+  "operations": [
+    { "type": "aura:emitLight", "anchor": "core", "lightHSV": [7, 7, 10] }
+  ],
+  "presentation": {
+    "whileActive": [
+      {
+        "type": "aura:blockAppearance", "anchor": "core",
+        "texture": "game:textures/block/metal/ingot/gold.png",
+        "glow": 180, "priority": 1
+      },
+      {
+        "type": "aura:particles", "attachment": "block", "anchor": "core",
+        "distribution": "face", "face": "up", "faceSpace": "world",
+        "model": "quad", "color": "#FFAB42", "glow": 220,
+        "quantity": [1, 3], "interval": 0.2, "lifetime": 0.6,
+        "velocity": { "y": [0.2, 0.5] }, "size": 0.1
+      }
+    ]
+  }
+}

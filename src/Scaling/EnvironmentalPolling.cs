@@ -66,8 +66,8 @@ internal sealed partial class Effects
                 {
                     if (op is MovementModifier { Scale.Source: "altitude" or "external" } step)
                         effect.MovementValues?.Remove(step);
-                    if (op is ActionSpeed { Scale.Source: "altitude" or "external" } speed)
-                        effect.ActionValues?.Remove(speed);
+                    if (op is ScaledMultiplier { Scale.Source: "altitude" or "external" } multiplier)
+                        effect.MultiplierValues?.Remove(multiplier);
                     if (op is ModifyEntityProperty { Scale.Source: "altitude" or "external" } property)
                         effect.PropertyValues?.Remove(property);
                     if (op is not ModifyStat { Scale.Source: "altitude" or "external" }) return;
@@ -183,7 +183,8 @@ internal sealed partial class Effects
         if (changed) SyncScaledModifiers(host);
     }
 
-    private bool UpdateScales(Effect effect, double? altitude, ExternalValues? external, bool initial)
+    private bool UpdateScales(Effect effect, double? altitude, ExternalValues? external, bool initial,
+        StatSample? stats = null, StatSample? previous = null)
     {
         bool changed = false;
         effect.Run((op, ctx) =>
@@ -194,10 +195,13 @@ internal sealed partial class Effects
             else if (scale?.Source == "external" && external != null &&
                      (initial || external.Changed(scale.Input.ExternalKeys)))
                 factor = scale.Normalize(scale.Input.ExternalValue(external));
+            else if (scale?.Source == "stat" && stats != null &&
+                     (initial || stats.Changed(previous!, scale.Input.StatKeys)))
+                factor = scale.Normalize(scale.Input.StatValue(stats));
             else return;
             if (op is ModifyStat stat) stat.ApplyFactor(ctx, factor);
             if (op is MovementModifier step && MovementEnabled(step)) changed |= step.Sample(effect, factor);
-            if (actionSpeedEnabled && op is ActionSpeed speed) changed |= speed.Sample(effect, factor);
+            if (op is ScaledMultiplier multiplier && MultiplierEnabled(multiplier)) changed |= multiplier.Sample(effect, factor);
             if (propertiesEnabled && op is ModifyEntityProperty property) changed |= property.Sample(effect, factor);
         }, error);
         return changed;

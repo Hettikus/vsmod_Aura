@@ -80,6 +80,9 @@ internal sealed record IconRegion
 internal sealed class HudConfig
 {
     public bool EnableContinuousEffects { get; set; } = true;
+    public bool ShowEntityHighlights { get; set; } = true;
+    private int highlightLimit=24;
+    public int MaxHighlightedEntities { get=>highlightLimit; set=>highlightLimit=Math.Clamp(value,1,HighlightLayer.Limit); }
     private int budget=256, lod=8;
     public int ContinuousParticleBudget { get=>budget; set=>budget=Math.Clamp(value,0,2048); }
     public int ParticleLodStart { get=>lod; set=>lod=Math.Clamp(value,1,128); }

@@ -10,6 +10,75 @@ The first public release is in preparation. [Live verification and publishing](c
 - Added [Aura Sample](MinimalProvider.md), a standalone provider with a custom timed operation. AuraTestProvider remains a separate tool for multiplayer testing.
 - Added [source and package checks](Release.md) and a portable functional test archive.
 
+## 0.5.90 — Development build
+
+- Added [creature outlines and silhouettes](VisualsandSound.md#creature-highlights), distance bands, visibility modes, optional pulses and client IMM controls.
+- Added [generation filters](Reactions.md#generation-filters) for highlights, event participants and host conditions.
+- Timed and permanent entity statuses can now consist entirely of continuous presentation layers. AuraTestProvider 0.1.12 includes `hunter-vision` and `hunter-pulse`.
+
+## 0.5.89 — Development build
+
+- Added [terrain-dependent ground speed and penalty resistance](EffectTypes.md#terrain-dependent-movement) for walking, controlled mounts and creatures. Both use the game's existing ground samples.
+- Added the [trail-rider preset](AuraTestProvider.md#try-a-single-preset) in AuraTestProvider 0.1.11.
+
+## 0.5.88 — Development build
+
+- Added [fullscreen shader layers](VisualsandSound.md#fullscreen-shaders) for vanilla rendering controls and client-supplied GLSL. Casts, successful triggers and lasting effects support them.
+- Added [screen-shaders](AuraTestProvider.md#try-a-single-preset) with a custom ripple shader in AuraTestProvider 0.1.10.
+
+## 0.5.87 — Development build
+
+- Added [character animation layers](VisualsandSound.md#character-animations) for casts, triggers, scheduled gestures and active poses. Frame-timed sounds support variants, pitch and volume.
+- Added the [animation-rage preset](AuraTestProvider.md#try-a-single-preset) for local and nearby playback checks.
+
+## 0.5.86 — Development build
+
+- Added [partial cleansing](EffectTypes.md#partial-cleansing) for strength and remaining duration. Affected instances retain their stack order and pulse phase. Linked items stay unchanged.
+- Added [per-instance magnitude methods](DEVELOPERS.md#editing-magnitude), saved strength, provider opt-in and a `partial-antidote` test preset. Full cleanse behavior remains available by omitting both reductions.
+
+## 0.5.85 — Development build
+
+- Added [gradual warming and cooling](EffectTypes.md#gradual-body-temperature) on Aura intervals. Signed temperature steps respect tag resistance and stop at the specified target or the recipient's normal temperature.
+- Added the `body-warming` and `body-cooling` presets, item tooltip values, previews and editor validation.
+
+## 0.5.84 — Development build
+
+- Added [temporal stability recovery](EffectTypes.md#temporal-stability-recovery) for players with optional scaling, multiplicative stacking and tag resistance. The existing stability hook handles environmental gain separately from drain and direct changes.
+- Added the `temporal-stability-recovery` test preset, an [example](../examples/specs/temporal-stability-recovery.json) and editor schema support.
+
+## 0.5.83 — Development build
+
+- Added [flat damage reduction](EffectTypes.md#flat-damage-reduction) on players and creatures. Each matching event uses a cached signed HP total after percentage modifiers and before deflection.
+- Mixed damage chooses the type that leaves the greatest actual amount under Aura defenses. Added [two read-only queries](DEVELOPERS.md#resistance-queries) and the `damage-reduction` test preset.
+
+## 0.5.82 — Development build
+
+- Added [drop aggro](EffectTypes.md#drop-aggro), a one-time interruption of nearby pursuit and melee attacks targeting a living recipient. Standalone doses are preserved when nothing matches.
+- Added the `drop-aggro` multiplayer preset and [custom AI compatibility backlog](TODO.md#enemy-ai-compatibility).
+
+## 0.5.81 — Development build
+
+- Added [player visibility](EffectTypes.md#player-visibility) for independently stackable body, armor, clothing, backpack, held-item and name-tag concealment.
+- Added [named player shape parts](DEVELOPERS.md#registering-player-shape-parts) for other mods, optional Player Model Lib wearable hooks and a two-client `ghost-armor` preset. Live rendering verification remains open.
+
+## 0.5.80 — Development build
+
+- Added [blended stat inputs](EffectTypes.md#blended-stat-inputs) for scaling and conditions on recipients. Each recipient shares one deferred change listener.
+- Added missing-stat handling, validation of self-references and automatic suppression of circular stat dependencies. Administrators can inspect loops with `/aura cycles`.
+- Added a [stat scaling example](../examples/specs/stat-speed.json), preview support and functional tests.
+
+## 0.5.79 — Development build
+
+- Added [event reactions](Reactions.md) for combat, healing, lifecycle changes, condition transitions and provider events.
+- Added event-derived HP amounts, child applications, shared charges, independent cooldowns and server-configurable recursion protection.
+- Added examples for lifesteal, a transferable poison coating and a kill reward with exhaustion on expiration.
+
+## 0.5.78 — Development build
+
+- Added [placed block effects](VisualsandSound.md#placed-blocks) with texture replacement, vertex glow, anchored particles and real light through `aura:emitLight`.
+- Added optional placement presets to [AuraStorage](AuraStorage.md). Providers can also manage timed or permanent effects through existing storage methods.
+- Added a separate `blocklighting` patch group and expanded the effect schema and functional tests.
+
 ## 0.5.77 — Development build
 
 - Split hot-item handling into `aura:heatResistHold` and `aura:heatResistCraft`. Providers using the previous combined operation must [replace it](Contracts.md#hot-item-permissions-in-0577). The save layout and public C# API are unchanged.

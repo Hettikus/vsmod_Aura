@@ -88,6 +88,8 @@ internal sealed partial class GameHooks : IDisposable
             IncomingHit.Patch(h);
             Damage(h, null, nameof(IdentifyArmor));
         });
+        groups.Install("reactions",CombatFrame.Patch);
+        groups.Install("shieldreaction",CombatFrame.PatchShield);
         groups.Install("heldparticles", h =>
         {
             var render = AccessTools.GetDeclaredMethods(typeof(EntityShapeRenderer))
@@ -97,11 +99,13 @@ internal sealed partial class GameHooks : IDisposable
         groups.Install("itemappearance", h => h.Patch(AccessTools.DeclaredMethod(item,nameof(CollectibleObject.OnBeforeRender)),
             postfix:new HarmonyMethod(typeof(GameHooks),nameof(AfterRenderInfo)) { priority=Priority.Last }));
         groups.Install("lighting", EntityModifiers.PatchLighting);
+        groups.Install("blocklighting", BlockLighting.Patch);
         groups.Install("oxygen", EntityModifiers.PatchOxygen);
         groups.Install("stability", EntityModifiers.PatchStability);
         groups.Install("smithing", SmithingSpeed.Patch);
         groups.Install("stepping", Stepping.Patch);
         groups.Install("climbing", Climbing.Patch);
+        groups.Install("groundmovement", GroundMovement.Patch);
         groups.Install("fallgravity", FallGravity.Patch);
         groups.Install("falldamage", h => h.Patch(AccessTools.DeclaredMethod(typeof(EntityBehaviorHealth), nameof(EntityBehaviorHealth.OnFallToGround)),
             prefix: new HarmonyMethod(typeof(FallDamage), nameof(FallDamage.BeforeLanding))));

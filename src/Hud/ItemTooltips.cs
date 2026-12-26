@@ -76,7 +76,8 @@ internal sealed partial class ItemTooltips(Func<string,string?> lookup, Calendar
     {
         var ops = data["operations"] as JArray ?? new JArray();
         var grants = data["wearerEffects"] as JArray;
-        if (data["code"]?.Type != JTokenType.String || (ops.Count == 0 && grants == null))
+        if (data["code"]?.Type != JTokenType.String || (ops.Count == 0 && grants == null && data["reactions"] == null &&
+            (data["presentation"] as JObject)?["whileActive"] is not JArray {Count: >0}))
             throw new ArgumentException("Missing effect data");
         string code = data["code"]!.ToString();
         var details = new List<string>();
@@ -143,13 +144,16 @@ internal sealed partial class ItemTooltips(Func<string,string?> lookup, Calendar
         string value = type switch
         {
             "aura:teleport" => Human((string?)op["destination"] ?? ""),
-            "aura:modifyHealth" or "aura:modifyMaxHealth" => Signed(op["value"])+" HP",
+            "aura:modifyBodyTemperature" => Signed(op["value"])+" °C"+
+                (op["targetTemperature"] is {} target ? " → "+target+" °C" : ""),
+            "aura:modifyHealth" when op["valueFrom"] is JObject from => Signed(from["multiplier"])+" × "+from["source"],
+            "aura:modifyHealth" or "aura:modifyMaxHealth" or "aura:damageReduction" => Signed(op["value"])+" HP",
             "aura:modifyHealthPercent" or "aura:modifyMaxHealthPercent" or "aura:modifyTemporalStabilityPercent"
                 => Signed(op["percent"])+"%",
             "aura:modifyStat" or "aura:modifyEntityProperty" or "aura:modifyItemStat" or "aura:stepHeight" => Numeric(),
             "aura:modifyStackLimit" => Clean((string?)op["tag"] ?? (string?)op["effect"] ?? "")+" "+Numeric(),
-            "aura:damageResistance" => $"{(double)op["value"]!*100:0.####}%",
-            "aura:fallGravity" or "aura:climbingSpeed" or "aura:stepUpSpeed" or "aura:healingMultiplier" or "aura:naturalRegenMultiplier" or "aura:temporalStabilityDrain" => "×"+op["value"],
+            "aura:damageResistance" or "aura:terrainPenaltyResistance" => $"{(double)op["value"]!*100:0.####}%",
+            "aura:groundSpeed" or "aura:fallGravity" or "aura:climbingSpeed" or "aura:stepUpSpeed" or "aura:healingMultiplier" or "aura:naturalRegenMultiplier" or "aura:temporalStabilityDrain" or "aura:temporalStabilityRecovery" => "×"+op["value"],
             "aura:modifyWatchedAttribute" => (string?)op["operation"] == "set"
                 ? "= "+(op["value"]?.Type == JTokenType.Boolean ? T((bool)op["value"]! ? "yes" : "no") : op["value"]?.ToString())
                 : Numeric(),
@@ -164,6 +168,10 @@ internal sealed partial class ItemTooltips(Func<string,string?> lookup, Calendar
             "aura:cleanse" => op["count"]?.ToString() ?? T("all"),
             _ => ""
         };
+        if (type == "aura:cleanse")
+            foreach (var key in new[] { "magnitude", "duration" })
+                if (op[key+"Reduction"] is {} reduction)
+                    value += " · " + T(key+"-reduction", (double)reduction * 100);
         if (type == "aura:modifyWatchedAttribute") label = Clean((string?)op["key"] ?? label);
         if (type == "aura:actionSpeed") label = T("action-smithing");
         if (stat.Length > 0) label = lookup("aura:tip-stat-"+stat) ?? Human(stat);

@@ -20,9 +20,12 @@ public sealed partial class AuraSystem
 
     /// Aura damage modifiers only. Excludes armor, shields, deflections and other mods' callbacks.
     public double GetDamageMultiplier(Entity target, EnumDamageType type) => DamageModifier.Multiplier(target, type);
+    public double GetFlatDamageReduction(Entity target, EnumDamageType type) => DamageReduction.Total(target, type);
     public bool IsImmuneToDamage(Entity target, EnumDamageType type) => GetDamageMultiplier(target, type) == 0;
     public EnumDamageType GetLeastResistedDamageType(Entity target, params EnumDamageType[] candidates) =>
         DamageModifier.LeastResisted(target, candidates);
+    public EnumDamageType GetLeastResistedDamageTypeForAmount(Entity target, float amount, params EnumDamageType[] candidates) =>
+        DamageModifier.LeastResisted(target, candidates, amount);
 }
 
 internal sealed partial class Effects

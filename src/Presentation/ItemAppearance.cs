@@ -193,6 +193,15 @@ internal sealed class AppearanceCache
     {
         var source=api.TesselatorManager.GetCachedShape(shape.Base);
         if (source==null) return null;
+        var data=BuildMesh(api,api.ItemTextureAtlas,api.Tesselator.GetTextureSource(item),
+            shape,source,layers,name=>maps.Find(item,name),"item");
+        return data==null ? null : api.Render.UploadMultiTextureMesh(data);
+    }
+
+    internal MeshData? BuildMesh(ICoreClientAPI api,ITextureAtlasAPI atlas,ITexPositionSource original,
+        CompositeShape shape,Shape source,IReadOnlyList<ItemAppearance> layers,
+        System.Func<string,ToolAnchor?> find,string kind)
+    {
         var paths=new Dictionary<string,AssetLocation?>();
         var positions=new Dictionary<AssetLocation,TextureAtlasPosition>();
         AssetLocation? Resolve(string path)
@@ -200,28 +209,28 @@ internal sealed class AppearanceCache
             if (paths.TryGetValue(path,out var known)) return known;
             var file=new AssetLocation(path);
             var id=new AssetLocation(file.Domain,file.Path["textures/".Length..^4]);
-            if (api.Assets.Exists(file) && api.ItemTextureAtlas.GetOrInsertTexture(id,out _,out var position))
+            if (api.Assets.Exists(file) && atlas.GetOrInsertTexture(id,out _,out var position))
             {
                 positions[id]=position;
                 return paths[path]=id;
             }
             paths[path]=null;
-            if (Warnings.Add(path)) api.Logger.Warning("[Aura] Cannot load item texture {0}, keeping original",path);
+            if (Warnings.Add(path)) api.Logger.Warning("[Aura] Cannot load texture {0}, keeping original",path);
             return null;
         }
-        var variant=AppearanceShape.Build(source,layers,name=>maps.Find(item,name),Resolve);
+        var variant=AppearanceShape.Build(source,layers,find,Resolve);
         if (variant==null) return null;
-        var textures=new Textures(api.Tesselator.GetTextureSource(item));
+        var textures=new Textures(original);
         foreach (var (code,location) in variant.Textures)
             if (source.Textures?.ContainsKey(code)!=true)
                 textures.Replacements[code]=positions[location];
         var meta=new TesselationMetaData {
-            TypeForLogging="item", TexSource=textures, Rotation=shape.RotateXYZCopy,
+            TypeForLogging=kind, TexSource=textures, Rotation=shape.RotateXYZCopy,
             QuantityElements=shape.QuantityElements, SelectiveElements=shape.SelectiveElements,
             IgnoreElements=shape.IgnoreElements, TexturesSizes=variant.TextureSizes
         };
         api.Tesselator.TesselateShape(meta,variant,out var data);
-        return api.Render.UploadMultiTextureMesh(data);
+        return data;
     }
 }
 

@@ -20,6 +20,7 @@ internal sealed class CastPacket
     [ProtoMember(5)] public int Dimension { get; set; }
     [ProtoMember(6)] public float Height { get; set; }
     [ProtoMember(7)] public int NearbyRange { get; set; }
+    [ProtoMember(9)] public bool Periodic { get; set; }
     [ProtoMember(8)] public long EntityId { get; set; }
 }
 
@@ -29,7 +30,16 @@ internal sealed class CastVisuals
 {
     private readonly VisualLayer[] layers;
     private readonly string[] json;
-    private readonly bool hasSounds;
+    private readonly bool needsRoll;
+
+    internal CastVisuals(AnimationLayer animation)
+    {
+        layers=[animation];
+        json=[""];
+        needsRoll=true;
+        Self=animation.Audience=="others" ? 0 : 1;
+        MaxMultiplier=animation.Audience=="self" ? 0 : animation.RangeMultiplier;
+    }
     internal readonly int Self;
     internal readonly float MaxMultiplier;
 
@@ -40,7 +50,7 @@ internal sealed class CastVisuals
         for (int i=0;i<layers.Length;i++)
         {
             var layer = layers[i];
-            if (layer is SoundLayer) hasSounds = true;
+            if (layer is SoundLayer or AnimationLayer) needsRoll = true;
             if (layer.Audience != "others") Self |= 1 << i;
             if (layer.Audience != "self") MaxMultiplier = Math.Max(MaxMultiplier,layer.RangeMultiplier);
         }
@@ -70,14 +80,16 @@ internal sealed class CastVisuals
     internal System.Func<int,string> Roll(Random rng)
     {
         var resolved = json;
-        if (hasSounds)
+        if (needsRoll)
         {
             resolved = (string[])json.Clone();
             for (int i=0;i<layers.Length;i++)
                 if (layers[i] is SoundLayer sound)
                     resolved[i] = sound.Roll(rng).ToString(Formatting.None);
+                else if (layers[i] is AnimationLayer animation)
+                    resolved[i] = animation.Roll(rng) ?? "";
         }
-        return mask => "[" + string.Join(",",resolved.Where((_,i) => (mask & (1 << i)) != 0)) + "]";
+        return mask => "[" + string.Join(",",resolved.Where((jsonLayer,i) => jsonLayer.Length>0 && (mask & (1 << i)) != 0)) + "]";
     }
 
     internal static bool Trigger(string reason, EffectStatus status) => reason == "instant" ||
@@ -143,6 +155,8 @@ internal abstract record VisualLayer(string Audience, int Color)
             return new(a,b);
         }
 
+        if ((string?)o["type"]=="aura:shader") return ShaderLayer.Read(o);
+        if ((string?)o["type"]=="aura:animation") return AnimationLayer.Read(o,false,null);
         if (o["type"] == null) throw AuraValidationException.ForField(o, "type", "Missing presentation type");
         string type = Choice("type","aura:tint","aura:screenFlash","aura:texture","aura:vignette","aura:frost","aura:particles","aura:sound");
         bool streams = type == "aura:particles" && (string?)o["shape"] == "twinStreams";
@@ -266,14 +280,23 @@ public sealed partial class AuraSystem
     private void SendCast(EffectChange change, CastVisuals visuals)
     {
         if (hudChannel == null || disposed || (change.Reason != "triggered" && !CastVisuals.Trigger(change.Reason,change.Status))) return;
-        var host = change.Host;
+        SendPresentation(change.Host,visuals,false);
+    }
+
+    private void SendPresentation(Vintagestory.API.Common.Entities.Entity host, CastVisuals visuals, bool periodic)
+    {
+        if (hudChannel==null || disposed) return;
         var pos = host.Pos;
         var roll = visuals.Roll(Random.Shared);
+        if (periodic && roll(1)=="[]") return;
         int baseline = nearbyRange;
-        CastPacket Packet(int mask) => new() { Layers=roll(mask), X=pos.X, Y=pos.InternalY, Z=pos.Z,
+        CastPacket Packet(int mask) => new() { Layers=roll(mask), Periodic=periodic, X=pos.X, Y=pos.InternalY, Z=pos.Z,
             Dimension=pos.Dimension, Height=host.SelectionBox?.YSize ?? 1, NearbyRange=baseline, EntityId=host.EntityId };
         if (visuals.Self != 0 && host is EntityPlayer { Player: IServerPlayer player })
-            hudChannel.SendPacket(Packet(visuals.Self),player);
+        {
+            var packet=Packet(visuals.Self);
+            if (packet.Layers!="[]") hudChannel.SendPacket(packet,player);
+        }
         float range = baseline * visuals.MaxMultiplier;
         if (range == 0) return;
         var center = pos.XYZ;
@@ -281,6 +304,10 @@ public sealed partial class AuraSystem
             p => p.Entity != host && p.Entity?.Pos.Dimension == pos.Dimension);
         foreach (var group in observers.OfType<IServerPlayer>().GroupBy(
                      p => visuals.ObserverMask(p.Entity.Pos.SquareDistanceTo(center),baseline)))
-            if (group.Key != 0) hudChannel.SendPacket(Packet(group.Key),group.ToArray());
+            if (group.Key != 0)
+            {
+                var packet=Packet(group.Key);
+                if (packet.Layers!="[]") hudChannel.SendPacket(packet,group.ToArray());
+            }
     }
 }

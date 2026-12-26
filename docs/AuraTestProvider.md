@@ -1,14 +1,14 @@
 # Testing Aura with AuraTestProvider
 
-Use this guide for **Aura 0.5.77** and **AuraTestProvider 0.1.2**. Run a separate session on each game version, **Vintage Story 1.22.8** and **1.23.0-pre.5**. Keep the server and clients on the same game version.
+Use this guide for **Aura 0.5.90** and **AuraTestProvider 0.1.12**. Run a separate session on each game version, **Vintage Story 1.22.8** and **1.23.0-pre.5**. Keep the server and clients on the same game version.
 
 **Use a disposable Survival world and test characters.** Tests can kill or teleport a character, change health, nutrition or stability, and grant character selection. Resetting the test session cannot undo those changes.
 
 ## Install and run the first check
 
-1. Extract the outer test kit once. Leave `aura_0.5.77.zip` and `auratestprovider_0.1.2.zip` zipped.
+1. Extract the outer test kit once. Leave `aura_0.5.90.zip` and `auratestprovider_0.1.12.zip` zipped.
 2. With the game and server stopped, copy **both ZIPs** to the server's data directory under `Mods` and to each client's `Mods` directory. Remove duplicate versions. The usual client folders are `%APPDATA%\VintagestoryData\Mods` on Windows and `~/.config/VintagestoryData/Mods` on Linux. A custom `--dataPath` overrides the default.
-3. Start with just Aura and the provider. Look for `[AuraTest] Ready with 43 presets` in the server log. Use the server console for the first check, or run it in chat with the `auraadmin` privilege. Aura's separate `EnableTestingCommands` switch can stay off.
+3. Start with just Aura and the provider. Look for `[AuraTest] Ready with 55 presets` in the server log. Use the server console for the first check, or run it in chat with the `auraadmin` privilege. Aura's separate `EnableTestingCommands` switch can stay off.
 4. Enter these commands one at a time. Wait for the expiry check to finish before asking for status.
 
 ```text
@@ -155,6 +155,28 @@ Use `/auratest presets` for the names. While idle, run one example, observe it a
 /auratest preset active-halo
 /auratest pass
 ```
+
+Run `/auratest preset hunter-vision` near wild and bred animals. For 60 seconds expect orange silhouettes through walls under 10 blocks, gold outlines through tall grass from 10 to under 30 and pale outlines only on exposed parts from 30 to under 50. Walk across each boundary. Bred animals (generation 1+) should stay unmarked. Verify a second client sees nothing. Hide the HUD, resize, reload shaders and try the two client highlight controls in IMM. Look for misplaced shapes and any changes to normal world rendering after expiry.
+
+Run `/auratest preset hunter-pulse` separately. At 20 blocks a concealed wild animal should appear after one second, fade out after three seconds of visibility and reappear eight seconds after the first reveal. Move it into full view and verify that the silhouette disappears. See [creature highlights](VisualsandSound.md#creature-highlights).
+
+Run `/auratest preset trail-rider` in survival. Compare soil, a stone road and deep snow before and during the 60-second effect. Expect ordinary soil speed, 20% above the usual road speed and half the usual snow penalty. Repeat on a ridden elk at a fixed gait. Dismount, swap drivers and let the effect expire. Check that the bonus follows the driver, passengers add nothing and the observer sees smooth travel. See [terrain filters](EffectTypes.md#terrain-dependent-movement).
+
+Run `/auratest preset screen-shaders` with IMM screen effects and continuous playback enabled. Expect 3.5 seconds of vanilla frost and ten seconds of gentle world ripples with a 5% walking speed penalty. Check that the HUD stays sharp and another player sees neither shader. Hide the HUD, resize the window and reload shaders during separate runs. Watch for stuck frost, distorted menus or a missing scene. After expiry check the normal world view and movement. For details see [shader testing and troubleshooting](VisualsandSound.md#fullscreen-shaders).
+
+Run `/auratest preset animation-rage` with idle hands and a second observer nearby. Expect one rage gesture and one stag roar, followed by silent cough gestures at 5, 10 and 15 seconds. The 20-second status also adds 0.1 melee weapon damage multiplier. Try first person, third person and a hidden HUD. Listen for duplicated audio. Repeat while using an item to test skipped gestures. Stop the run, then check for stray sounds or motion. See [animation cues](VisualsandSound.md#character-animations).
+
+Run `/auratest preset partial-antidote` with no other speed modifiers. It applies the provider's 60-second poison and immediately reduces strength by 50% and remaining time by 25%. Expect a 10% walking penalty and about 45 seconds remaining. Check that the poison stays on the HUD until expiry and walking speed then returns to normal. Record the result with `/auratest pass` or `/auratest fail <reason>`.
+
+For [gradual body temperature changes](EffectTypes.md#gradual-body-temperature), use `/auratest preset body-warming` on a cold character. Expect up to +0.25 °C every five seconds for one minute, stopping at normal temperature. On a warmer character use `/auratest preset body-cooling` to subtract up to 0.5 °C every five seconds for 30 seconds, stopping at 35 °C. Watch `bodyTemp.bodytemp` and account for environmental changes between pulses. Repeat with freeze protection to verify its floor.
+
+For [temporal stability recovery](EffectTypes.md#temporal-stability-recovery), start below full stability in a stable location. Stay still and measure the gain over a fixed interval. Run `/auratest preset temporal-stability-recovery` and repeat before the meter fills. Expect 1.5 times the previous gain for 60 seconds, then the previous rate. Repeat with Prosequor and compare against its own baseline.
+
+For [flat damage reduction](EffectTypes.md#flat-damage-reduction), compare a repeatable physical attack against an unarmored player before and after `/auratest preset damage-reduction`. During the next 60 seconds expect 2 HP less damage per eligible hit, down to zero. Repeat with armor and check that armor wear still occurs. Fire damage should stay unchanged.
+
+For [drop aggro](EffectTypes.md#drop-aggro), let an enemy start chasing A within 20 blocks and have another enemy target B. While A is still being pursued, run `/auratest preset drop-aggro` as A. The first enemy should interrupt its pursuit. The second should continue. Break line of sight to help distinguish an interruption from immediate reacquisition. Repeat during a melee attack. With no matching task, expect `NoApplicableEffect` and no dose usage.
+
+For a two-client visibility check, equip armor, clothing, a visible backpack and a held tool on A. Run `/auratest preset ghost-armor`. For 30 seconds B should see animated armor alone, with no overhead name. A should see the normal local model. Change helmets, switch hands and move out of tracking range and back. Check that the current outfit returns on expiration. Repeat with Player Model Lib and a custom model.
 
 Try `boots`, `weapon`, `shield`, `armor`, `quiet-armor` or `flexibility` for issued gear. The other presets apply directly to A. The `sure-footed` preset requires `EnableEntityPropertyEffects`, which defaults to false. Use `/aura types` and `/aura patches` to diagnose unavailable operations. Some presets require environmental conditions or another source of damage to observe.
 

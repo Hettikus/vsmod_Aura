@@ -57,8 +57,22 @@ internal sealed partial class Effects
         long now = clock();
         if (effect.Link is {} link) return EditStored(link, edit, now);
         long anchor = effect.PausedAt ?? now;
-        long? end;
-        double rounding = 0;
+        if (!ResolveDuration(effect, edit, now, out var end, out var rounding)) return false;
+        if (effect.Response.Immune && !effect.Grant && end > anchor)
+            return RemoveInstance(host, id, "immune");
+        if (end != effect.Timer.End || rounding != effect.Rounding)
+        {
+            effect.Rounding = rounding;
+            UpdateTimers([effect], end, anchor, now);
+        }
+        return true;
+    }
+
+    private static bool ResolveDuration(Effect effect, DurationEdit edit, long now, out long? end, out double rounding)
+    {
+        long anchor = effect.PausedAt ?? now;
+        end = null;
+        rounding = 0;
         if (effect.Timer.End <= anchor) return false;
         if ((effect.Rate != 1 || effect.Rounding != 0) && !edit.Absolute)
         {
@@ -83,13 +97,6 @@ internal sealed partial class Effects
             else end = null;
         }
         else if (!edit.Resolve(now, anchor, effect.Timer.End, out end)) return false;
-        if (effect.Response.Immune && !effect.Grant && end > anchor)
-            return RemoveInstance(host, id, "immune");
-        if (end != effect.Timer.End || rounding != effect.Rounding)
-        {
-            effect.Rounding = rounding;
-            UpdateTimers([effect], end, anchor, now);
-        }
         return true;
     }
 

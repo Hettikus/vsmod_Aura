@@ -1,0 +1,12 @@
+{
+  "code": "example:partial-antidote",
+  "operations": [
+    {
+      "type": "aura:cleanse",
+      "tags": ["poison", "-buff"],
+      "count": 2,
+      "magnitudeReduction": 0.5,
+      "durationReduction": 0.25
+    }
+  ]
+}
