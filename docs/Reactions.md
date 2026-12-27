@@ -11,6 +11,8 @@ Aura 0.5.79 adds server-side reactions to lasting entity effects, including item
 
 ## Combat events
 
+For server-wide or per-entity subscriptions without a status, see [combat observers](ProviderEvents.md#observe-combat-without-applying-an-effect). A custom JSON action can also read the same context through [`IAuraCombatReaction`](ProviderEvents.md#read-the-same-context-from-a-json-reaction).
+
 | Trigger | When it runs | Other targets |
 | --- | --- | --- |
 | `onHitReceived` | Existing interception stage after armor, before HP loss. Keep exactly one `aura:deflect` as the top-level operation. | See [deflection order](EffectTypes.md#hit-deflection) |
@@ -24,6 +26,68 @@ Aura 0.5.79 adds server-side reactions to lasting entity effects, including item
 | `onKill` | Vanilla attributes a death to the listener’s entity. | `victim`, `sourceItem` |
 
 For damage events, `attackType` accepts `any`, `melee` or `projectile`. Omit it to include environmental damage on the recipient. `damageTypes` filters by a nonempty array of vanilla damage names excluding Heal. `minimumDamage` and `maximumDamage` are inclusive and use incoming damage. Healing has its own event. The existing `onHitReceived` filters retain their [direct attack rules](EffectTypes.md#hit-deflection).
+
+### Preventing death from damage
+
+[Last chance](../examples/specs/last-chance.json) saves a living recipient **once** when damage takes their HP to zero or below. Apply it while the recipient has positive HP. It stays dormant until the threshold is crossed, then spends its only charge and leaves the recipient at 1 HP.
+
+```json
+{
+  "code": "example:last-chance",
+  "tags": ["ignoresResistance"],
+  "duration": { "type": "permanent" },
+  "charges": 1,
+  "conditions": [{ "source": "healthPercent", "max": 0 }],
+  "trigger": { "type": "onConditionMet" },
+  "operations": [
+    { "type": "aura:modifyWatchedAttribute", "key": "health.currenthealth", "operation": "set", "value": 1 }
+  ]
+}
+```
+
+The [vanilla damage handler](https://github.com/anegostudios/vsessentialsmod/blob/06673b6731/Entity/Behavior/BehaviorHealth.cs#L341-L358) subtracts HP, then checks whether the entity should die. The health write immediately notifies Aura. This lets `onConditionMet` set HP before that check. `onDamageReceived` and `onDeath` run too late to cancel the death.
+
+- Use `max: 0` to catch overkill too. If a 15 HP hit leaves a 4 HP player at −11, setting HP to 1 saves them. Adding 1 HP would still leave them below the survival threshold.
+- The [direct write](EffectTypes.md#modify-watched-attribute) bypasses normal healing modifiers. `ignoresResistance` keeps Aura tag resistance from reducing the write. The original hit still happens, including any armor wear. A subsequent hit can kill immediately.
+- This listens for an HP transition. Other writes crossing zero can spend the charge too. It cannot cancel an explicit `Die()` call or revive a dead entity. Applying it when HP is already zero does not trigger a reaction.
+- A charge belongs to this effect instance. If a provider grants a fresh instance after depletion, that grants another save. For one save per physical item use [Last chance charm](#using-items-as-charges).
+
+### Using items as charges
+
+The [Last chance charm](../examples/specs/last-chance-charm.json) uses the same HP check, but takes one charm from the player's inventory for each save. Store the complete parent on the item with `aura.Storage(stack).Add("charm", spec)`. Use the usual [item activation](DEVELOPERS.md#item-activation) settings to limit the effect to equipped, held, hotbar or backpack items.
+
+```json
+{
+  "code": "example:last-chance-charm",
+  "activation": { "location": "inventory" },
+  "duration": { "type": "permanent" },
+  "wearerEffects": [
+    {
+      "code": "example:charm-save",
+      "tags": ["ignoresResistance"],
+      "duration": { "type": "permanent" },
+      "conditions": [{ "source": "healthPercent", "max": 0 }],
+      "trigger": { "type": "onConditionMet", "consumeHost": true },
+      "operations": [
+        { "type": "aura:modifyWatchedAttribute", "key": "health.currenthealth", "operation": "set", "value": 1 }
+      ]
+    }
+  ]
+}
+```
+
+Set `consumeHost` on a trigger inside `wearerEffects`. It defaults to `false`. A stack of three charms grants one listener with three uses. Omit `charges` on that child. Combining both counters on the same child is invalid.
+
+| What happens | Items spent | Cooldown |
+|---|---:|---|
+| Ineligible event, cooldown active, missing or locked source | 0 | Unchanged |
+| Eligible roll fails | 0 | Starts |
+| Eligible roll succeeds | 1 | Starts on the remaining stack |
+
+- Each successful listener pays once before its actions, even if it runs several operations. An action that has no effect does not refund the item. If several consuming listeners succeed, each takes one item while supplies last.
+- Aura checks the original slot and stack. It never searches for a replacement. A nonempty bag implementing `IHeldBag` cannot be spent. Consuming the final item withdraws all its wearer grants. The triggering actions still run.
+- Deflection, combat, healing, condition transitions, suppression, resumption and custom events support consumption. `onApply` does not run for gear links. Removal and expiry listeners have no live slot to charge. Direct entity grants and stored doses cannot opt in.
+- The HUD, item tooltip and `EffectStatus.RemainingCharges` show the remaining stack quantity. A consuming listener can read `event.remainingCharges` after payment. The stack has no separate charge budget to reset and emptying it does not fire `onDeplete`.
 
 ### Entity filters
 
@@ -99,7 +163,7 @@ For a signed HP amount, `aura:modifyHealth` can replace `value` with `valueFrom`
 | `event.healthLost` | Actual HP lost, capped at pre-hit health |
 | `event.absorbedDamage` | Positive difference between incoming and resolved damage |
 | `event.healing` | HP gained by a successful heal |
-| `event.remainingCharges` | Remaining parent attempts after the roll, for finite charges |
+| `event.remainingCharges` | Remaining parent attempts after the roll, or the remaining item count after a consuming listener pays |
 | `event.value` | Number passed to a provider-defined event |
 
 For a 20 HP strike against an enemy with 2 HP left, 15% lifesteal grants 0.3 HP using `event.healthLost`, or 3 HP using `event.damage`, before healing modifiers. Death events without a corresponding health call have zero damage values.
@@ -115,6 +179,8 @@ For a 20 HP strike against an enemy with 2 HP left, 15% lifesteal grants 0.3 HP 
 | `onRemove` | Specify `reasons` from `expired`, `cleansed`, `depleted`, `removed` and `replaced`. |
 | `onConditionMet` / `onConditionLost` | The combined parent conditions change from false to true or true to false while the status holds its slot. Initial evaluation is silent. |
 | `onSuppress` / `onResume` | A previously active effect loses or regains its slot through stacking or immunity. |
+
+For a reaction on gaining a second poison stack, set the parent condition to `{"source":"effectCount","key":"example:poison","min":2}`. Use `onConditionMet` when the count rises to two or higher and `onConditionLost` when it falls below two. Going from two stacks to three keeps the same result and fires neither reaction. Use [`effectTagCount`](EffectTypes.md#effect-counts) to count poison from several effect codes.
 
 Removal actions run for active effects after cleanup. They roll their own chance without consuming another charge or starting a cooldown. Refresh, administrative removal, player death cleanup, unloading and uninstall do not count as ordinary removal. No catch-up actions run when a saved timer has already elapsed during unload.
 
@@ -132,6 +198,8 @@ Removal actions run for active effects after cleanup. They roll their own chance
 ~~~
 
 The player must cross back above 20% and drop again. A crossing during cooldown is skipped. Existing deferred inputs observe transitions between samples. Very short changes can be missed.
+
+For a one-time reaction when a player starts sneaking, use `onConditionMet` with `conditions: [{"source":"movement","key":"sneaking","value":true}]`. Use `onConditionLost` for leaving the stance. Both observe the **whole condition group**. For a continuous bonus while crouched use the default `whileEnabled` with the same [movement condition](EffectTypes.md#movement-conditions).
 
 ## Attempts and recursion
 

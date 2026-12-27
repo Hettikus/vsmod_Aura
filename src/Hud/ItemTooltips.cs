@@ -13,7 +13,7 @@ internal sealed partial class ItemTooltips(Func<string,string?> lookup, Calendar
     private static readonly ConditionalWeakTable<string,JObject> specs = new();
 
     internal static string Append(string original, ITreeAttribute root, long generation, long now,
-        HudConfig config, Calendar calendar, Func<string,string?> lookup)
+        HudConfig config, Calendar calendar, Func<string,string?> lookup, int quantity = 1)
     {
         if (!config.ShowItemTooltips || generation < 0 || root.GetLong("generation") != generation ||
             root.GetTreeAttribute("effects") is not {} rows) return original;
@@ -28,7 +28,7 @@ internal sealed partial class ItemTooltips(Func<string,string?> lookup, Calendar
                 long? paused = row.TryGetLong("pausedAt");
                 if (ItemModifiers.Expired(root,row,paused ?? now) || row.GetString("spec") is not {} json) continue;
                 var data = specs.GetValue(json, static key => JObject.Parse(key));
-                var text = formatter.Describe(data, row, root.GetDouble("wear"), paused ?? now, paused.HasValue);
+                var text = formatter.Describe(data, row, root.GetDouble("wear"), paused ?? now, paused.HasValue,quantity);
                 result ??= new StringBuilder(original);
                 result.AppendLine().Append(text);
             }
@@ -72,7 +72,7 @@ internal sealed partial class ItemTooltips(Func<string,string?> lookup, Calendar
     }
     private string PeriodText(JToken period) => Time(Definition.ReadPeriod(period).Resolve(calendar));
 
-    private string Describe(JObject data, ITreeAttribute row, double wear, long now, bool paused)
+    private string Describe(JObject data, ITreeAttribute row, double wear, long now, bool paused, int quantity)
     {
         var ops = data["operations"] as JArray ?? new JArray();
         var grants = data["wearerEffects"] as JArray;
@@ -113,12 +113,15 @@ internal sealed partial class ItemTooltips(Func<string,string?> lookup, Calendar
         {
             if (grants[i] is not JObject child || child["code"] is not {} key) continue;
             int? limit = (int?)child["charges"];
-            if (limit == null && !string.IsNullOrWhiteSpace(description)) continue;
+            bool consumes = (bool?)child["trigger"]?["consumeHost"] == true ||
+                child["reactions"] is JArray listeners && listeners.Any(r => (bool?)r["trigger"]?["consumeHost"] == true);
+            if (!consumes && limit == null && !string.IsNullOrWhiteSpace(description)) continue;
             text.AppendLine().Append("  ").Append(T((string?)data["activation"]?["location"] switch
             {
                 "held" => "held", "hotbar" => "hotbar", "inventory" => "inventory", "backpack" => "backpack", _ => "wearer"
             }, Name(key.ToString(),"effect")));
-            if (limit is int total)
+            if (consumes) text.Append(" · ").Append(T("charges",quantity));
+            else if (limit is int total)
             {
                 int spent = row.GetTreeAttribute(HitBudget.ChildKey(i))?.GetInt("spent") ?? 0;
                 text.Append(" · ").Append(T("charges", total - Math.Clamp(spent, 0, total)));

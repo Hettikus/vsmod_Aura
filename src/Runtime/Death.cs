@@ -93,7 +93,7 @@ internal sealed partial class Effects
         // grants and player storage exactly once, including self-links.
         ResumeSaved(Rows(player), now);
         ResumeSaved(player.Attributes.GetTreeAttribute(EffectStorage.Key)?.GetTreeAttribute("effects"), now);
-        if (altitudes.TryGetValue(player, out var watch)) StartAltitude(player, watch, now, true);
+        if (altitudes.TryGetValue(player, out var watch)) RestartInputs(player, watch, now);
         else if (resumed.Count == 0) return;
         rearm();
         foreach (var host in resumed.Select(e=>e.Host).Distinct()) ActiveLayer.Publish(host,Participants(host).Where(e=>e.Count>0));

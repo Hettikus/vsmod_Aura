@@ -1,0 +1,8 @@
+{
+  "code": "example:sharpened",
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "example:toolYield", "bonus": 2 },
+    { "type": "aura:modifyItemStat", "stat": "attackPower", "value": 1 }
+  ]
+}

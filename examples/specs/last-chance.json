@@ -1,0 +1,11 @@
+{
+  "code": "example:last-chance",
+  "tags": ["ignoresResistance"],
+  "duration": { "type": "permanent" },
+  "charges": 1,
+  "conditions": [{ "source": "healthPercent", "max": 0 }],
+  "trigger": { "type": "onConditionMet" },
+  "operations": [
+    { "type": "aura:modifyWatchedAttribute", "key": "health.currenthealth", "operation": "set", "value": 1 }
+  ]
+}

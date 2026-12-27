@@ -54,6 +54,16 @@ internal sealed class GearTimers : IDisposable
     private ItemSlot? Slot(int index) => index == ExtraOffhand ? off :
         index >= 0 && index < inventory.Count ? inventory[index] : null;
 
+    // Resolve the live slot, including rebuilt bags and the separately indexed offhand.
+    // Never use an equal-looking replacement or take a bag with its contents.
+    internal ItemSlot? ConsumableSlot(int index, Effect effect, ItemStack stack)
+    {
+        if (suspended || player != effect.Host || stack.StackSize < 1 ||
+            Slot(index) is not {} slot || !ReferenceEquals(slot.Itemstack,stack) || !slot.CanTake()) return null;
+        if (stack.Collectible.GetCollectibleInterface<IHeldBag>() is {} bag && !bag.IsEmpty(stack)) return null;
+        return slot;
+    }
+
     private void ReadHands()
     {
         if (area != "hotbar" || manager == null) return;
@@ -118,6 +128,7 @@ internal sealed class GearTimers : IDisposable
             }
             var root = stack?.Attributes.GetTreeAttribute(EffectStorage.Key);
             var rows = root?.GetLong("generation") == runtime.Generation ? root.GetTreeAttribute("effects") : null;
+            if (player != null && stack != null && rows != null) runtime.EvaluateItem(stack);
             if (player != null)
                 Sync(index, !suspended && rows != null ? slot : null, rows);
             // SlotModified already reconciled membership. Avoid calling GearChanged again.
@@ -127,22 +138,28 @@ internal sealed class GearTimers : IDisposable
             long? due = rows.Select(p => p.Value).OfType<ITreeAttribute>()
                 .Where(r => r.GetBool("item") && r.GetBool("enabled"))
                 .Select(r => r.TryGetLong("end")).Where(end => end > now).Min();
-            if (due == null) return;
-            pending[index] = _ =>
+            if (due != null)
             {
-                pending.Remove(index);
-                Changed(index);
-                if (ReferenceEquals(slot.Itemstack, stack)) slot.MarkDirty();
-            };
-            runtime.SetGearWake(pending[index], due);
+                pending[index] = _ =>
+                {
+                    pending.Remove(index);
+                    Changed(index);
+                    if (ReferenceEquals(slot.Itemstack, stack)) slot.MarkDirty();
+                };
+                runtime.SetGearWake(pending[index], due);
+            }
         }
         finally { refreshing.Remove(index); }
+        // A reaction during Sync can spend the last item. Its nested slot event
+        // was coalesced by the guard above, so reconcile the now-empty slot.
+        if (watched.TryGetValue(index,out var current) && !ReferenceEquals(current,Slot(index)?.Itemstack))
+            Changed(index);
     }
 
     private void Sync(int index, ItemSlot? slot, ITreeAttribute? rows)
     {
         var stack = slot?.Itemstack;
-        var snapshot = stack == null ? default : ItemModifiers.ReadStack(stack, runtime.Time, runtime.Generation);
+        var snapshot = stack == null ? default : ItemModifiers.ReadStack(stack, runtime.Time, runtime.Generation, runtime.HostCatalog);
         if (snapshot.Wearers.IsEmpty && !sources.ContainsKey(index)) return;
         var desired = new Dictionary<string, (string Id, EffectSpec Spec, int Index)>();
         foreach (var item in snapshot.Wearers)
@@ -212,10 +229,16 @@ internal sealed partial class Effects
     {
         var existing = Find(player, source);
         if (existing?.Link is { Wearer: true } old && ReferenceEquals(old.Stack, link.Stack) &&
-            old.Application == link.Application && old.End == link.End && existing.Definition.Spec.Json == spec.Json) return;
+            old.Application == link.Application && old.End == link.End && existing.Definition.Spec.Json == spec.Json)
+        {
+            existing.Link = link;
+            if (existing.Definition.ConsumesHost && old.Quantity != link.Quantity)
+                notify(new(player,"stacksChanged",existing.Snapshot(Time)));
+            return;
+        }
         try
         {
-            if (Apply(player, Compile(spec), source, 1, true,
+            if (Apply(player, catalog.Compile(spec,wearer:true), source, 1, true,
                 new("item", link.Stack!.Collectible.Code.ToString()), link)) return;
         }
         catch (Exception ex) { error(ex); }

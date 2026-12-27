@@ -30,8 +30,9 @@ internal sealed partial class StatusHud : HudElement
     private long received, lastSecond = -1, nextConfigCheck;
     private bool dirty = true, disposed;
 
-    public StatusHud(ICoreClientAPI api) : base(api)
+    public StatusHud(ICoreClientAPI api,PresentationRegistry presentations) : base(api)
     {
+        sessions = new(api,presentations,()=>api.World.Player?.Entity,message=>api.Logger.Warning(message));
         fullscreen=new(api);
         api.Event.ReloadShader+=fullscreen.Reload;
         shaderStart=new(BeginShaders);
@@ -58,6 +59,7 @@ internal sealed partial class StatusHud : HudElement
     {
         worldRenderer.Start();
         tools.Load(capi);
+        RefreshProviderEntities();
         RefreshBlocks();
         TryOpen(false);
     }
@@ -101,7 +103,12 @@ internal sealed partial class StatusHud : HudElement
             ClearHover();
             bool toggle = config.EnableContinuousEffects != next.EnableContinuousEffects;
             config = next;
-            if (toggle) RefreshBlocks();
+            if (toggle)
+            {
+                if (!config.EnableContinuousEffects) sessions.Clear(PresentationNow);
+                else RefreshProviderEntities();
+                RefreshBlocks();
+            }
             dirty = true;
         }
         catch (Exception ex) { capi.Logger.Warning("[Aura] Cannot read {0}: {1}", FileName, ex.Message); }
@@ -292,7 +299,9 @@ internal sealed partial class StatusHud : HudElement
         appearances.Clear();
         if (!disposed && worldRenderer.Ready)
         {
+            sessions.Clear(PresentationNow);
             tools.Load(capi);
+            RefreshProviderEntities();
             RefreshBlocks(reload:true);
         }
         foreach (var mask in masks.Values) mask.Dispose();

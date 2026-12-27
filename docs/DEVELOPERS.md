@@ -1,10 +1,14 @@
-# Developing with Aura 0.5
+# Developing with Aura
+
+See [combat observers and custom presentations](ProviderEvents.md) for per-entity subscriptions, combat reaction actions and lifecycle callbacks on client entities and placed blocks. These APIs and [custom item and block operations](HostOperations.md) require RC.8 or later.
+
+[Aura Designer](https://hettikus.github.io/vsmod_Aura/) lets you edit examples or import an existing effect, check its structure and export JSON and an optional icon. See the [editor guide](../designer/README.md) for offline use.
 
 Start with [Aura Sample](MinimalProvider.md) for a complete custom operation. For existing operations, see the [effect reference](EffectTypes.md), [examples](../examples/specs) and [validation guide](Validation.md). [Server responsibilities and costs](Server.md) cover deployment.
 
-The optional [AuraTestProvider](AuraTestProvider.md) demonstrates [custom operation registration](../testprovider/Provider.cs), [stored and direct effects](../testprovider/Live.cs) and [50 presets](../testprovider/presets.json). Run `python3 testprovider/build.py` after building and packaging Aura. The provider and test kit are separate ZIPs in `dist`.
+The optional [AuraTestProvider](AuraTestProvider.md) demonstrates [custom operation registration](../testprovider/Provider.cs), [stored and direct effects](../testprovider/Live.cs) and [55 presets](../testprovider/presets.json). Run `python3 testprovider/build.py` after building and packaging Aura. The provider and test kit are separate ZIPs in `dist`.
 
-Aura manages effect state on the server and renders visuals on the client. Add `"aura": "1.0.0-rc.7"` to your mod's dependencies and reference Aura.dll, VintagestoryAPI.dll and Newtonsoft.Json.dll when compiling. Install the same Aura ZIP on server and clients. Use the server thread for every mutation. Register operation types in your server-side `Start` before assets load. Apply effects once the world and recipient are ready.
+Aura manages effect state on the server and renders visuals on the client. Add `"aura": "1.0.0-rc.8"` to your mod's dependencies and reference Aura.dll, VintagestoryAPI.dll and Newtonsoft.Json.dll when compiling. Install the same Aura ZIP on server and clients. Use the server thread for every mutation. Register operation types in your server-side `Start` before assets load. Apply effects once the world and recipient are ready.
 
 ```csharp
 using Aura;
@@ -323,6 +327,8 @@ Register once per exact key. Return null for recipients that need polling. Raise
 
 ## Conditional effects
 
+Use [effect counts](EffectTypes.md#effect-counts) to make a condition or scaling curve depend on other active Aura effects. For example, [Cornered](../examples/specs/cornered.json) checks for debuffs and the absence of exhaustion. It scales its damage bonus from zero to three debuffs. No provider listener or timer is needed. The stacking API reports slot usage for stacking tags. `effectTagCount` instead counts individual active instances carrying a descriptive tag.
+
 Use [attribute comparisons](EffectTypes.md#attribute-comparisons) for flags, strings, array membership and missing keys. [Scout stride](../examples/specs/scout-stride.json) checks a watched skill flag and a private stance. For a live update after writing the stance, call `aura.NotifyAttributeChanged(entity, "example:stance")`. Mark the `example:skills` watched parent dirty after changing a nested skill. [Tempered blade](../examples/specs/tempered-blade.json) reads the material from `collectibleAttribute` and the crafting marks from `stackAttribute`. The former reads the definition’s JSON attributes and the latter reads the current stack. Item conditions are sampled when consumed. Links reevaluate on slot notification.
 
 For the [tempered blade](../examples/specs/tempered-blade.json) example, the collectible JSON includes `"attributes": { "example:smithing": { "material": "steel" } }`. Write the crafting marks on each stack through `ITreeAttribute`. This example uses `Vintagestory.API.Datastructures.StringArrayAttribute`.
@@ -338,6 +344,8 @@ if (slot.Itemstack is {} stack)
 The example requires `example:cracked` to be absent. Setting the flag to false still leaves the key present. Use `equals` for a stored flag and `exists` for presence.
 
 Use [nested any and all groups](EffectTypes.md#condition-groups) to combine item, player and environmental conditions. [Cave diver](../examples/specs/cave-diver.json) grants speed to a bowyer, a submerged recipient or someone in a dark area with little skylight. For total ambient illumination use `light`. For sky exposure independent of time use `sunlight`. Neither requires combining light readings yourself. Player checks listen to `characterClass` and `extraTraits`. After calling `SetStringArray("extraTraits", codes)` or modifying the array in place, call `player.WatchedAttributes.MarkPathDirty("extraTraits")`. Vanilla does not notify listeners for this array setter automatically.
+
+[Movement conditions](EffectTypes.md#movement-conditions) can gate a stat, reaction or active presentation. [Sneaking hunter](../examples/specs/sneaking-hunter.json) keeps a single permanent grant and activates hunter vision only while crouched and stationary. Use the same specification in a `wearerEffects` child for gear. Aura samples the recipient on the server every 100 ms and shares the subscription across effects. The [polling switch](Server.md#server-polling-switch) controls these checks.
 
 ## Health, stability and protection
 
@@ -521,6 +529,8 @@ Set `activation` on the item parent alongside `wearerEffects`. It controls the p
 
 Skill slots, the mouse cursor, crafting grids, chests and external inventories are excluded. Each occupied slot supplies its own grant regardless of stack size. Ordinary stacking rules still apply. The server uses slot and active selection events. It rebuilds bindings on login and respawn and rechecks bag contents when bag capacity changes. There is no periodic inventory scan.
 
+Use [`trigger.consumeHost`](Reactions.md#using-items-as-charges) inside a wearer child for one physical item per successful reaction. The [charm example](../examples/specs/last-chance-charm.json) uses the remaining stack quantity for its uses. Store the parent once per stack. Aura handles slot removal, so a provider must avoid charging the item again in its event handler. Providers still handle physical consumption when explicitly applying stored doses.
+
 Only `held` accepts these additional fields.
 
 | Field | Values |
@@ -603,6 +613,8 @@ The server uses the player's saved rows, active effects and outgoing link index.
 [Stationary area emitters](AreaEmitters.md) accept complete permanent specifications in a block entity behavior. Use the [cuboid](../examples/areas/cuboid.json), [column](../examples/areas/column.json) or [room](../examples/areas/room.json) example as a starting point.
 
 ## Host storage
+
+For an operation that acts directly on an item stack or placed block, see [Custom host operations](HostOperations.md). Register `IAuraItemOperation` or `IAuraBlockOperation` in server `Start`. Use `storage.Evaluate(type, baseValue)` where your mod calculates the result. Typed activation and deactivation callbacks are optional.
 
 See [AuraStorage](AuraStorage.md) for block JSON, charged interactions, linked grants and cleanup on unload.
 
@@ -1101,6 +1113,14 @@ Paste one complete JSON object on one line. The first two commands use [Stride](
 /aura held apply heal @self
 /aura applyjson {"code":"example:bleeding","tags":["debuff"],"duration":{"type":"time","value":10,"unit":"seconds"},"trigger":{"type":"interval","value":3,"unit":"seconds"},"operations":[{"type":"aura:modifyHealth","value":-2}]}
 ```
+
+To test [movement conditions](EffectTypes.md#movement-conditions) with only Aura installed, enable polling on the server and creature highlights on the client. Keep an animal within 50 blocks. This command grants one minute of hunter vision while sneaking.
+
+```text
+/aura applyjson {"code":"test:scout","duration":{"type":"time","value":60,"unit":"seconds"},"conditions":[{"source":"movement","key":"sneaking","value":true}],"presentation":{"whileActive":[{"type":"aura:highlightEntities","tags":["animal"],"mode":"outline","occlusion":"vegetation","maxRange":50,"color":"#FFCA52"}]}}
+```
+
+Stand still and crouch. Only your client should display the animal outline. Stand up to clear it and crouch again to reactivate it. The original minute keeps counting down throughout. The [permanent example](../examples/specs/sneaking-hunter.json) also requires the player to stay still.
 
 ### Watched attribute diagnostics
 

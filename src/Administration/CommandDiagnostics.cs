@@ -36,24 +36,26 @@ internal sealed partial class Effects
     }
 
     internal static string[] Cycles(IEnumerable<Effect> effects) =>
-        effects.Where(e => e.Enabled).Select(e => e.StatCycle ?? (e.MeetsConditions ? e.Cycle : null))
+        effects.Where(e => e.Enabled).Select(e => e.StatCycle ?? e.CountCycle ?? (e.MeetsConditions ? e.Cycle : null))
             .OfType<string>().Distinct().ToArray();
 
     internal string Conditions(Effect e)
     {
         var conditions = e.Definition.Conditions;
         if (e.StatCycle != null) return "Circular stat inputs: " + e.StatCycle;
+        if (e.CountCycle != null) return "Circular " + e.CountCycle;
         if (!e.Definition.ScalesReady(e.Stats)) return "Unavailable stat scaling input.";
         if (conditions.Length == 0) return "No activation conditions.";
         var rows = (JArray)e.Definition.Spec.ToJson()["conditions"]!;
         var lines = new List<string> { $"Current gate {(e.MeetsConditions ? "open" : "closed")}. Live checks below." };
         var sample = pollingEnabled ? new EnvironmentSample() : null;
+        var counts = ReadCounts(e.Host, e.Definition, e);
         void Describe(Condition condition, JToken row, int depth)
         {
             string indent = new(' ',depth*2);
             if (condition.Children.Length == 0)
             {
-                bool pass = condition.Test(e.Host, e.Link?.Stack, sample);
+                bool pass = condition.Test(e.Host, e.Link?.Stack, sample, counts:counts);
                 lines.Add($"{indent}{(pass ? "PASS" : "FAIL")} {row.ToString(Formatting.None)}");
                 return;
             }
@@ -81,6 +83,7 @@ internal static class CommandDiagnostics
         string state = !e.Enabled ? "disabled" : e.PausedAt != null ? "paused" :
             e.Definition.PatchFailure is {} failure ? $"suppressed ({failure})" :
             e.StatCycle != null ? "suppressed (stat cycle)" :
+            e.CountCycle != null ? "suppressed (effect count cycle)" :
             e.Response.Immune ? "suppressed (immunity)" : !e.MeetsConditions ? "suppressed (conditions)" :
             !e.Reserved ? "suppressed (stack limit)" : "active";
         return $"[{e.CommandId}] {e.Definition.Code}  {Time(e.Remaining(now))}  {state}";

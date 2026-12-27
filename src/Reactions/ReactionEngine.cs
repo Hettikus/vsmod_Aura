@@ -19,13 +19,13 @@ public sealed partial class AuraSystem
 
 internal readonly record struct EventData(Entity? Other = null, DamageSource? Source = null, float Raw = 0,
     float Damage = 0, float Lost = 0, float Healing = 0, float Value = 0, ItemStack? Armor = null,
-    ItemSlot? Weapon = null, ItemStack? WeaponStack = null)
+    ItemSlot? Weapon = null, ItemStack? WeaponStack = null, AuraCombatContext? Combat = null)
 {
     internal float Read(string? input, Effect owner) => input switch
     {
         "event.rawDamage" => Raw, "event.damage" => Damage, "event.healthLost" => Lost,
         "event.healing" => Healing, "event.absorbedDamage" => Math.Max(0,Raw-Damage),
-        "event.remainingCharges" => owner.ChargesLeft ?? 0, "event.value" => Value, _ => 1
+        "event.remainingCharges" => owner.RemainingUses ?? 0, "event.value" => Value, _ => 1
     };
 }
 
@@ -156,6 +156,7 @@ internal sealed partial class Effects
         float factor = Response.Scale(data.Read(action.Input,owner),owner.Response.Magnitude);
         switch (action.Instant)
         {
+            case IAuraCombatReaction handler when data.Combat != null: handler.React(target,factor,data.Combat); break;
             case ModifyHealth hp when hp.CanApply(target): hp.ApplyReaction(target,factor,owner.Host); break;
             case ModifyHealthPercent percent when percent.CanApply(target): percent.ApplyReaction(target,factor,owner.Host); break;
             case IInstantOperation instant when instant.CanApply(target): instant.ApplyOnce(target,factor); break;

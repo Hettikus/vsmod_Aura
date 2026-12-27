@@ -13,6 +13,7 @@ internal sealed record Scaling(NumericInput Input, double Zero, double Full, dou
     };
     internal string Source => Input.Source;
     internal bool FromStack => Input.FromStack;
+    internal bool Sampled => Source is "stat" or "external" || Input.Counter != null;
 
     internal static Scaling? Read(JToken? token)
     {
@@ -167,17 +168,17 @@ internal sealed partial class Effects
             else if (op is MovementModifier step && MovementEnabled(step))
             {
                 scale = step.Scale;
-                if (scale?.Source is not ("external" or "stat") && (pollingEnabled || scale?.Source != "altitude")) step.Sample(effect);
+                if (scale?.Sampled != true && (pollingEnabled || scale?.Source != "altitude")) step.Sample(effect);
             }
             else if (op is ScaledMultiplier multiplier && MultiplierEnabled(multiplier))
             {
                 scale = multiplier.Scale;
-                if (scale?.Source is not ("external" or "stat") && (pollingEnabled || scale?.Source != "altitude")) multiplier.Sample(effect);
+                if (scale?.Sampled != true && (pollingEnabled || scale?.Source != "altitude")) multiplier.Sample(effect);
             }
             else if (propertiesEnabled && op is ModifyEntityProperty property)
             {
                 scale = property.Scale;
-                if (scale?.Source is not ("external" or "stat") && (pollingEnabled || scale?.Source != "altitude")) property.Sample(effect);
+                if (scale?.Sampled != true && (pollingEnabled || scale?.Source != "altitude")) property.Sample(effect);
             }
             else continue;
             if (scale?.Source is "altitude" or "external") WatchAltitude(effect);
@@ -189,6 +190,11 @@ internal sealed partial class Effects
             UpdateScales(effect, null, watch.External, true);
         if (effect.Definition.StatScales.Length > 0)
             UpdateScales(effect, null, null, true, effect.Stats);
+        if (effect.Counts is {} counts && effect.Definition.CountScales.Length != 0)
+        {
+            counts.ScaleDirty = false;
+            UpdateScales(effect, null, null, true, counts: counts);
+        }
         if (keys == null) return;
         foreach (var key in keys)
         {
@@ -205,16 +211,16 @@ internal sealed partial class Effects
         effect.Run((op, ctx) =>
         {
             if (!dirtyRoots.Empty && (Scaling.Of(op) is not {} scaling || !dirtyRoots.Overlaps(scaling.Input.WatchKeys))) return;
-            if (op is ModifyStat { Scale: {} scale } && scale.Source is not ("altitude" or "external" or "stat") && scale.FromStack == item &&
+            if (op is ModifyStat { Scale: {} scale } && !scale.Sampled && scale.Source != "altitude" && scale.FromStack == item &&
                 scale.Input.DependsOn(key)) op.Activate(ctx);
             if (op is MovementModifier { Scale: {} mode } step && MovementEnabled(step) &&
-                mode.Source is not ("altitude" or "external" or "stat") && mode.FromStack == item && mode.Input.DependsOn(key))
+                !mode.Sampled && mode.Source != "altitude" && mode.FromStack == item && mode.Input.DependsOn(key))
                 changed |= step.Sample(effect);
             if (op is ScaledMultiplier { Scale: {} input } multiplier && MultiplierEnabled(multiplier) &&
-                input.Source is not ("altitude" or "external" or "stat") && input.FromStack == item && input.Input.DependsOn(key))
+                !input.Sampled && input.Source != "altitude" && input.FromStack == item && input.Input.DependsOn(key))
                 changed |= multiplier.Sample(effect);
             if (propertiesEnabled && op is ModifyEntityProperty { Scale: {} source } property &&
-                source.Source is not ("altitude" or "external" or "stat") && source.FromStack == item && source.Input.DependsOn(key))
+                !source.Sampled && source.Source != "altitude" && source.FromStack == item && source.Input.DependsOn(key))
             {
                 changed |= property.Sample(effect);
             }
@@ -234,6 +240,7 @@ internal sealed partial class Effects
 
     internal void RefreshItem(ItemStack stack)
     {
+        EvaluateItem(stack);
         GearChanged(stack);
         RefreshLinkedInputs(stack);
     }

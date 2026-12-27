@@ -10,6 +10,7 @@ namespace Aura;
 internal sealed class EnvironmentSample
 {
     internal ExternalValues? External;
+    internal MovementState? Movement;
     private readonly Dictionary<string, double> numbers = new();
     private string? liquid;
     internal void Reset() { numbers.Clear(); liquid = null; }
@@ -44,13 +45,17 @@ internal sealed class Condition
     private bool expected, any;
     private Condition[] children = [];
     internal Condition[] Children => children;
+    internal IEnumerable<CountKey> CountKeys => children.Length > 0 ? children.SelectMany(c => c.CountKeys)
+        : input?.Counter is {} key ? [key] : [];
     internal bool FromStack { get; private init; }
     internal IEnumerable<string> StatKeys => children.Length > 0 ?
         children.SelectMany(c => c.StatKeys) : input?.StatKeys ?? [];
     internal IEnumerable<string> ExternalKeys => children.Length > 0 ?
         children.SelectMany(c => c.ExternalKeys) : input?.ExternalKeys ?? [];
     internal bool UsesAltitude => input?.Source == "altitude" || children.Any(c => c.UsesAltitude);
-    internal bool Environmental => Polled && (children.Length == 0 ? input?.Source is not ("altitude" or "external") : children.Any(c => c.Environmental));
+    internal MovementState MovementMask { get; private init; }
+    internal bool Environmental => Polled && (children.Length == 0
+        ? source != "movement" && input?.Source is not ("altitude" or "external") : children.Any(c => c.Environmental));
     internal bool Polled { get; private init; }
     internal string[] WatchKeys { get; private init; } = [];
 
@@ -97,16 +102,29 @@ internal sealed class Condition
                 throw new ArgumentException("Use one nonempty any or all array");
             var parts = items.Select(t => Parse(t, ops, depth + 1)).ToArray();
             return new() { children = parts, any = obj["any"] != null, FromStack = parts.Any(c => c.FromStack),
+                MovementMask = MovementConditions.Mask(parts),
                 Polled = parts.Any(c => c.Polled), WatchKeys = parts.SelectMany(c => c.WatchKeys).Distinct().ToArray() };
         }
         if (obj["source"]?.Type != JTokenType.String) throw AuraValidationException.ForField(obj, "source", "Expected a condition source");
         string source = (string)obj["source"]!;
         if (obj["negate"] is { Type: not JTokenType.Boolean }) throw AuraValidationException.ForField(obj, "negate", "Expected boolean negate");
         bool negate = (bool?)obj["negate"] ?? false;
+        if (source == "movement")
+        {
+            if (ops.Length == 0 || ops[0] is IAuraItemOperation)
+                throw AuraValidationException.ForField(obj, "source", "Movement requires an entity recipient");
+            if (obj["value"]?.Type != JTokenType.Boolean)
+                throw AuraValidationException.ForField(obj, "value", "A boolean movement state");
+            foreach (var p in obj.Properties())
+                if (p.Name is not ("source" or "key" or "value" or "negate"))
+                    throw AuraValidationException.At(p.Value, "A movement condition field");
+            return new() { source = source, MovementMask = MovementConditions.Key(obj),
+                expected = (bool)obj["value"]! != negate, Polled = true };
+        }
         if (source is "underwater" or "trait" or "characterClass")
         {
             bool water = source == "underwater";
-            if ((ops.Length == 0 || ops[0] is IItemOperation) || obj["value"]?.Type != JTokenType.Boolean ||
+            if ((ops.Length == 0 || ops[0] is IAuraItemOperation) || obj["value"]?.Type != JTokenType.Boolean ||
                 obj.Properties().Any(p => p.Name is not ("source" or "value" or "negate") && p.Name != (water ? "liquids" : "key")))
                 throw new ArgumentException("Expected a boolean condition for an entity");
             return new() { source = source, expected = (bool)obj["value"]! != negate, Polled = water,
@@ -127,7 +145,7 @@ internal sealed class Condition
             WatchKeys = input.WatchKeys, min = Bound(obj["min"], double.NegativeInfinity),
             max = Bound(obj["max"], double.PositiveInfinity) };
         if (c.min > c.max) throw AuraValidationException.ForField(obj, "max", "A maximum greater than or equal to min");
-        if ((ops.Length == 0 || ops[0] is IItemOperation) && (!c.FromStack || (input.Source == "durability" &&
+        if ((ops.Length == 0 || ops[0] is IAuraItemOperation) && (!c.FromStack || (input.Source == "durability" &&
             ops.OfType<ModifyItemStat>().Any(op => op.Stat == "maxDurability"))))
             throw new ArgumentException("Item conditions require item inputs and cannot depend on their own max durability");
         return c;
@@ -148,19 +166,27 @@ internal sealed class Condition
         return items.Count == 0 ? !any : null;
     }
 
-    internal bool Test(Entity? host, ItemStack? stack, EnvironmentSample? sample = null, StatSample? stats = null)
+    internal bool Test(Entity? host, ItemStack? stack, EnvironmentSample? sample = null, StatSample? stats = null,
+        CountSample? counts = null)
     {
         if (children.Length != 0)
         {
             foreach (var child in children)
-                if (child.Test(host, stack, sample, stats) == any) return any;
+                if (child.Test(host, stack, sample, stats, counts) == any) return any;
             return !any;
         }
         if (Polled && (sample == null || host == null)) return false;
+        if (source == "movement")
+        {
+            if (host is not EntityAgent agent) return false;
+            var state = sample!.Movement ??= MovementConditions.Read(agent);
+            return ((state & MovementMask) != 0) == expected;
+        }
         if (input != null)
         {
             if (comparison != null) return comparison.Test(input, host, stack, negate);
-            double n = input.Source == "stat" && host != null
+            double n = input.Counter is {} counter ? counts?.Get(counter) ?? double.NaN :
+                input.Source == "stat" && host != null
                 ? input.StatValue(stats ?? new StatSample(host, input.StatKeys))
                 : Polled ? sample!.Read(input, host!) : input.Value(host, stack);
             return double.IsFinite(n) && (n >= min && n <= max) != negate;
@@ -179,10 +205,11 @@ internal sealed class Condition
 
 internal sealed partial class Effects
 {
-    private static int? FailedCondition(Definition def, Entity host, ItemStack? stack, EnvironmentSample? sample, StatSample? stats)
+    private static int? FailedCondition(Definition def, Entity host, ItemStack? stack, EnvironmentSample? sample, StatSample? stats,
+        CountSample? counts)
     {
         for (int i = 0; i < def.Conditions.Length; i++)
-            if (!def.Conditions[i].Test(host, stack, sample, stats)) return i;
+            if (!def.Conditions[i].Test(host, stack, sample, stats, counts)) return i;
         return null;
     }
 
@@ -196,11 +223,15 @@ internal sealed partial class Effects
         effect.InputsReady = effect.Definition.PatchFailure == null && OperationsEnabled(effect.Definition);
         if (!effect.InputsReady || !effect.Enabled) return;
         if (effect.Definition.StatKeys.Length > 0) WatchStats(effect);
+        if (effect.Definition.UsesCounts) effect.Counts = ReadCounts(effect.Host, effect.Definition, effect);
         if (effect.Definition.Conditions.Length == 0 && effect.Stats == null) return;
-        if (effect.Definition.PollConditions) WatchAltitude(effect);
-        effect.Environment = pollingEnabled && effect.Definition.PollConditions
-            ? new() { External = altitudes[effect.Host].External } : null;
-        effect.FailedConditionIndex = FailedCondition(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment, effect.Stats);
+        if (effect.Definition.PollConditions)
+        {
+            effect.Environment = pollingEnabled ? new() : null;
+            WatchAltitude(effect);
+            if (effect.Environment != null) effect.Environment.External = altitudes[effect.Host].External;
+        }
+        effect.FailedConditionIndex = FailedCondition(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment, effect.Stats, effect.Counts);
         effect.InputsReady = effect.FailedConditionIndex == null && effect.Definition.ScalesReady(effect.Stats);
         foreach (var key in effect.Definition.Conditions.SelectMany(c => c.WatchKeys).Distinct())
         {
@@ -212,8 +243,14 @@ internal sealed partial class Effects
 
     private void UnwatchConditions(Effect effect)
     {
+        effect.Counts = null;
+        effect.CountCycle = null;
         if (effect.Stats != null) UnwatchStats(effect);
-        if (effect.Definition.PollConditions) UnwatchAltitude(effect);
+        if (effect.Definition.PollConditions)
+        {
+            UnwatchAltitude(effect);
+            effect.Environment = null;
+        }
         if (effect.ConditionListeners == null) return;
         foreach (var listener in effect.ConditionListeners) effect.Host.WatchedAttributes.UnregisterListener(listener);
         effect.ConditionListeners = null;
@@ -223,7 +260,7 @@ internal sealed partial class Effects
     {
         if (effect.Definition.PatchFailure != null || !OperationsEnabled(effect.Definition) || !effect.Enabled || !Present(effect) || effect.Expired(clock())) return;
         if (refresh) effect.Environment = sample;
-        effect.FailedConditionIndex = FailedCondition(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment, effect.Stats);
+        effect.FailedConditionIndex = FailedCondition(effect.Definition, effect.Host, effect.Link?.Stack, effect.Environment, effect.Stats, effect.Counts);
         bool pass = effect.FailedConditionIndex == null && effect.Definition.ScalesReady(effect.Stats);
         if (pass == effect.InputsReady) return;
         TrackTransition(effect);

@@ -27,9 +27,7 @@ internal sealed record WearDuration(double Value, bool Fraction)
     }
 }
 
-internal interface IItemOperation : IAuraOperation { }
-
-internal sealed class SilentArmor : IItemOperation
+internal sealed class SilentArmor : IAuraItemOperation
 {
     public void Configure(JObject settings, bool periodic)
     {
@@ -38,7 +36,7 @@ internal sealed class SilentArmor : IItemOperation
     }
 }
 
-internal sealed class ModifyItemStat : IItemOperation
+internal sealed class ModifyItemStat : IAuraItemOperation
 {
     internal string Stat { get; private set; } = "";
     internal static bool Wearable(string stat) => stat is "walkSpeed" or "rangedWeaponsSpeed" or
@@ -82,31 +80,25 @@ internal sealed class ModifyItemStat : IItemOperation
 // Rows are immutable with respect to their spec. Never key rolled data by item or effect code.
 internal static class ItemModifiers
 {
-    private sealed record Cached(ItemCandidate[] Wearers, Definition[] Visuals, long From, long? Until, (IItemOperation Op, Condition[] Conditions)[] Operations);
+    private sealed record Cached(object Registry, ItemCandidate[] Providers, ItemCandidate[] Wearers, Definition[] Visuals, long From, long? Until, (IAuraItemOperation Op, Condition[] Conditions)[] Operations);
     internal static void ResetCache() => cache.Clear();
     internal static void Invalidate(ITreeAttribute rows) => cache.Remove(rows);
     private static readonly ConditionalWeakTable<ITreeAttribute, Cached> cache = new();
     private static readonly Catalog builtins = CreateCatalog();
     private static Catalog CreateCatalog()
     {
-        var catalog = new Catalog();
+        var catalog = new Catalog { ClientProjection = true };
         catalog.RegisterBuiltins();
         catalog.CloseRegistration();
         return catalog;
     }
 
-    private static Definition? Read(ITreeAttribute row)
+    private static Definition? Read(ITreeAttribute row, Catalog registry)
     {
-        string json = row.GetString("spec", "");
-        Definition? def = null;
-        try
-        {
-            var spec = EffectSpec.Parse(json);
-            def = builtins.Compile(spec, itemSnapshot: true);
-        }
+        try { return registry.StoredDefinition(row); }
         catch (Exception ex) when (ex is ArgumentException or Newtonsoft.Json.JsonException or
             InvalidOperationException or InvalidCastException or OverflowException or FormatException) { }
-        return def;
+        return null;
     }
 
     internal static bool Expired(ITreeAttribute root, ITreeAttribute row, long now) =>
@@ -127,24 +119,26 @@ internal static class ItemModifiers
         return true;
     }
 
-    internal static double Value(ItemStack stack, string stat, double initial, long now, long generation)
-        => ReadStack(stack, now, generation).Value(stat, initial);
+    internal static double Value(ItemStack stack, string stat, double initial, long now, long generation, Catalog? registry = null)
+        => ReadStack(stack, now, generation, registry).Value(stat, initial);
 
-    internal static Snapshot ReadStack(ItemStack stack, long now, long generation)
+    internal static Snapshot ReadStack(ItemStack stack, long now, long generation, Catalog? registry = null)
     {
         var root = stack.Attributes?.GetTreeAttribute(EffectStorage.Key);
         if (root == null || root.GetLong("generation") != generation ||
             root.GetTreeAttribute("effects") is not {} rows) return default;
-        if (!cache.TryGetValue(rows, out var entry) || now < entry.From || entry.Until <= now)
+        registry ??= builtins;
+        if (!cache.TryGetValue(rows, out var entry) || entry.Registry != registry.HostCacheKey || now < entry.From || entry.Until <= now)
         {
-            entry = Resolve(root, rows, now);
+            entry = Resolve(root, rows, now, registry);
             cache.AddOrUpdate(rows, entry);
         }
-        return new(stack, entry.Operations, entry.Visuals, entry.Wearers);
+        return new(stack, entry.Operations, entry.Visuals, entry.Wearers, entry.Providers);
     }
 
-    internal readonly struct Snapshot(ItemStack stack, (IItemOperation Op, Condition[] Conditions)[] operations, Definition[] visuals, ItemCandidate[] wearers)
+    internal readonly struct Snapshot(ItemStack stack, (IAuraItemOperation Op, Condition[] Conditions)[] operations, Definition[] visuals, ItemCandidate[] wearers, ItemCandidate[] providers)
     {
+        internal ReadOnlySpan<ItemCandidate> Providers => providers;
         internal ReadOnlySpan<ItemCandidate> Wearers => wearers;
         internal ReadOnlySpan<Definition> Visuals => visuals;
 
@@ -174,7 +168,7 @@ internal static class ItemModifiers
         }
     }
 
-    internal static List<ItemCandidate> Candidates(ITreeAttribute root, ITreeAttribute rows, long now, bool includeUnavailable = false, bool block = false)
+    internal static List<ItemCandidate> Candidates(ITreeAttribute root, ITreeAttribute rows, long now, bool includeUnavailable = false, bool block = false, Catalog? registry = null)
     {
         List<ItemCandidate> result = [];
         foreach (var pair in rows.Where(p => p.Value is ITreeAttribute r &&
@@ -182,7 +176,7 @@ internal static class ItemModifiers
             .OrderByDescending(p => ((ITreeAttribute)p.Value).GetLong("order")))
         {
             var row = (ITreeAttribute)pair.Value;
-            if (Read(row) is {} def && (block ? def.IsBlock : def.IsItem) && (includeUnavailable || def.PatchFailure == null))
+            if (Read(row,registry ?? builtins) is {} def && (block ? def.IsBlock : def.IsItem) && (includeUnavailable || def.PatchFailure == null))
                 result.Add(new(pair.Key, def, row.HasAttribute("end") || row.HasAttribute("wearEnd")));
         }
         return result;
@@ -197,15 +191,17 @@ internal static class ItemModifiers
         return ids;
     }
 
-    private static Cached Resolve(ITreeAttribute root, ITreeAttribute rows, long now)
+    private static Cached Resolve(ITreeAttribute root, ITreeAttribute rows, long now, Catalog registry)
     {
-        var items = Candidates(root, rows, now);
+        var items = Candidates(root, rows, now, registry:registry);
         var selected = Select(items);
         long? until = items.Select(i => rows.GetTreeAttribute(i.Id)!.TryGetLong("end")).Min();
         var chosen = items.Where(i => selected.Contains(i.Id)).Select(i => i.Def).ToList();
         chosen.Reverse();
-        return new(items.Where(i => selected.Contains(i.Id) && i.Def.WearerEffects.Length > 0).ToArray(),
-            chosen.Where(d=>d.Spec.Continuous.Length>0).ToArray(),now, until, chosen.SelectMany(d => d.Operations.Cast<IItemOperation>().Select(op => (op, d.Conditions))).ToArray());
+        return new(registry.HostCacheKey,
+            registry.HasHostProviders ? items.Where(i => selected.Contains(i.Id) && i.Def.HostOperations.Length > 0).Reverse().ToArray() : [],
+            items.Where(i => selected.Contains(i.Id) && i.Def.WearerEffects.Length > 0).ToArray(),
+            chosen.Where(d=>d.Spec.Continuous.Length>0).ToArray(),now, until, chosen.SelectMany(d => d.Operations.Cast<IAuraItemOperation>().Select(op => (op, d.Conditions))).ToArray());
     }
 
     internal static int AdjustWear(ITreeAttribute root, int amount, double multiplier)

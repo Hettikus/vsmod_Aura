@@ -50,9 +50,11 @@ internal sealed partial class Effect
     }
     internal EnvironmentSample? Environment;
     internal StatSample? Stats;
+    internal CountSample? Counts;
+    internal string? CountCycle;
     internal string? StatCycle;
     internal bool InputsReady = true;
-    internal bool MeetsConditions => InputsReady && StatCycle == null;
+    internal bool MeetsConditions => InputsReady && StatCycle == null && CountCycle == null;
     internal List<Action>? ConditionListeners;
     internal int Count;
     internal int? Limit;
@@ -69,8 +71,11 @@ internal sealed partial class Effect
     internal required Entity Host;
     internal required Action<long> Wake;
     internal AnimationPresentation? Presentation;
+    internal long? PresentationStart;
+    internal string?[]? ProviderWire;
     internal HitBudget? Budget;
     internal int? ChargesLeft => Definition.Charges - Budget?.Spent;
+    internal int? RemainingUses => Definition.ConsumesHost ? Link?.Stack?.StackSize ?? 0 : ChargesLeft;
     internal long CooldownLeft(long now) => Math.Max(0, (Budget?.Until ?? 0) - (PausedAt ?? now));
     internal long? PausedAt;
     internal bool Expired(long now) => Timer.End <= (PausedAt ?? now);
@@ -79,7 +84,7 @@ internal sealed partial class Effect
 
     internal EffectStatus Snapshot(long now) => new(Id, Definition.Code, Source, Tier, Enabled,
         Remaining(now), Array.AsReadOnly(Definition.Tags), Definition.Icon)
-        { RemainingCharges = ChargesLeft, CooldownRemainingMs = CooldownLeft(now),
+        { RemainingCharges = RemainingUses, CooldownRemainingMs = CooldownLeft(now),
             PatchFailure = Definition.PatchFailure, InstanceMagnitude = InstanceMagnitude, MagnitudeFactor = Response.Magnitude, DurationRate = Rate, IsImmuneSuppressed = Response.Immune,
             BaseRemainingMs = Rate == 1 && Rounding == 0 ? Remaining(now) : BaseRemaining(now) is double ms ? CeilMs(ms) : null,
             Spec = Definition.Spec, IsPaused = PausedAt != null, IsGrant = Grant, Origin = Origin, StackCount = Count, StackLimit = Limit };

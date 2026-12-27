@@ -42,6 +42,7 @@ internal sealed partial class StatusHud
             nextConfigCheck=clock+1000;
             if (File.GetLastWriteTimeUtc(path)!=lastWrite) ReadConfig();
         }
+        sessions.CheckRanges(PresentationNow,nearby);
         UpdateContinuous();
         UpdateCastParticles();
     }

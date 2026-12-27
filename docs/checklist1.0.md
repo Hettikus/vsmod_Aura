@@ -1,8 +1,8 @@
 # Aura 1.0 release checklist
 
-**11 of 13 steps complete for Aura 1.0.0-rc.7.** [Step 10](#step-10-live-verification) and [step 13](#step-13-release-preparation) remain open. The [investigation backlog](TODO.md) tracks feature proposals separately.
+**11 of 13 steps complete for Aura 1.0.0-rc.8.** [Step 10](#step-10-live-verification) and [step 13](#step-13-release-preparation) remain open. The [investigation backlog](TODO.md) tracks feature proposals separately.
 
-The same RC.7 package passed 1,955 functional checks each on stock and Stratum 1.22.8 and 1,963 on 1.23.0-pre.5. Earlier results below describe the builds tested at each milestone.
+The same RC.8 package passed 2,112 functional checks each on stock and Stratum 1.22.8 and 2,120 on 1.23.0-pre.5. Earlier results below describe the builds tested at each milestone.
 
 1. [x] **Detailed application results** — [Implemented in 0.5.61](DEVELOPERS.md#application-results). Providers can inspect outcomes, suppression, conflicts and rejection reasons. Invalid specifications continue to throw. See [step 1 decisions](#step-1-design-decisions).
 2. [x] **Application preview API** — [Implemented in 0.5.62](DEVELOPERS.md#application-previews) for all five paths. [Admin previews](DEVELOPERS.md#administrative-previews) require `auraadmin`. Predictions use current defenses and identify incomplete estimates. Automated checks passed on 1.22.8 (1,237) and 1.23.0-pre.4 (1,245).
@@ -20,6 +20,7 @@ The same RC.7 package passed 1,955 functional checks each on stock and Stratum 1
 
 ## Step 10 live verification
 
+- [x] Verify [Aura RC.8 with AuraTestProvider 0.1.19](Atlas.md#rc8) in Atlas on stock 1.22.8, Stratum 1.22.8-stratum.1 and 1.23.0-pre.5. All 17 scenarios passed on each server.
 - [x] Run all 13 [Atlas integration scenarios](Atlas.md#rc7) with Aura RC.7 and AuraTestProvider 0.1.18 on stock 1.22.8, Stratum 1.22.8-stratum.1 and 1.23.0-pre.5. Each passed all 13, including the 11 nested provider checks, two server restarts and the separate survival world.
 
 - [ ] Check [multiplayer command replies](AuraTestProvider.md#check-multiplayer-chat) in General on Stratum. Verify all ten groups, idle status, the idle error and `/aura list` appear and previous messages remain accessible.
@@ -50,7 +51,8 @@ The same RC.7 package passed 1,955 functional checks each on stock and Stratum 1
 - [x] Create the [changelog](CHANGELOG.md).
 - [x] Build the [minimal provider](MinimalProvider.md) separately from the [multiplayer test mod](AuraTestProvider.md). Check registration, refresh, validation and cleanup.
 - [x] Add [automated source and local release checks](Release.md). The hosted workflow checks source and schema inputs. The full build uses locally installed game assemblies.
-- [x] Prepare the [ModDB effect reference](TODO.md#documentation-and-localization). Verify all 43 operations, 20 trigger names and 25 input sources against the registry and JSON schema. The final site preview remains open.
+- [x] Prepare the [ModDB effect reference](TODO.md#documentation-and-localization). Verify all 43 operations, 20 trigger names and 28 input sources against the registry and JSON schema. The final site preview remains open.
+- [x] Build and verify [Aura 1.0.0-rc.8](Release.md#release-candidate). All eight archives and both nested mod kits matched. The [offline Designer](../designer/README.md) passed browser checks with 97 examples and 129 negative fixtures.
 - [x] Build and verify [Aura 1.0.0-rc.7](Release.md#release-candidate). The packaged runtime passed 1,955 checks each on stock and Stratum 1.22.8 and 1,963 on 1.23.0-pre.5. All eight archive checksums matched, including both showcase ZIPs.
 - [x] Build and verify [Aura 1.0.0-rc.6](Release.md#release-candidate). The packaged runtime passed 1,904 functional checks each on stock and Stratum 1.22.8 and 1,912 on 1.23.0-pre.5. All six release archive checksums matched.
 - [x] Build and verify [Aura 1.0.0-rc.5](Release.md#release-candidate). The same ZIP passed 1,904 checks each on stock and Stratum 1.22.8 and 1,912 on 1.23.0-pre.5. All six release digests matched. The [downhill outline fix](next.md) passed automated checks and a live Stratum retest. Broader rendering checks remain in step 10.

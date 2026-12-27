@@ -1,0 +1,10 @@
+{
+  "code": "example:ward-active",
+  "target": "block",
+  "duration": { "type": "permanent" },
+  "presentation": {
+    "whileActive": [
+      { "type": "example:wardAnimation", "animation": "rotate", "speed": 1.0, "rangeMultiplier": 1 }
+    ]
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "code": "example:combat-credit",
+  "duration": { "type": "permanent" },
+  "trigger": { "type": "onDamageDealt" },
+  "operations": [{ "type": "example:credit", "target": "victim" }]
+}

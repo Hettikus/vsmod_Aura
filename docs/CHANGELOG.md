@@ -2,13 +2,22 @@
 
 ## 1.0.0 — Unreleased
 
-The first public release is in preparation. [Live verification and publishing](checklist1.0.md) remain open. No private development world is required for installation.
+The first stable release is in preparation. [Live verification and 1.0 publication](checklist1.0.md) remain open. No private development world is required for installation.
 
 ### Release preparation
 
 - Separated the [player guide](Readme.md), [server guide](Server.md) and [developer reference](DEVELOPERS.md).
 - Added [Aura Sample](MinimalProvider.md), a standalone provider with a custom timed operation. AuraTestProvider remains a separate tool for multiplayer testing.
 - Added [source and package checks](Release.md) and a portable functional test archive.
+
+## 1.0.0-rc.8 — Release candidate
+
+- [Aura Designer](https://hettikus.github.io/vsmod_Aura/) builds, imports and exports standalone effects in the browser. It includes the schema, all 97 examples and a PNG icon tool. The [offline copy](../designer/README.md) works without a connection.
+- [Movement conditions](EffectTypes.md#movement-conditions) can check 12 states including sneaking and gliding. [Effect counts](EffectTypes.md#effect-counts) let conditions and scaling depend on other active instances by code or tag.
+- [Item consumption](Reactions.md#using-items-as-charges) lets a successful wearer reaction or deflection spend one item from the granting stack. A failed roll keeps the item and starts the cooldown. The [last chance charm](../examples/specs/last-chance-charm.json) demonstrates this on lethal damage.
+- Added [combat observers](ProviderEvents.md) for all entities or a single participant and exposed the same context in custom combat actions. Added client handlers for entity and block `whileActive` layers with lifecycle callbacks and optional distance limits.
+- Added [custom item and block operations](HostOperations.md), typed lifecycle callbacks and `EffectStorage.Evaluate`. Providers can calculate a value on demand for a particular stack or loaded block entity. The editor schema now accepts registered operations alongside built-in item and block operations.
+- Updated Aura Sample 0.1.5, AuraTestProvider 0.1.19 and Aura Showcase 0.1.4 to require RC.8.
 
 ## 1.0.0-rc.7 — Release candidate
 

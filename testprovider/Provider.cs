@@ -41,6 +41,9 @@ public sealed partial class Provider : ModSystem
         aura = api.ModLoader.GetModSystem<AuraSystem>()
             ?? throw new InvalidOperationException("Aura must be loaded before AuraTestProvider.");
         aura.RegisterEffectType<Marker>(Prefix+"marker");
+        ExampleMod.HostOperations.Register(aura,Domain);
+        aura.RegisterPresentation(Prefix+"signal",PresentationHost.Entity);
+        aura.RegisterPresentation(Prefix+"rotor",PresentationHost.Block);
     }
 
     public override void StartServerSide(ICoreServerAPI server)

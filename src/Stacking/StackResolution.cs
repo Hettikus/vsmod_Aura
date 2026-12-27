@@ -133,6 +133,7 @@ internal sealed partial class Effects
             if (!keepTimer) { previous.Rate = 1; previous.Rounding = 0; }
             bool wasProvider = previous.Definition.StackLimits.Length != 0;
             previous.Definition = def;
+            previous.ProviderWire = null;
             previous.ResponseVersion = null;
             if (wasProvider && def.StackLimits.Length == 0) UntrackStackProvider(previous);
             if (!wasProvider && def.StackLimits.Length != 0) TrackStackProvider(previous);
@@ -189,6 +190,7 @@ internal sealed partial class Effects
             }
             incoming.MaxHealthSnapshot = refresh.MaxHealthSnapshot;
             incoming.CommandId = refresh.CommandId;
+            incoming.PresentationStart = refresh.PresentationStart;
             incoming.Id = refresh.Id;
             incoming.Order = refresh.Order;
             Drop(refresh, "refreshed");
@@ -381,6 +383,11 @@ internal sealed partial class Effects
                 eligible = next;
             }
         }
+        if (ResolveCounts(all, chosen))
+        {
+            pendingConditions.Add(host);
+            return;
+        }
         var changes = new List<EffectChange>();
         long now = clock();
         // Disabled grants and technically suppressed effects can still have deadlines. They do not
@@ -409,7 +416,8 @@ internal sealed partial class Effects
             var response = e.WithMagnitude(graph?.For(e) ?? Response.Normal);
             if (response.Immune && !e.Grant && e.Timer.End.HasValue)
             {
-                if (e.Definition.Defenses.Length > 0 || e.StatCycle != null) pendingConditions.Add(host);
+                if (e.Definition.Defenses.Length > 0 || e.StatCycle != null || e.Counts != null || e.CountCycle != null)
+                    pendingConditions.Add(host);
                 changes.Add(Drop(e, "immune"));
                 continue;
             }
@@ -423,6 +431,11 @@ internal sealed partial class Effects
             if (e.Reserved != chosen.Contains(e)) TrackTransition(e);
             e.Reserved = chosen.Contains(e);
             int count = e.Reserved && e.MeetsConditions ? 1 : 0;
+            if (count > 0 && e.Count > 0 && response.Magnitude == e.Response.Magnitude && e.Counts is { ScaleDirty:true } counts)
+            {
+                counts.ScaleDirty = false;
+                UpdateScales(e, null, null, false, counts:counts);
+            }
             // Keep the rank when a provider reconnects before its competitor.
             // Reconfirmation order must not decide which permanent effect wins.
             int limit = Capacity(host, e.Definition.Code, e.Definition.Rules.Same, chosen, chosen);
@@ -438,15 +451,24 @@ internal sealed partial class Effects
                 Deactivate(e);
                 e.Response = response;
                 e.Count = count;
-                if (count==0) StopAnimations(e);
-                else if (e.Definition.Spec.Continuous.Length>0) StartAnimations(e,now);
+                if (count==0)
+                {
+                    e.PresentationStart = null;
+                    e.ProviderWire = null;
+                    StopAnimations(e);
+                }
+                else if (e.Definition.Spec.Continuous.Length>0)
+                {
+                    e.PresentationStart ??= now;
+                    StartAnimations(e,now);
+                }
                 e.Limit = limit;
                 Schedule.Set(e.Wake, e.Due);
                 if (count > 0)
                 {
                     e.Run((op, ctx) =>
                     {
-                        if (op is ModifyStat { Scale.Source: "external" or "stat" }) return;
+                        if (op is ModifyStat { Scale.Sampled: true }) return;
                         if (pollingEnabled || op is not ModifyStat { Scale.Source: "altitude" }) op.Activate(ctx);
                     }, error);
                     Watch(e);

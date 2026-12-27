@@ -122,6 +122,7 @@ internal sealed partial class Effects
     internal void Clear()
     {
         ClearBlockEffects(false);
+        ClearHosts();
         bonuses.Clear();
         foreach (var host in active.Keys.ToArray()) Detach(host);
     }
@@ -136,6 +137,7 @@ internal sealed partial class Effects
         try
         {
             ClearBlockEffects(true);
+            ClearHosts();
             // Include dormant records, unconfirmed grants and hosts outside LoadedEntities.
             foreach (var host in active.Keys.Concat(loaded).Distinct().ToArray())
             {

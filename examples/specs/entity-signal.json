@@ -1,0 +1,9 @@
+{
+  "code": "example:signal-active",
+  "duration": { "type": "permanent" },
+  "presentation": {
+    "whileActive": [
+      { "type": "example:signal", "audience": "nearby", "color": "#00ff00" }
+    ]
+  }
+}

@@ -35,7 +35,7 @@ internal sealed partial class Catalog
             throw new ArgumentException($"Invalid, duplicate or late trigger registration {name}");
     }
 
-    private Reaction[] ReadReactions(JObject data, bool primary, bool instant)
+    private Reaction[] ReadReactions(JObject data, bool primary, bool instant, bool wearer)
     {
         var result = new List<Reaction>();
         if (primary) Read(data);
@@ -68,7 +68,7 @@ internal sealed partial class Catalog
             if (kind == "onDeplete" && data["charges"] == null)
                 throw AuraValidationException.ForField(data,"charges","A finite attempt count for depletion");
             foreach (var field in trigger.Properties())
-                if (field.Name is not ("type" or "chance" or "cooldown" or "priority" or "allowTriggered") &&
+                if (field.Name is not ("type" or "chance" or "cooldown" or "priority" or "allowTriggered" or "consumeHost") &&
                     !(combat && field.Name is "attackType" or "damageTypes" or "minimumDamage" or "maximumDamage") &&
                     !((combat || kind=="onHealReceived" || RegisteredTrigger(kind)) && EntityFilter.IsField(field.Name)) &&
                     !(field.Name == "reasons" && kind == "onRemove"))
@@ -82,15 +82,15 @@ internal sealed partial class Catalog
                 throw AuraValidationException.At(cd,"A terminal event can occur only once");
             if (trigger["priority"] is {} priority && (priority.Type != JTokenType.Integer || !int.TryParse(priority.ToString(),out _)))
                 throw AuraValidationException.At(priority,"An integer priority");
-            var filter = HitRule.Read(trigger, data["charges"], reaction:true);
+            var filter = HitRule.Read(trigger, data["charges"], reaction:true, wearer:wearer);
             if (owner["operations"] is not JArray { Count: > 0 } ops)
                 throw AuraValidationException.ForField(owner,"operations","One or more reaction actions");
-            var actions = ops.Select(op => ReadAction(op, kind, filter.Charges)).ToArray();
+            var actions = ops.Select(op => ReadAction(op, kind, filter.Charges.HasValue || filter.ConsumeHost)).ToArray();
             result.Add(new(kind, filter, reasons, actions, (bool?)trigger["allowTriggered"] ?? false, result.Count));
         }
     }
 
-    private ReactionAction ReadAction(JToken token, string kind, int? charges)
+    private ReactionAction ReadAction(JToken token, string kind, bool hasCharges)
     {
         if (token is not JObject op || op["type"]?.Type != JTokenType.String)
             throw AuraValidationException.At(token,"An action with a type");
@@ -120,7 +120,8 @@ internal sealed partial class Catalog
                 throw AuraValidationException.At(child,"A child compatible with its entity or source item target");
             return new(target,null,spec,null);
         }
-        if (!factories.TryGetValue(type,out var factory) || factory() is not {} action || !Definition.IsInstant(action))
+        if (!factories.TryGetValue(type,out var factory) || factory() is not {} action ||
+            !(Definition.IsInstant(action) || action is IAuraCombatReaction && (Reaction.Damage(kind) || kind == "onHealReceived")))
             throw AuraValidationException.ForField(op,"type","An instant operation or aura:applyEffect");
         var settings = (JObject)op.DeepClone();
         settings.Remove("target");
@@ -134,7 +135,7 @@ internal sealed partial class Catalog
             {
                 "event.healthLost" or "event.damage" or "event.rawDamage" or "event.absorbedDamage" => Reaction.Damage(kind),
                 "event.healing" => kind == "onHealReceived",
-                "event.remainingCharges" => charges.HasValue,
+                "event.remainingCharges" => hasCharges,
                 "event.value" => RegisteredTrigger(kind),
                 _ => false
             };

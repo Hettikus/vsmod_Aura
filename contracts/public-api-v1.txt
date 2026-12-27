@@ -38,6 +38,25 @@ enum Aura.ApplicationOutcome : System.Enum
     Aura.ApplicationOutcome Stored = 9
     Aura.ApplicationOutcome Unchanged = 6
     Aura.ApplicationOutcome Updated = 5
+sealed class Aura.AuraCombatContext : System.Object
+    System.Boolean Blocked { get }
+    System.Boolean Deflected { get }
+    System.Boolean IsProjectile { get }
+    System.Boolean IsTriggered { get }
+    System.Boolean Lethal { get }
+    System.Single Damage { get }
+    System.Single Healing { get }
+    System.Single HealthLost { get }
+    System.Single RawDamage { get }
+    System.Single? HealthAfter { get }
+    System.Single? HealthBefore { get }
+    Vintagestory.API.Common.DamageSource? DamageSource { get }
+    Vintagestory.API.Common.Entities.Entity Victim { get }
+    Vintagestory.API.Common.Entities.Entity? Attacker { get }
+    Vintagestory.API.Common.Entities.Entity? SourceEntity { get }
+    Vintagestory.API.Common.EnumDamageType? DamageType { get }
+    Vintagestory.API.Common.ItemStack? Armor { get }
+    Vintagestory.API.Common.ItemStack? Weapon { get }
 sealed class Aura.AuraEmitterBehavior : Vintagestory.API.Common.BlockEntityBehavior
     AuraEmitterBehavior(Vintagestory.API.Common.BlockEntity block)
     System.Void Initialize(Vintagestory.API.Common.ICoreAPI api, Vintagestory.API.Datastructures.JsonObject properties)
@@ -93,6 +112,8 @@ sealed class Aura.AuraSystem : Vintagestory.API.Common.ModSystem
     System.Boolean Unlink(Vintagestory.API.Common.Entities.Entity target, System.String source)
     System.Double GetDamageMultiplier(Vintagestory.API.Common.Entities.Entity target, Vintagestory.API.Common.EnumDamageType type)
     System.Double GetFlatDamageReduction(Vintagestory.API.Common.Entities.Entity target, Vintagestory.API.Common.EnumDamageType type)
+    System.IDisposable SubscribeCombat(Vintagestory.API.Common.Entities.Entity participant, System.Action<Aura.AuraCombatContext> handler)
+    System.IDisposable SubscribeKill(Vintagestory.API.Common.Entities.Entity participant, System.Action<Aura.AuraCombatContext> handler)
     System.Int32 Cleanse(Vintagestory.API.Common.Entities.Entity target, System.String[]? tags = null, System.Int32? count = null)
     System.Int32 FireTrigger(Vintagestory.API.Common.Entities.Entity host, System.String code, Vintagestory.API.Common.Entities.Entity? other = null, System.Single value = 0)
     System.Int32 GetStackCount(Vintagestory.API.Common.Entities.Entity host, System.String code)
@@ -112,10 +133,14 @@ sealed class Aura.AuraSystem : Vintagestory.API.Common.ModSystem
     System.Void NotifyAttributeChanged(Vintagestory.API.Common.Entities.Entity target, System.String? key = null)
     System.Void NotifyAttributeChanged(Vintagestory.API.Common.ItemSlot slot)
     System.Void NotifyItemWear(Vintagestory.API.Common.ItemSlot slot, System.Double actualLoss)
+    System.Void NotifyPresentationChanged(Vintagestory.API.Common.BlockEntity host)
+    System.Void NotifyPresentationChanged(Vintagestory.API.Common.Entities.Entity host)
     System.Void RegisterEffectType<T>(System.String code) where T : DefaultConstructorConstraint Aura.IAuraOperation
     System.Void RegisterEffectType<T>(System.String code, System.Func<Aura.OperationState> availability) where T : DefaultConstructorConstraint Aura.IAuraOperation
     System.Void RegisterNumericNotifications(System.String key, System.Func<Vintagestory.API.Common.Entities.Entity, System.Action, System.Action?> subscribe)
     System.Void RegisterPlayerShapePart(System.String code, params System.String[] elementNames)
+    System.Void RegisterPresentation(System.String code, Aura.PresentationHost host, System.Action<Newtonsoft.Json.Linq.JObject>? validate = null)
+    System.Void RegisterPresentationHandler<T>(System.String code) where T : DefaultConstructorConstraint Aura.IAuraPresentation
     System.Void RegisterTrigger(System.String code)
     System.Void StartClientSide(Vintagestory.API.Client.ICoreClientAPI api)
     System.Void StartPre(Vintagestory.API.Common.ICoreAPI api)
@@ -124,6 +149,8 @@ sealed class Aura.AuraSystem : Vintagestory.API.Common.ModSystem
     System.Void Validate(Aura.EffectSpec spec, System.String provider)
     Vintagestory.API.Common.EnumDamageType GetLeastResistedDamageType(Vintagestory.API.Common.Entities.Entity target, params Vintagestory.API.Common.EnumDamageType[] candidates)
     Vintagestory.API.Common.EnumDamageType GetLeastResistedDamageTypeForAmount(Vintagestory.API.Common.Entities.Entity target, System.Single amount, params Vintagestory.API.Common.EnumDamageType[] candidates)
+    event System.Action<Aura.AuraCombatContext> CombatResolved
+    event System.Action<Aura.AuraCombatContext> EntityKilled
     event System.Action<Aura.EffectChange>? Changed
 sealed class Aura.AuraValidationException : System.ArgumentException
     System.String Expected { get }
@@ -134,6 +161,20 @@ sealed class Aura.AuraValidationException : System.ArgumentException
     System.String? Provider { get }
     System.String? Received { get }
     static Aura.AuraValidationException ForField(Newtonsoft.Json.Linq.JObject settings, System.String field, System.String expected)
+struct Aura.BlockEffectContext : System.ValueType
+    BlockEffectContext(Vintagestory.API.Common.BlockEntity Host, System.String Id, System.String Code, System.Int32 OperationIndex)
+    System.Int32 OperationIndex { get init }
+    System.String Code { get init }
+    System.String Id { get init }
+    Vintagestory.API.Common.BlockEntity Host { get init }
+struct Aura.BlockPresentationContext : System.ValueType
+    BlockPresentationContext(Vintagestory.API.Client.ICoreClientAPI Api, Vintagestory.API.Common.BlockEntity Host, System.String Id, System.String Code, System.Int32 LayerIndex, System.Int64 ElapsedMs)
+    System.Int32 LayerIndex { get init }
+    System.Int64 ElapsedMs { get init }
+    System.String Code { get init }
+    System.String Id { get init }
+    Vintagestory.API.Client.ICoreClientAPI Api { get init }
+    Vintagestory.API.Common.BlockEntity Host { get init }
 sealed class Aura.EffectApplicationPreview : System.Object
     Aura.ApplicationDetails? Details { get }
     Aura.ApplicationFailure Failure { get }
@@ -242,19 +283,50 @@ sealed class Aura.EffectStorage : System.Object
     System.Boolean Remove(System.String id)
     System.Boolean SetDuration(System.String id, System.Int64? remainingMs)
     System.Boolean SetExpiration(System.String id, System.Int64? expirationMs)
+    System.Double Evaluate(System.String type, System.Double value)
     System.Void Add(System.String id, Aura.EffectSpec spec, System.Double? charges = null, System.Double? lifetime = null, System.String unit = "milliseconds")
     System.Void Set(Aura.StoredEffect entry)
+struct Aura.EntityPresentationContext : System.ValueType
+    EntityPresentationContext(Vintagestory.API.Client.ICoreClientAPI Api, Vintagestory.API.Common.Entities.Entity Host, System.String Id, System.String Code, System.Int32 LayerIndex, System.Int32 Tier, System.Int32 StackCount, System.Int64 ElapsedMs)
+    System.Int32 LayerIndex { get init }
+    System.Int32 StackCount { get init }
+    System.Int32 Tier { get init }
+    System.Int64 ElapsedMs { get init }
+    System.String Code { get init }
+    System.String Id { get init }
+    Vintagestory.API.Client.ICoreClientAPI Api { get init }
+    Vintagestory.API.Common.Entities.Entity Host { get init }
 sealed class Aura.HitPreview : System.Object
     HitPreview(System.Double Chance, System.Int64 CooldownMs, System.Int32? RemainingCharges, System.Int64 CooldownRemainingMs)
     System.Double Chance { get init }
     System.Int32? RemainingCharges { get init }
     System.Int64 CooldownMs { get init }
     System.Int64 CooldownRemainingMs { get init }
+interface Aura.IAuraBlockOperation : Aura.IAuraOperation
+    System.Double Evaluate(Aura.BlockEffectContext context, System.Double value)
+    System.Void Activate(Aura.BlockEffectContext context)
+    System.Void Deactivate(Aura.BlockEffectContext context)
+interface Aura.IAuraBlockPresentation : Aura.IAuraPresentation
+    System.Void Update(Aura.BlockPresentationContext context)
+    abstract System.Void Activate(Aura.BlockPresentationContext context)
+    abstract System.Void Deactivate(Aura.BlockPresentationContext context)
+interface Aura.IAuraCombatReaction : Aura.IAuraOperation
+    abstract System.Void React(Vintagestory.API.Common.Entities.Entity target, System.Single magnitudeFactor, Aura.AuraCombatContext combat)
+interface Aura.IAuraEntityPresentation : Aura.IAuraPresentation
+    System.Void Update(Aura.EntityPresentationContext context)
+    abstract System.Void Activate(Aura.EntityPresentationContext context)
+    abstract System.Void Deactivate(Aura.EntityPresentationContext context)
+interface Aura.IAuraItemOperation : Aura.IAuraOperation
+    System.Double Evaluate(Aura.ItemEffectContext context, System.Double value)
+    System.Void Activate(Aura.ItemEffectContext context)
+    System.Void Deactivate(Aura.ItemEffectContext context)
 interface Aura.IAuraOperation
     System.Void Activate(Aura.EffectContext context)
     System.Void Deactivate(Aura.EffectContext context)
     System.Void Pulse(Aura.EffectContext context)
     abstract System.Void Configure(Newtonsoft.Json.Linq.JObject settings, System.Boolean periodic)
+interface Aura.IAuraPresentation
+    abstract System.Void Configure(Newtonsoft.Json.Linq.JObject settings)
 interface Aura.IInstantOperation : Aura.IAuraOperation
     abstract System.Boolean CanApply(Vintagestory.API.Common.Entities.Entity host)
     abstract System.Void ApplyOnce(Vintagestory.API.Common.Entities.Entity host, System.Single magnitudeFactor)
@@ -269,6 +341,12 @@ sealed class Aura.ItemApplicationPreview : System.Object
     System.Boolean CanApply { get init }
     System.String[] Replaced { get init }
     System.String[] Suppressed { get init }
+struct Aura.ItemEffectContext : System.ValueType
+    ItemEffectContext(Vintagestory.API.Common.ItemStack Host, System.String Id, System.String Code, System.Int32 OperationIndex)
+    System.Int32 OperationIndex { get init }
+    System.String Code { get init }
+    System.String Id { get init }
+    Vintagestory.API.Common.ItemStack Host { get init }
 sealed class Aura.OperationCapability : System.Object
     Aura.OperationState State { get init }
     OperationCapability(System.String Code, Aura.OperationState State, System.String? Reason = null, System.String? ClientIntegration = null)
@@ -297,6 +375,9 @@ enum Aura.OperationState : System.Enum
     Aura.OperationState NotRegistered = 0
     Aura.OperationState PartiallyAvailable = 5
     Aura.OperationState Unavailable = 3
+enum Aura.PresentationHost : System.Enum
+    Aura.PresentationHost Block = 1
+    Aura.PresentationHost Entity = 0
 struct Aura.StackValues : System.ValueType
     Aura.StackValues Merge(Aura.StackValues source, System.Int32 destinationCount, System.Int32 movedCount, System.Int64 nowMs)
     StackValues(System.Double Value, System.Int64? ExpiresAtMs, System.Double? Charges)

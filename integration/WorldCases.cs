@@ -162,6 +162,32 @@ public partial class Scenarios
             Aura.RemoveBySource(host,Source);
             Aura.RemoveBySource(host,"integration:flat");
             await ArmorHit(host,tier=>Hit(EnumDamageType.PiercingAttack,6,arrow,tier));
+            using var example=new StreamReader(typeof(Scenarios).Assembly.GetManifestResourceStream("last-chance.json")!);
+            var protection=Aura.ApplyDirect(host,EffectSpec.Parse(example.ReadToEnd()),Source);
+            Assert.True(protection.Success && protection.Suppressed);
+            Hit(EnumDamageType.Poison,Hp()+10);
+            Assert.True(host.Alive);
+            Close(1,Hp());
+            Assert.Null(Aura.GetEffect(host,protection.InstanceId!));
+            using var charm=new StreamReader(typeof(Scenarios).Assembly.GetManifestResourceStream("last-chance-charm.json")!);
+            var slot=Bar(a,7);
+            var original=slot.Itemstack;
+            try
+            {
+                var stack=Item("stick",2);
+                Aura.Storage(stack).Add("charm",EffectSpec.Parse(charm.ReadToEnd()));
+                Put(slot,stack);
+                Hit(EnumDamageType.Poison,Hp()+10);
+                Assert.True(host.Alive);
+                Close(1,Hp());
+                Assert.Same(stack,slot.Itemstack);
+                Assert.Equal(1,stack.StackSize);
+                Hit(EnumDamageType.Poison,Hp()+10);
+                Assert.True(host.Alive);
+                Close(1,Hp());
+                Assert.True(slot.Empty);
+            }
+            finally { Put(slot,original); }
         }
         finally
         {

@@ -1,0 +1,17 @@
+{
+  "code": "example:cornered",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "conditions": [
+    { "source": "effectTagCount", "key": "debuff", "min": 1 },
+    { "source": "effectCount", "key": "example:exhausted", "min": 1, "negate": true }
+  ],
+  "operations": [
+    {
+      "type": "aura:modifyStat",
+      "stat": "damageDealt",
+      "value": 0.15,
+      "scaling": { "source": "effectTagCount", "key": "debuff", "zeroEffectAt": 0, "fullEffectAt": 3 }
+    }
+  ]
+}

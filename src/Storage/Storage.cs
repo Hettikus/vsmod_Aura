@@ -10,7 +10,10 @@ namespace Aura;
 public sealed record StoredEffect(string Id, EffectSpec Spec, bool Enabled = true,
     double? Charges = null, long? ExpiresAtMs = null, double? RemainingWear = null);
 
-internal sealed record StorageLink(ITreeAttribute Owner, string Id, long? End, ItemStack? Stack = null, Action? Dirty = null, bool Wearer = false, int Child = 0, long Application = 0, bool Worn = false);
+internal sealed record StorageLink(ITreeAttribute Owner, string Id, long? End, ItemStack? Stack = null, Action? Dirty = null, bool Wearer = false, int Child = 0, long Application = 0, bool Worn = false)
+{
+    internal int Quantity { get; } = Stack?.StackSize ?? 0;
+}
 
 /// Add the AuraStorage behavior to a block entity to persist passive doses and placed block effects.
 public sealed partial class AuraStorageBehavior(BlockEntity entity) : BlockEntityBehavior(entity)
@@ -26,6 +29,7 @@ public sealed partial class AuraStorageBehavior(BlockEntity entity) : BlockEntit
     }
     public override void FromTreeAttributes(ITreeAttribute tree, IWorldAccessor worldAccessForResolve)
     {
+        if (Current != null) NextEnd = long.MinValue;
         Attributes = tree.GetTreeAttribute("auraStorage") ?? new TreeAttribute();
         synced = tree[LightKey] is IntArrayAttribute { value: {} values } && values.Length % 6 == 0
             ? values.Chunk(6).Select(a => new BlockLamp(a[0],a[1],a[2],(byte)a[3],(byte)a[4],(byte)a[5])).ToArray() : [];
@@ -39,6 +43,7 @@ public sealed partial class EffectStorage
 {
     internal const string Key = "aura:stored";
     private readonly ItemStack? stack;
+    private readonly AuraStorageBehavior? block;
     private readonly Effects runtime;
     private readonly ITreeAttribute owner;
     private readonly EffectOrigin origin;
@@ -47,10 +52,11 @@ public sealed partial class EffectStorage
     private readonly HashSet<string> tags;
 
     internal EffectStorage(Effects runtime, ITreeAttribute owner, EffectOrigin origin,
-        Action dirty, Action<Entity> ready, IEnumerable<string>? hostTags, ItemStack? stack = null)
+        Action dirty, Action<Entity> ready, IEnumerable<string>? hostTags, ItemStack? stack = null, AuraStorageBehavior? block = null)
     {
         this.runtime = runtime;
         this.stack = stack;
+        this.block = block;
         this.owner = owner;
         this.origin = origin;
         this.dirty = dirty;
@@ -95,6 +101,7 @@ public sealed partial class EffectStorage
 
     private EffectApplicationResult Write(StoredEffect entry, bool details, bool throwing)
     {
+        GuardMutation();
         EffectApplicationResult Invalid(ApplicationFailure reason, string message) =>
             throwing ? throw new ArgumentException(message) : Reject(reason);
         if (runtime.Disabled)
@@ -108,7 +115,7 @@ public sealed partial class EffectStorage
         if (Excluded(def)) return Invalid(ApplicationFailure.HostExcluded, "Excluded storage host or unfinished equipment");
         var existing = Get(entry.Id);
         if (def.IsBlock && origin.HostType != "block")
-            return Invalid(ApplicationFailure.InvalidHost, "Block visuals need a block entity");
+            return Invalid(ApplicationFailure.InvalidHost, "Block operations require a block entity");
         if ((def.IsItem || def.Wear != null || def.NeedsStack)
             && stack == null) return Invalid(ApplicationFailure.InvalidHost, "Item host required");
         if (def.StoredModifier && entry.Charges != null) return Invalid(ApplicationFailure.InvalidStorage, "Stored modifiers do not consume charges");
@@ -146,6 +153,12 @@ public sealed partial class EffectStorage
                 foreach (var (key, value) in prior)
                     if (key.StartsWith("hit", StringComparison.Ordinal)) row[key] = value;
             row.SetBool(def.IsBlock ? "block" : "item", true);
+            if (def.IsBlock && def.Spec.Continuous.Any(l=>l.Visual is ProviderLayer))
+            {
+                var previous = existing is { Enabled:true } && existing.Spec.Code == def.Code
+                    ? rows.GetTreeAttribute(entry.Id)?.TryGetLong("presentationStart") : null;
+                row.SetLong("presentationStart",previous ?? runtime.Time);
+            }
             long order = rows.GetTreeAttribute(entry.Id)?.GetLong("order") ?? 0;
             if (application || order == 0) root.SetLong("sequence", order = checked(root.GetLong("sequence") + 1));
             row.SetLong("order", order);
@@ -153,11 +166,13 @@ public sealed partial class EffectStorage
         foreach (var old in displaced)
             if (old != entry.Id) rows.RemoveAttribute(old);
         rows[entry.Id] = row;
+        runtime.HostCatalog.Remember(row,def);
         ItemModifiers.Invalidate(rows);
         Cleanup(root, rows);
         foreach (var old in displaced)
             if (old != entry.Id) runtime.StorageChanged(owner, old, null, null);
         runtime.StorageChanged(owner, entry.Id, entry.Enabled ? def : null, entry.ExpiresAtMs);
+        if (stack != null) runtime.EvaluateItem(stack);
         runtime.GearChanged(stack);
         dirty();
         var outcome = application ? ApplicationOutcome.Applied :
@@ -200,6 +215,7 @@ public sealed partial class EffectStorage
 
     public bool Remove(string id)
     {
+        GuardMutation();
         var rows = Rows();
         if (rows?.HasAttribute(id) != true) return false;
         rows.RemoveAttribute(id);
@@ -207,6 +223,7 @@ public sealed partial class EffectStorage
         if (!rows.Any()) owner.RemoveAttribute(Key);
         else Cleanup(owner.GetTreeAttribute(Key)!, rows);
         runtime.StorageChanged(owner, id, null, null);
+        if (stack != null) runtime.EvaluateItem(stack);
         runtime.GearChanged(stack);
         dirty();
         return true;
@@ -221,6 +238,7 @@ public sealed partial class EffectStorage
     // One monotonic counter, shared by every coating on this stack.
     internal void RecordLoss(double loss)
     {
+        GuardMutation();
         if (Rows() is not {} rows || stack == null) return;
         var root = owner.GetTreeAttribute(Key)!;
         if (loss > 0 && double.IsFinite(loss) && rows.Any(p => ((ITreeAttribute)p.Value).HasAttribute("wearEnd")))

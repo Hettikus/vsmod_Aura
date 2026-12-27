@@ -26,9 +26,11 @@ After completing each step of an agreed checklist, update the checklist Markdown
 
 | Concern | Files |
 |---|---|
+| [Aura Designer](../designer/README.md) | Regenerate `designer/index.html` with `python3 -B designer/build.py` after changing version, editor, schema, examples or the reference tables. Run the offline browser test. The [Pages workflow](../.github/workflows/designer.yml) publishes only the standalone file. |
 | [Version 1 contracts](Contracts.md) | `contracts/`, `src/Runtime/SaveFormat.cs`, `tests/ContractTests.cs`, `tests/PublicApi.cs`, `tests/verify_schema.py` |
 | [Specification validation](Validation.md) | `src/Core/AuraValidationException.cs`, `schema/generate.py`, `tests/ValidationTests.cs`, `tests/verify_schema.py`. Regenerate the schema and check shared invalid fixtures when changing JSON contracts. |
 | [Placed block effects](VisualsandSound.md#placed-blocks) | `src/Blocks/`, `src/Storage/Storage.cs`, `tests/BlockEffectTests.cs` |
+| [Custom item and block operations](HostOperations.md) | `src/Storage/HostOperations.cs`, `examples/HostOperations.cs`, `tests/HostOperationTests.cs` and Atlas `C_HostOperations`. Keep server selection provider-aware and client projections free of provider callbacks. |
 | Self-contained input, validation, translation | `src/Core/EffectSpec.cs`, `src/Core/Definition.cs` |
 | [Harmony patch isolation](DEVELOPERS.md#harmony-patch-isolation) | Keep owner registrations in `src/Integration/GameHooks.cs` aligned with dependencies in `src/Integration/PatchGroups.cs`. Exercise failure and recovery in `tests/PatchIsolationTests.cs`. |
 | [Operation discovery](DEVELOPERS.md#operation-discovery) | `src/Core/Capabilities.cs`, `src/Core/Definition.cs`, `tests/CapabilityTests.cs`. Keep operation-wide gates aligned with server switches. |
@@ -36,6 +38,7 @@ After completing each step of an agreed checklist, update the checklist Markdown
 | [Application results](DEVELOPERS.md#application-results) and diagnostic fields | `src/Core/ApplicationResults.cs`, `src/Stacking/StackResolution.cs`, `src/Storage/Storage.cs` |
 | [Bulk removal](DEVELOPERS.md#bulk-removal) | `src/Core/EffectManagement.cs`, `src/Runtime/EffectRemoval.cs`, `src/Administration/Commands.cs`, `tests/RemovalTests.cs`. Keep administrative clear commands on the public removal path. |
 | Provider API, callbacks and effect queries | `src/Core/Applications.cs`, `src/Core/EffectManagement.cs`, `src/Runtime/EffectStatus.cs` |
+| [Combat observers and custom presentations](ProviderEvents.md) | `src/Reactions/CombatApi.cs`, `src/Presentation/ProviderPresentation.cs`, `src/Presentation/PresentationSessions.cs`, `tests/CombatApiTests.cs`, `tests/PresentationProviderTests.cs` and Atlas `C_ProviderEvents`. Verify handler cleanup on a graphical client. |
 | Startup, entity lifecycle and world clock | `src/Core/AuraSystem.cs`, `src/Runtime/WorldClock.cs` |
 | Player visibility and named parts | `src/Presentation/HiddenParts.cs`, `src/Integration/MapVisibility.cs`, `src/Presentation/PlayerVisibility.cs`, `tests/PlayerVisibilityTests.cs`, [registration](DEVELOPERS.md#registering-player-shape-parts) |
 | Item appearance, mesh cache and UV preservation | `src/Presentation/ItemAppearance.cs`, `tests/AppearanceTests.cs`, [sample](../examples/specs/gilded-spear.json) |
@@ -50,6 +53,7 @@ After completing each step of an agreed checklist, update the checklist Markdown
 | Stored attributes, block serialization, link bindings | `src/Storage/Storage.cs` |
 | Instant watched writes without rollback | `src/Gameplay/WatchedAttribute.cs`, `tests/WatchedAttributeTests.cs`, [sample](../examples/specs/protein-dose.json) |
 | [Event reactions](Reactions.md), nested actions, provider triggers, shared charges and cooldowns | `src/Reactions/`, `src/Gameplay/HitReactions.cs`, [tests](../tests/ReactionTests.cs) |
+| [Physical stack consumption](Reactions.md#using-items-as-charges) | `src/Storage/GearTimers.cs`, `src/Gameplay/HitReactions.cs`, [tests](../tests/HostConsumptionTests.cs). Check the original live slot before a roll. The final successful action must run even when the inventory event unlinks its owner. |
 | Incoming attack deflection, armor precedence, cooldown and charge persistence | [Hit reactions](../src/Gameplay/HitReactions.cs), [tests](../tests/HitTests.cs), [specification](EffectTypes.md#hit-deflection) |
 | Server landing damage | [Formula](../src/Movement/FallDamage.cs), [vanilla comparison](../tests/FallDamageTests.cs), [tables](EffectTypes.md#velocity-based-fall-damage) |
 | Terrain and mounted movement | [Physics hook](../src/Movement/GroundMovement.cs), [tests](../tests/GroundMovementTests.cs), [example](../examples/specs/trail-rider.json) |
@@ -67,6 +71,8 @@ After completing each step of an agreed checklist, update the checklist Markdown
 | Typed comparisons and static collectible inputs | `src/Scaling/AttributeComparison.cs`, `src/Scaling/NumericInput.cs`, `tests/AttributeTests.cs` |
 | Shared nested paths, ratios and parent notifications | `src/Scaling/NumericInput.cs`, `src/Scaling/Conditions.cs`, `src/Scaling/Scaling.cs`, `tests/NumericInputTests.cs` |
 | Health pulses, HP snapshots and numerical gates | `src/Gameplay/HealthOperations.cs`, `src/Scaling/Conditions.cs`, `src/Scaling/EnvironmentalPolling.cs`, `tests/ConditionTests.cs` |
+| [Movement conditions](EffectTypes.md#movement-conditions) | `src/Scaling/MovementConditions.cs`, `tests/MovementConditionTests.cs`, `integration/Network.cs`. Keep 100 ms movement samples independent of environmental checks. |
+| [Effect counts](EffectTypes.md#effect-counts) | `src/Scaling/EffectCounts.cs`, `tests/EffectCountTests.cs`, `integration/Scenarios.cs`. Count active peers by code or descriptive tag during stack resolution. Keep preview read-only. |
 | Capacity and replacement | `src/Stacking/StackResolution.cs`, `src/Stacking/Stacking.cs` |
 | Custom operation contracts and built-in registration | `src/Core/Operations.cs`, `src/Core/Definition.cs` |
 | Temporal stability, character selection, body temperature pulses, oxygen and freezing | `src/Gameplay/SurvivalOperations.cs`, `src/Gameplay/EnvironmentalProtection.cs`, `tests/SurvivalTests.cs` |

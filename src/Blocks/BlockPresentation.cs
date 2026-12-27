@@ -27,6 +27,7 @@ internal sealed partial class StatusHud
 
     internal void ForgetBlock(AuraStorageBehavior host)
     {
+        sessions.Forget(host.Blockentity,PresentationNow);
         visualBlocks.Remove(host);
         blockParticles.Remove(host);
     }
@@ -56,7 +57,10 @@ internal sealed partial class StatusHud
         {
             var rows = host.Attributes.GetTreeAttribute(EffectStorage.Key)?.GetTreeAttribute("effects");
             if (rows == null || !rows.Any(pair => rows.GetTreeAttribute(pair.Key)?.GetBool("block") == true))
+            {
                 visualBlocks.Remove(host);
+                sessions.Forget(host.Blockentity,PresentationNow);
+            }
             else
             {
                 visualBlocks.Add(host);
@@ -77,7 +81,23 @@ internal sealed partial class StatusHud
     private MeshData? PrepareBlock(AuraStorageBehavior host, BlockParticle[]? previous)
     {
         // The server removes expired rows and synchronizes the result, including suppressed layers.
-        var layers = BlockEffects.Select(host.Attributes,generation,0).SelectMany(d => d.Spec.Continuous).ToArray();
+        var selected = BlockEffects.Selected(host.Attributes,generation,0);
+        sessions.Sync(host.Blockentity,CustomLayers(),PresentationNow,nearby);
+        IEnumerable<PresentationSessions.Layer> CustomLayers()
+        {
+            var rows = host.Attributes.GetTreeAttribute(EffectStorage.Key)?.GetTreeAttribute("effects");
+            foreach (var entry in selected)
+            {
+                var active = entry.Def.Spec.Continuous;
+                for (int i=0;i<active.Length;i++)
+                    if (active[i].Visual is ProviderLayer layer)
+                    {
+                        long start = rows?.GetTreeAttribute(entry.Id)?.TryGetLong("presentationStart") ?? 0;
+                        yield return new(new(entry.Id,entry.Def.Code,i,start),layer,active[i].Json);
+                    }
+            }
+        }
+        var layers = selected.SelectMany(c=>c.Def.Spec.Continuous).Where(l=>l.Visual is not ProviderLayer).ToArray();
         var block = host.Block;
         if (layers.Length == 0 || block.Shape is not {Base:not null, Format:EnumShapeFormat.VintageStory} shape ||
             shape.Overlays is {Length:>0} || shape.Alternates is {Length:>0} || shape.Scale != 1 ||

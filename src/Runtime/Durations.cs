@@ -18,8 +18,11 @@ public sealed partial class EffectStorage
     public bool SetDuration(string id, long? remainingMs) => Edit(id, new(remainingMs));
     public bool SetExpiration(string id, long? expirationMs) => Edit(id, new(expirationMs, Absolute: true));
 
-    private bool Edit(string id, DurationEdit edit) =>
-        runtime.EditStored(new(owner, id, null, stack, dirty), edit, runtime.Time);
+    private bool Edit(string id, DurationEdit edit)
+    {
+        GuardMutation();
+        return runtime.EditStored(new(owner, id, null, stack, dirty), edit, runtime.Time);
+    }
 }
 
 internal readonly record struct DurationEdit(long? Value = null, bool Absolute = false, long? Add = null, double? Factor = null)
@@ -102,6 +105,7 @@ internal sealed partial class Effects
 
     internal bool EditStored(StorageLink link, DurationEdit edit, long now)
     {
+        GuardHostWrite(link.Stack);
         if (Disabled || link.Owner.GetTreeAttribute(EffectStorage.Key) is not {} root ||
             root.GetLong("generation") != Generation || root.GetTreeAttribute("effects") is not {} rows ||
             rows.GetTreeAttribute(link.Id) is not {} row) return false;
@@ -120,6 +124,7 @@ internal sealed partial class Effects
         ItemModifiers.Invalidate(rows);
         if (links.TryGetValue(link.Owner, out var set))
             UpdateTimers(set.Where(e => e.Link?.Id == link.Id).ToArray(), end, anchor, now);
+        if (link.Stack != null) EvaluateItem(link.Stack);
         GearChanged(link.Stack);
         link.Dirty?.Invoke();
         return true;

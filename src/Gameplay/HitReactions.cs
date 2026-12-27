@@ -16,13 +16,20 @@ internal sealed class Deflect : IAuraOperation
 }
 
 internal sealed record HitRule(string Attack, float Chance, Period? Cooldown, int? Charges, int Priority,
-    float Minimum, float Maximum, List<EnumDamageType>? Types, EntityFilter? Participant=null)
+    float Minimum, float Maximum, List<EnumDamageType>? Types, EntityFilter? Participant=null, bool ConsumeHost=false)
 {
-    internal static HitRule Read(JToken trigger, JToken? charges, bool reaction = false)
+    internal static HitRule Read(JToken trigger, JToken? charges, bool reaction = false, bool wearer = false)
     {
         if (trigger is not JObject obj || !reaction && obj.Properties().Any(p => p.Name is not
-            ("type" or "attackType" or "chance" or "cooldown" or "priority" or "minimumDamage" or "maximumDamage" or "damageTypes") && !EntityFilter.IsField(p.Name)))
+            ("type" or "attackType" or "chance" or "cooldown" or "priority" or "minimumDamage" or "maximumDamage" or "damageTypes" or "consumeHost") && !EntityFilter.IsField(p.Name)))
             throw AuraValidationException.At(trigger,"Supported onHitReceived fields");
+        if (obj["consumeHost"] is { Type: not JTokenType.Boolean })
+            throw AuraValidationException.ForField(obj,"consumeHost","A boolean");
+        bool consume = (bool?)obj["consumeHost"] ?? false;
+        if (consume && (!wearer || (string?)obj["type"] is "onApply" or "onExpire" or "onRemove" or "onDeplete" or "onCleanse"))
+            throw AuraValidationException.ForField(obj,"consumeHost","A live item reaction inside wearerEffects");
+        if (consume && charges != null)
+            throw AuraValidationException.At(charges,"Omit charges when the item stack supplies the uses");
         string attack = (string?)obj["attackType"] ?? "any";
         float Number(string key, float fallback) => obj[key] is {} token ? Definition.Number(token) : fallback;
         float min = Number("minimumDamage", 0), max = Number("maximumDamage", float.MaxValue), chance = Number("chance", 1);
@@ -37,7 +44,7 @@ internal sealed record HitRule(string Attack, float Chance, Period? Cooldown, in
         var types = obj["damageTypes"] is JArray names ? DamageModifier.ParseTypes(names) : null;
         if (types?.Contains(EnumDamageType.Heal) == true) throw new ArgumentException("Healing is not an attack");
         return new(attack, chance, obj["cooldown"] is {} cd ? Definition.ReadPeriod(cd) : null,
-            (int?)charges, (int?)obj["priority"] ?? 0, min, max, types, EntityFilter.Read(obj));
+            (int?)charges, (int?)obj["priority"] ?? 0, min, max, types, EntityFilter.Read(obj),consume);
     }
 
     internal bool Matches(bool projectile, float damage, EnumDamageType type) =>
@@ -230,6 +237,16 @@ internal sealed partial class Effects
         return true;
     }
 
+    private ItemSlot? ConsumptionSlot(Effect e)
+    {
+        if (e.Link is not { Wearer:true, Stack:{} stack } link ||
+            !ReferenceEquals(link.Owner,stack.Attributes) || !worn.TryGetValue(stack,out var owner) ||
+            link.Owner.GetTreeAttribute(EffectStorage.Key)?.GetLong("generation") != Generation ||
+            HitBudget.ItemRow(link) is not {} row || row.GetLong("order") != link.Application ||
+            !row.GetBool("enabled")) return null;
+        return owner.Gear.ConsumableSlot(owner.Index,e,stack);
+    }
+
     internal bool Attempt(Effect e, Reaction? reaction = null, bool transition = false)
     {
         long now = Time;
@@ -238,11 +255,27 @@ internal sealed partial class Effects
         int index = reaction == null ? 0 : reaction.Index + (e.Definition.Hit == null ? 0 : 1);
         var slot = budget.At(index);
         if (slot.Until > now) return false;
-        float chance = e.Definition.Rule(index).Chance;
+        var rule = e.Definition.Rule(index);
+        var link = e.Link;
+        var source = rule.ConsumeHost ? ConsumptionSlot(e) : null;
+        if (rule.ConsumeHost && source == null) return false;
+        float chance = rule.Chance;
         bool success = chance >= 1 || (chance > 0 && Random.Shared.NextDouble() < chance);
+        // Reserve payment before running any actions. Taking the last item can
+        // synchronously detach every effect on the stack, including this one.
+        if (success && source != null && source.TakeOut(1) is not { StackSize:1 }) return false;
         if (e.ChargesLeft != null) budget.Spent++;
         slot.Until = now + Math.Min(long.MaxValue - now, slot.Interval);
-        var link = e.Link;
+        if (success && source != null)
+        {
+            if (slot.Interval > 0 && ReferenceEquals(source.Itemstack,link!.Stack) &&
+                HitBudget.ItemRow(link) is {} parent && parent.GetLong("order") == link.Application)
+                budget.Write(parent.GetOrAddTreeAttribute(HitBudget.ChildKey(link.Child)));
+            source.MarkDirty();
+            if (!ReferenceEquals(source.Itemstack,link!.Stack)) GearChanged(link.Stack);
+            notify(new(e.Host,"triggered",e.Snapshot(now)));
+            return true;
+        }
         bool changed = e.ChargesLeft != null || slot.Interval > 0;
         var row = changed ? HitBudget.ItemRow(link) : null;
         if (row != null) budget.Write(row.GetOrAddTreeAttribute(HitBudget.ChildKey(link!.Child)));

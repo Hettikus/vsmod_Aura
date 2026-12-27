@@ -4,7 +4,7 @@
 
 For example, a shrine can store three healing charges. Your interaction handler chooses the player and calls `Apply`. Alternatively, a workstation can supply a bonus through `Link` while a player uses it. Your mod calls `Unlink` when the player stops.
 
-For effects on the block itself, see [placed block visuals and light](VisualsandSound.md#placed-blocks). Use `"target": "block"` and supply the entry through the server API or the optional `properties.onPlaced` dictionary. Each key is a storage ID. Placement runs once, so reloading a chunk keeps the original timer. Adding an empty behavior creates no entries.
+For effects on the block itself, see [custom block operations](HostOperations.md#block-example) and [placed block visuals and light](VisualsandSound.md#placed-blocks). Use `"target": "block"` and supply the entry through the server API or the optional `properties.onPlaced` dictionary. Each key is a storage ID. Placement runs once, so reloading a chunk keeps the original timer. Adding an empty behavior creates no entries.
 
 For automatic grants to nearby entities in a cuboid, full-height column or room, use [AuraEmitter](AreaEmitters.md).
 
@@ -146,6 +146,8 @@ if (storage.Get("example:reservoir") is { } entry)
 A block can store entity effects alongside its own light and presentation entries. Item modifiers, wear budgets and inputs that require an item stack need item storage instead. The [host storage reference](DEVELOPERS.md#host-storage) also covers item slots, stacks and entities.
 
 ## Effects on the block itself
+
+Use `IAuraBlockOperation` to implement a custom operation. For instance, call `aura.Storage(station).Evaluate("example:stationSpeed", baseRate)` when the workstation computes its production rate. Your provider owns the calculation and any catch-up logic for elapsed time. Aura supplies the selected operations and their loaded lifetime. See [the complete example and limitations](HostOperations.md#block-practices).
 
 `TryAdd` and `TrySet` activate block entries directly. Use `PreviewApplication`, `GetActiveEffects` and `GetSuppressedEffects` to inspect conflicts. Use the same stacking rules as item modifiers. A permanent entry displaced by a newer one can resume. Set `"overflow":"suppress"` on the incoming spec to preserve a displaced timed entry too. Its timer keeps running. These entries cannot carry charges or be applied or linked to an entity.
 

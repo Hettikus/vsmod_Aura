@@ -9,6 +9,7 @@ namespace Aura;
 internal sealed class NumericInput
 {
     internal string Source { get; }
+    internal CountKey? Counter { get; }
     internal bool FromStack => Source is "stackAttribute" or "collectibleAttribute" or "durability";
     internal bool Polled => Source is "external" or "altitude" or "light" or "sunlight" or "daylight" or "blockLight" or "maxLight" or "temperature" or "hourOfDay" or "month" or "dayOfYear";
     internal string[] WatchKeys { get; } = [];
@@ -40,6 +41,11 @@ internal sealed class NumericInput
     {
         Source = source;
         if (path == null) return;
+        if (source is "effectCount" or "effectTagCount")
+        {
+            Counter = new(path, source == "effectTagCount");
+            return;
+        }
         if (source == "stat")
         {
             if (string.IsNullOrWhiteSpace(path) || divisor != null && string.IsNullOrWhiteSpace(divisor))
@@ -83,6 +89,15 @@ internal sealed class NumericInput
     {
         if (obj["source"]?.Type != JTokenType.String) throw AuraValidationException.ForField(obj, "source", "Expected numeric source");
         string source = (string)obj["source"]!;
+        if (source is "effectCount" or "effectTagCount")
+        {
+            bool code = source == "effectCount";
+            if (obj["key"] is not JValue { Value: string name } || !Definition.ValidTag(name) || code && !name.Contains(':'))
+                throw AuraValidationException.ForField(obj, "key", code ? "A qualified domain:name effect code" : "An effect tag");
+            if (obj["relativeTo"] != null)
+                throw AuraValidationException.ForField(obj, "relativeTo", "Effect counts take one key");
+            return new(source, name);
+        }
         if (source is "stat" or "external" or "watchedAttribute" or "entityAttribute" or "stackAttribute" or "collectibleAttribute")
         {
             if (obj["key"]?.Type != JTokenType.String || obj["relativeTo"] is { Type: not JTokenType.String })

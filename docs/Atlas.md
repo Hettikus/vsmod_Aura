@@ -48,9 +48,89 @@ Checks mark the implemented scenarios. The results below distinguish server vers
 
 The suite invokes `/auratest start automatic` and checks all 11 provider cases as a group. It reads the same embedded presets as the provider. Keep [AuraTestProvider](AuraTestProvider.md) for individual retries and human observations.
 
+The [sneaking scenario](../integration/Network.cs) changes a connected player's server controls in place. It checks suppression while standing, private hunter vision packets on crouch, removal on standing and reuse of the original instance on a second crouch. It also checks that the observer receives no outline data. Use the [live command](DEVELOPERS.md#inline-testing) to verify client input and rendering.
+
 The [armor fixture](../integration/Armor.cs) uses chain armor items on 1.22.8. The 1.23.0-pre.5 test creates finished head, body and leg pieces through the game’s `ICombinedWearable.StoreBits` API. It gives each piece one occupied location with padding and chain. The test verifies that Aura rejects a coating on the loose chain before it coats the finished piece. Vanilla pre.5 fully blocks a tier-zero attack against protected slots. That hit costs armor wear and zero charges. The next attack uses tier one so some damage reaches deflection. This exercises the real wearer and damage hooks. Crafting interactions and rendering still need a client.
 
+The [effect count scenario](../integration/Scenarios.cs) gives two players independent marks. It checks the first player's walking speed with zero, one and two active stacks, then waits for the timed mark's stat contribution to be removed. It disables and restores the permanent mark and verifies that the dependent bonus keeps its instance ID.
+
+The [combat scenario](../integration/WorldCases.cs) loads the [Last chance example](../examples/specs/last-chance.json) directly. It deals ten more points of damage than the player's remaining HP and checks survival at 1 HP and removal of the spent effect.
+
+The [host operation scenario](../integration/Scenarios.cs) runs the [sample provider operations](../examples/HostOperations.cs) under the `auratestprovider` domain. It checks per-stack inputs, cloning and independent removal, then places a station and verifies that a timed rate multiplier returns to baseline. Use Aura RC.8 and AuraTestProvider 0.1.19 together for this scenario.
+
+The [provider event scenario](../integration/Network.cs) delivers lethal damage from a hacked bronze locust to a rooster. It verifies the owner's UID, capped HP loss, one global hit, the same scoped hit and one death. It then checks a private entity layer, a different public layer and a timed custom layer on a placed block. These tests exercise Aura's API. They do not load Prosequor Classes or award XP.
+
+The [presentation tests](../tests/PresentationProviderTests.cs) exercise handler lifetime, value changes, faults and range using a simulated client context. Atlas can check server packets and storage. Confirm actual rendering and audio in a graphics client.
+
 ## Results
+
+### RC.8
+
+The [1.0.0-rc.8 runtime](Release.md#release-candidate) and AuraTestProvider 0.1.19 passed all 51 server scenarios on Linux x64. All three runs used the same ZIP. The preview used the [Windows server package with Linux native libraries](#running-the-windows-pre5-server-on-linux-x64).
+
+| Server | Portable checks passed | Atlas scenarios passed |
+|---|---:|---:|
+| Stratum 1.22.8-stratum.1 | 2,112 | 17/17 |
+| Stock 1.22.8 | 2,112 | 17/17 |
+| 1.23.0-pre.5 | 2,120 | 17/17 |
+
+This includes all 11 automatic provider cases within the startup scenario, active effect counts, a consumable charm, movement conditions, custom host operations, combat attribution, presentation packets and restoration across restarts. Stratum logged a local metrics pipe permission warning. The pre.5 game assets again referenced the unresolved `claytile-fired-plainaged-grey` in `survival/itemtypes/meta/stackrandomizer.json`. Both servers completed their suites. The [live checklist](checklist1.0.md#step-10-live-verification) still covers graphical clients and native Windows runs.
+
+### Combat observers and provider presentations after RC.7
+
+On December 27, 2026 the following Linux x64 runs used the same Aura development archive (SHA-256 prefix `934cce4a2234`) and AuraTestProvider DLL (`af9f77f8fe40`). The pre.5 run used Windows server assemblies with stock 1.22.8 Linux native libraries. The two focused Atlas scenarios were `A_BootAndProviderAutomatic` and `C_ProviderEvents`.
+
+| Target | Functional checks passed | Focused Atlas scenarios passed |
+| --- | ---: | ---: |
+| Stratum 1.22.8-stratum.1 | 2,112 | 2/2 |
+| Stock 1.22.8 | 2,112 | 2/2 |
+| 1.23.0-pre.5 | 2,120 | 2/2 |
+
+During an earlier run alongside compilation, the stock server reported the automatic 300 ms speed bonus still active at the expiry check. The new event scenario passed during that run. A separate rerun on the final build passed both scenarios without changing the expiry test or scheduler. The cause of the earlier failure is unconfirmed.
+
+### Custom item and block operations after RC.7
+
+On December 27, 2026 both focused scenarios passed on all three Linux x64 runs. The same development builds of Aura and AuraTestProvider were staged for every run. Their SHA-256 prefixes are `362a59fe1c04` and `235f56a50ad8`, respectively. The pre.5 run used Windows server assemblies with the stock 1.22.8 Linux native libraries.
+
+| Target | Functional checks passed | Atlas boot and host operations |
+| --- | ---: | ---: |
+| Stratum 1.22.8-stratum.1 | 2,080 | 2/2 |
+| Stock 1.22.8 | 2,080 | 2/2 |
+| 1.23.0-pre.5 | 2,088 | 2/2 |
+
+The [functional tests](../tests/HostOperationTests.cs) also cover callback ordering, item suppression and wear, a missing provider, block serialization, unloading and reactivation. The Atlas runs exercised the two scenarios above. Client rendering was outside these runs.
+
+### Item consumption after RC.7
+
+On December 27, 2026 the development ZIP with SHA-256 beginning `1b75e64f6de6` passed both focused Atlas scenarios on Stratum 1.22.8-stratum.1, stock 1.22.8 and 1.23.0-pre.5 on Linux x64. These runs covered provider startup and combat. They used AuraTestProvider 0.1.18.
+
+The combat scenario attaches the [Last chance charm](../examples/specs/last-chance-charm.json) to a stack of two sticks in a real hotbar slot. Two consecutive overkill hits leave the player alive at 1 HP each time. The first hit leaves the original stack with one item. The second empties the slot. The [functional tests](../tests/HostConsumptionTests.cs) also cover unsuccessful rolls, cooldowns across re-equipping, slot replacement, equipped and held deflection, tooltip and HUD quantities, and removal of sibling grants.
+
+### Effect counts and Last chance after RC.7
+
+On December 27, 2026 the Linux x64 runs used AuraTestProvider 0.1.18 and the same development ZIP on all three servers. Its SHA-256 begins with `2df3afcfc2ee`. The development ZIP retains RC.7 metadata and includes the movement changes below.
+
+| Target | Functional checks passed | Atlas scenarios passed |
+| --- | ---: | ---: |
+| Stratum 1.22.8-stratum.1 | 2,033 | 15/15 |
+| Stock 1.22.8 | 2,033 | 15/15 |
+| 1.23.0-pre.5 | 2,041 | 15/15 |
+
+The [effect count](EffectTypes.md#effect-counts) scenario and [one-charge death prevention](Reactions.md#preventing-death-from-damage) example passed on all three servers. Stack queries exclude elapsed deadlines before the scheduled callback removes the corresponding bonus. To check a stat after natural expiry, wait for that callback's observable result. The combat test embeds the JSON in the test assembly because Atlas can set the base directory to the game installation.
+
+The Stratum metrics pipe warning and the pre.5 vanilla clay tile error appeared again. These tests cover server logic. They do not exercise live client rendering.
+
+### Movement conditions after RC.7
+
+The development build adds the sneaking test to the shared multiplayer world. On December 27, 2026 the functional runner and Atlas used the same Aura DLL on Linux x64. The packaged IMM help text was updated separately. Atlas used AuraTestProvider 0.1.18.
+
+| Target | Functional checks passed | Atlas scenarios passed |
+| --- | ---: | ---: |
+| Stratum 1.22.8-stratum.1 | 1,998 | 14/14 |
+| Stock 1.22.8 | 1,998 | 14/14 |
+| 1.23.0-pre.5 | 2,006 | 14/14 |
+
+All 42 scenarios passed. The same Stratum metrics pipe warning and pre.5 vanilla clay tile error observed during RC.7 testing appeared again. Live client input and rendering remain unverified.
 
 ### RC.7
 
@@ -93,6 +173,8 @@ The pre.5 server logged an unresolved `claytile-fired-plainaged-grey` item from 
 | Scenarios | Setup and assertions |
 | --- | --- |
 | [A and B](../integration/Scenarios.cs) | Join two players, run the automatic group through player chat and test gear transfer and hand changes. |
+| [C host operations](../integration/Scenarios.cs) | Query custom values on two independent stacks and a placed workstation with a timed modifier. |
+| [C provider events](../integration/Network.cs) | Check hacked locust damage and death attribution, scoped callbacks, presentation audience separation and expiry on a station. |
 | [C](../integration/Network.cs) | Compare the actual private and nearby packets, verify a cleared snapshot on removal and check vanilla map tracking from both players' perspectives. |
 | [D to G](../integration/WorldCases.cs) | Run area, room, filtered kill, damage, disconnect and death scenarios. Verify that time advances for the server while the offline player's timer pauses. |
 | [H to J](../integration/Persistence.cs) | Place a chest and a storage block. Disconnect both players before each restart. Check the original save after each restart, including cleanup of old storage records on first access. |

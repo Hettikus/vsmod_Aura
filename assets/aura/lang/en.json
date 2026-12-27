@@ -70,7 +70,7 @@
   "defer-external": "Defer external notifications",
   "defer-external-help": "Combine registered external property changes at the next two-second update. Turn off to process each notification immediately. Properties without notifications keep their regular polling interval.",
   "polling": "Enable polling effects",
-  "polling-help": "Enable area emitters and periodic external property, altitude, light, underwater, climate and calendar checks. Turning this off withdraws area grants and disables these checks and external and altitude scaling. Other timers continue.",
+  "polling-help": "Enable area emitters and periodic movement, external property, altitude, light, underwater, climate and calendar checks. Turning this off withdraws area grants and disables these checks and external and altitude scaling. Other timers continue.",
   "hud": "HUD and tooltips",
   "visuals": "Visuals and sound",
   "game-time": "Show timers in game time",

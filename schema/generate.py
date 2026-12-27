@@ -64,6 +64,8 @@ def inputs(fields, item=False, condition=False):
     variants = [obj(dict(source=enum("durability" if item else plain + (" "+environment if condition else "")),**fields),"source"),
                 obj(dict(source=enum("stackAttribute collectibleAttribute" if item else sources),**keyed,**fields),"source key")]
     if not item:
+        variants.append(obj(dict(source=const("effectCount"),key=code,**fields),"source key"))
+        variants.append(obj(dict(source=const("effectTagCount"),key=tag,**fields),"source key"))
         variants.append(obj(dict(source=const("stat"),key=text,relativeTo=text,**fields),"source key"))
         variants.append(obj(dict(source=const("external"),key=external,relativeTo=external,**fields),"source key"))
     return variants
@@ -77,6 +79,8 @@ for name, item in [("scaling",False),("itemScaling",True)]:
 D["condition"] = dict(oneOf=[
     *[dict(rule,anyOf=either("min","max")) for rule in inputs(dict(min=number(),max=number(),negate=boolean),condition=True)],
     obj(dict(source=const("underwater"),value=boolean,liquids=dict(oneOf=[text,arr(text)]),negate=boolean),"source value"),
+    obj(dict(source=const("movement"),key=enum("sneaking sprinting walking moving swimming climbing flying gliding falling onGround mounted sitting"),
+             value=boolean,negate=boolean),"source key value"),
     obj(dict(source=enum("trait characterClass"),key=dict(oneOf=[text,arr(text)]),value=boolean,negate=boolean),"source key value"),
     obj({"any":arr(ref("condition"))},"any"),obj({"all":arr(ref("condition"))},"all")])
 comparison = {"exists":boolean, "equals":{"type":["string","number","boolean"]},
@@ -100,12 +104,13 @@ spawnGroups=arr(enum("hostile neutral passive unknown"))
 entityFilters=dict(spawnGroups=spawnGroups,excludedSpawnGroups=spawnGroups,
     codes=patterns,excludedCodes=patterns,tags=tags,excludedTags=tags,
     minGeneration=integer(0),maxGeneration=integer(0))
+consumeHost = dict(boolean,default=False,description="Spend one item from the originating wearer stack after a successful roll. Omit charges.")
 D["trigger"] = dict(oneOf=[
     obj(dict(type=enum("onApply whileEnabled")),"type"),
     obj(dict(type=const("interval"),**period,missedExecution=enum("skip",default="skip")),"type value unit"),
     obj(dict(type=const("onHitReceived"),attackType=enum("any melee projectile",default="any"),
              chance=dict(unit,default=1),cooldown=ref("period"),priority=integer(),minimumDamage=number(0),
-             maximumDamage=number(0),damageTypes=attacks,**entityFilters),"type")])
+             maximumDamage=number(0),damageTypes=attacks,consumeHost=consumeHost,**entityFilters),"type")])
 D["activation"] = dict(oneOf=[
     obj(dict(location=enum("equipped hotbar backpack inventory")),"location"),
     obj(dict(location=const("held"),hand=enum("main off either both",default="either"),
@@ -208,6 +213,15 @@ face = enum("up down east west north south")
 D["itemAppearance"] = obj(dict(type=const("aura:itemAppearance"),anchor=anchor,texture=texture,glow=integer(0,255),
     faces=arr(face),priority=integer(),uvMode=enum("preserve",default="preserve")),"type",anyOf=either("texture","glow"))
 audience = dict(audience=enum("nearby self others",default="nearby"),rangeMultiplier=number(.01,10,default=1))
+def providerLayer(block):
+    return dict(type="object",required=["type"],properties={
+        "type":dict(code,pattern=r"^(?!aura:)[\w.-]+:[\w.-]+$"),
+        "audience":const("nearby") if block else audience["audience"],
+        "rangeMultiplier":number(.01,10),
+        "attachment":False, "$aura":False},
+        description="Custom whileActive layer. Host and provider settings are validated at registration and use.")
+D["entityPresentation"] = providerLayer(False)
+D["blockPresentation"] = providerLayer(True)
 D["animationCue"] = obj(dict(frame=integer(0),sound=dict(oneOf=[sound,arr(sound)]),volume=span(unit),
     pitch=span(number(.1,4)),position=enum("head body center feet"),rangeMultiplier=number(.01,10)),"sound")
 animation = dict(type=const("aura:animation"),animation=anchor,speed=number(.1,4,default=1),
@@ -278,6 +292,7 @@ for active in [False, True]:
                         dict(properties=dict(distribution=enum("surface face")),required=["distribution"])),
                    when(dict(properties=dict(speed=number(exclusiveMinimum=0)),required=["speed"]),has("velocitySpace","normal"))])
         layers.append(ref("itemAppearance"))
+        layers.append(ref("entityPresentation"))
     D[prefix+"Layers"] = arr(dict(oneOf=layers),maxItems=8)
 D["presentation"] = obj(dict(onCast=ref("castLayers"),onTrigger=ref("castLayers"),whileActive=ref("activeLayers")),minProperties=1)
 
@@ -285,15 +300,15 @@ D["presentation"] = obj(dict(onCast=ref("castLayers"),onTrigger=ref("castLayers"
 # a nested effect without making applyEffect a standalone operation.
 combat = "onDamageReceived onDamageDealt onAttack onDeflect onBlock onDeath onKill"
 events = "onConditionMet onConditionLost onSuppress onResume"
-eventCommon = dict(chance=unit,priority=integer(),cooldown=ref("period"),allowTriggered=boolean)
+eventCommon = dict(chance=unit,priority=integer(),cooldown=ref("period"),allowTriggered=boolean,consumeHost=consumeHost)
 D["eventTrigger"] = dict(oneOf=[
     obj(dict(type=enum(combat),attackType=enum("any melee projectile"),minimumDamage=number(0),
              maximumDamage=number(0),damageTypes=attacks,**entityFilters,**eventCommon),"type"),
     obj(dict(type=dict(anyOf=[const("onHealReceived"),code]),**entityFilters,**eventCommon),"type"),
-    obj(dict(type=enum(events+" onApply"),**eventCommon),"type"),
-    obj(dict(type=enum("onExpire onCleanse onDeplete"),chance=unit,priority=integer(),allowTriggered=boolean),"type"),
+    obj(dict(type=enum(events+" onApply"),**eventCommon),"type",**when(has("type","onApply"),dict(properties=dict(consumeHost=const(False))))),
+    obj(dict(type=enum("onExpire onCleanse onDeplete"),chance=unit,priority=integer(),allowTriggered=boolean,consumeHost=const(False)),"type"),
     obj(dict(type=const("onRemove"),reasons=arr(enum("expired cleansed depleted replaced removed")),
-             chance=unit,priority=integer(),allowTriggered=boolean),"type reasons")])
+             chance=unit,priority=integer(),allowTriggered=boolean,consumeHost=const(False)),"type reasons")])
 actionTarget=enum("self host attacker victim killer other")
 D["eventValue"] = obj(dict(source=enum("event.damage event.healthLost event.rawDamage event.absorbedDamage event.healing event.remainingCharges event.value"),
     multiplier=dict(number(),**{"not":const(0)})),"source multiplier")
@@ -306,6 +321,8 @@ D["reaction"] = obj(dict(trigger=ref("eventTrigger"),operations=arr(ref("reactio
 event = dict(required=["trigger"],properties=dict(trigger=dict(allOf=[ref("eventTrigger"),{"not":has("type","onApply")}])) )
 D["trigger"]["oneOf"].append(dict(allOf=[ref("eventTrigger"),{"not":has("type","onApply")}]))
 itemOp = dict(properties=dict(type=enum("aura:modifyItemStat aura:silentArmor")),required=["type"])
+# Provider target interfaces are known at registration time in C# only.
+itemLike = dict(anyOf=[itemOp,ref("providerOperation")])
 hit = dict(properties=dict(trigger=has("type","onHitReceived")),required=["trigger"])
 instant = {"anyOf":[forbid("duration"),dict(properties=dict(duration=has("type","instant")))]}
 fields = dict(code=dict(code,description="Qualified effect identity, for example salchemy:strength."),
@@ -329,18 +346,18 @@ visualOnly=dict(required=["duration","presentation"],properties=dict(
     presentation=dict(required=["whileActive"],properties=dict(whileActive=dict(items={"not":dict(anyOf=[
         ref("activeItemParticles"),ref("itemAppearance")])})))))
 itemHost=dict(anyOf=[require("wearerEffects"),dict(required=["operations"],properties=dict(operations=dict(contains=itemOp)))])
-D["effect"] = obj(fields,"code",dependencies={"iconUV":["icon"],"activation":["wearerEffects"]},allOf=[
+D["effectBody"] = obj(fields,"code",dependencies={"iconUV":["icon"],"activation":["wearerEffects"]},allOf=[
     when(event,dict(required=["operations"],properties=dict(operations=arr(ref("reactionAction")))),dict(allOf=[
          dict(properties=dict(operations=arr(ref("operation"),0))),
          when(instant,allowOnly(instantOps),
               when(dict(required=["trigger"],properties=dict(trigger=has("type","interval"))),
                    allowOnly(intervalOps),allowOnly(lastingOps)))])),
     when(has("overflow","replaceWeakest"),require("comparisonValue")),
-    when(require("wearerEffects"),dict(properties=dict(operations=dict(items=itemOp),
+    when(require("wearerEffects"),dict(properties=dict(operations=dict(items=itemLike),
          duration={"not":has("type","instant")},trigger=has("type","whileEnabled")),**forbid("reactions")),
          dict(anyOf=[require("reactions"),visualOnly,dict(required=["operations"],properties=dict(operations=dict(minItems=1)))])),
     when(itemHost,dict(properties=dict(presentation=dict(properties=dict(
-         whileActive=dict(items={"not":ref("activeHighlightEntities")})))))),
+         whileActive=dict(items={"not":dict(anyOf=[ref("activeHighlightEntities"),ref("entityPresentation")])})))))),
     when(instant,dict(required=["operations"],properties=dict(operations=dict(maxItems=1),trigger=has("type","onApply"),
             stacking=obj(dict(sameEffect=const(0))),presentation=forbid("whileActive")),**forbid("overflow","wearerEffects","reactions")),
          dict(properties=dict(trigger={"not":has("type","onApply")}))),
@@ -348,8 +365,12 @@ D["effect"] = obj(fields,"code",dependencies={"iconUV":["icon"],"activation":["w
          dict(properties=dict(operations=dict(items={"not":has("type","aura:deflect")})))),
     when({"not":dict(anyOf=[event,hit,require("reactions")])},dict(properties=dict(presentation=forbid("onTrigger")),**forbid("charges"))),
     when(dict(required=["operations"],properties=dict(operations=dict(contains=itemOp))),
-         dict(properties=dict(operations=dict(items=itemOp),overflow=const("suppress"),presentation=forbid("onCast")),**forbid("reactions")))])
-D["wearerEffect"] = dict(allOf=[ref("effect"),forbid("wearerEffects","excludedHostTags"),
+         dict(properties=dict(operations=dict(items=itemLike),overflow=const("suppress"),presentation=forbid("onCast")),**forbid("reactions")))])
+spends = dict(required=["trigger"],properties=dict(trigger=has("consumeHost",True)))
+D["consumesHost"] = dict(anyOf=[spends, dict(required=["reactions"],properties=dict(reactions=dict(contains=spends)))])
+D["effect"] = dict(allOf=[ref("effectBody"),{"not":ref("consumesHost")}])
+D["wearerEffect"] = dict(allOf=[ref("effectBody"),forbid("wearerEffects","excludedHostTags"),
+    when(ref("consumesHost"),forbid("charges")),
     dict(properties=dict(duration=has("type","permanent"),operations=dict(items={"not":itemOp})),required=["duration"])])
 # Block-only shapes and illumination have no implicit player recipient.
 def withFields(original, **changes):
@@ -362,8 +383,8 @@ D["blockEffect"] = obj(dict(code=code,target=const("block"),tags=tags,excludedTa
     excludedHostTags=tags,stacking=fields["stacking"],overflow=const("suppress"),
     duration=dict(allOf=[ref("duration"),dict(properties=dict(type=enum("time permanent")))]),
     trigger=obj(dict(type=const("whileEnabled")),"type"),
-    operations=arr(ref("blockLight")),
-    presentation=obj(dict(whileActive=arr(dict(oneOf=[ref("blockAppearance"),ref("blockParticles")]),maxItems=8)),"whileActive")),
+    operations=arr(dict(anyOf=[ref("blockLight"),ref("providerOperation")])),
+    presentation=obj(dict(whileActive=arr(dict(oneOf=[ref("blockAppearance"),ref("blockParticles"),ref("blockPresentation")]),maxItems=8)),"whileActive")),
     "code target duration",anyOf=either("operations","presentation"))
 schema = {"$schema":"http://json-schema.org/draft-07/schema#", "title":"Aura effect",
           "description":"A complete effect specification for Aura providers.", "oneOf":[ref("effect"),ref("blockEffect")],"definitions":D}

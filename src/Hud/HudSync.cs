@@ -50,7 +50,7 @@ public sealed partial class AuraSystem
     public override void StartClientSide(ICoreClientAPI api)
     {
         propertyClient = new PropertyClient(api);
-        hud = new StatusHud(api);
+        hud = new StatusHud(api,catalog.Presentations);
         long offset = 0;
         gameHooks = new(null, () => offset + (hud?.Elapsed ?? 0), new(message => api.Logger.Error(message))) { Hud = hud, TooltipSettings = () => hud?.Config };
         visibilityClient = new PlayerVisibilityClient(api);

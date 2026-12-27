@@ -87,6 +87,90 @@ public partial class Scenarios : AtlasScenarioBase
     }
 
     [AtlasScenario]
+    public async Task C_HostOperations()
+    {
+        var tool = Item("stick",2);
+        tool.Attributes.SetInt("example:quality",3);
+        var onTool = Aura.Storage(tool);
+        onTool.Add("edge",EffectSpec.Parse("""
+            {"code":"integration:edge","duration":{"type":"permanent"},
+             "operations":[{"type":"auratestprovider:toolYield","bonus":2}]}
+            """));
+        Close(11,onTool.Evaluate("auratestprovider:toolYield",5));
+        var copy = tool.Clone();
+        copy.Attributes.SetInt("example:quality",1);
+        Close(7,Aura.Storage(copy).Evaluate("auratestprovider:toolYield",5));
+        Assert.True(onTool.Remove("edge"));
+        Close(5,onTool.Evaluate("auratestprovider:toolYield",5));
+        Close(7,Aura.Storage(copy).Evaluate("auratestprovider:toolYield",5));
+
+        var site = World.Spawn.AddCopy(5,1,3);
+        World.SetBlock("aurafixture:station",site);
+        try
+        {
+            await World.Ticks(4);
+            var station = Aura.Storage(World.Api.World.BlockAccessor.GetBlockEntity(site)!);
+            station.Add("boost",EffectSpec.Parse("""
+                {"code":"integration:boost","target":"block","duration":{"type":"time","value":2,"unit":"seconds"},
+                 "operations":[{"type":"auratestprovider:stationSpeed","factor":1.5}]}
+                """));
+            Close(15,station.Evaluate("auratestprovider:stationSpeed",10));
+            await World.Until(()=>!station.IsActive("boost"),180);
+            Close(10,station.Evaluate("auratestprovider:stationSpeed",10));
+        }
+        finally { World.SetBlock("game:air",site); }
+    }
+
+    [AtlasScenario]
+    public async Task C_EffectCountsFollowActiveStacks()
+    {
+        var host = a.Entity;
+        var bonus = EffectSpec.Parse("""
+            {"code":"integration:bonus","duration":{"type":"permanent"},
+             "conditions":[{"source":"effectCount","key":"integration:mark","min":1}],
+             "operations":[{"type":"aura:modifyStat","stat":"walkspeed","value":0.2,
+               "scaling":{"source":"effectTagCount","key":"integration:mark","fullEffectAt":2}}]}
+            """);
+        var mark = EffectSpec.Parse("""
+            {"code":"integration:mark","tags":["integration:mark"],"stacking":{"sameEffect":1},
+             "duration":{"type":"permanent"},"operations":[{"type":"aura:modifyStat","stat":"integration:marker","value":1}]}
+            """);
+        var brief = mark.ToJson();
+        brief["duration"] = JObject.Parse("{type:'time',unit:'seconds',value:1}");
+        float start = Speed(host);
+        const string first = "integration:first", second = "integration:second";
+        try
+        {
+            var applied = Aura.UpsertGrant(host,bonus,Source);
+            Assert.True(applied.Success && applied.Suppressed);
+            Assert.True(Aura.UpsertGrant(b.Entity,mark,first));
+            Close(start,Speed(host));
+            Assert.True(Aura.UpsertGrant(host,mark,first));
+            Close(start+.1,Speed(host));
+            Assert.True(Aura.ApplyDirect(host,new EffectSpec(brief),second));
+            Close(start+.2,Speed(host));
+            // Stack queries exclude elapsed deadlines even before the scheduler runs
+            // the removal callback. Wait for the marker contribution to be withdrawn.
+            await World.Until(() => host.Stats.GetBlended("integration:marker")==2,150);
+            Assert.Equal(1,Aura.GetStackCount(host,mark.Code));
+            Close(start+.1,Speed(host));
+            Assert.True(Aura.SetEnabled(host,first,false));
+            Close(start,Speed(host));
+            Assert.True(Aura.SetEnabled(host,first,true));
+            Assert.Equal(applied.InstanceId,Assert.Single(Aura.GetActiveEffects(host),e=>e.Code==bonus.Code).Id);
+            Close(start+.1,Speed(host));
+        }
+        finally
+        {
+            Aura.RemoveBySource(host,Source);
+            Aura.RemoveBySource(host,first);
+            Aura.RemoveBySource(host,second);
+            Aura.RemoveBySource(b.Entity,first);
+        }
+        Close(start,Speed(host));
+    }
+
+    [AtlasScenario]
     public async Task B_EquipmentAndTransfer()
     {
         var feet=Gear(a,EnumCharacterDressType.Foot);

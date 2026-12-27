@@ -8,14 +8,17 @@ namespace Aura;
 internal static class BlockEffects
 {
     internal static Definition[] Select(ITreeAttribute owner, long generation, long now)
+        => Selected(owner,generation,now).Select(c => c.Def).ToArray();
+
+    internal static ItemCandidate[] Selected(ITreeAttribute owner, long generation, long now, Catalog? registry = null)
     {
         if (owner.GetTreeAttribute(EffectStorage.Key) is not {} root || root.GetLong("generation") != generation ||
             root.GetTreeAttribute("effects") is not {} rows) return [];
-        var candidates = ItemModifiers.Candidates(root,rows,now,block:true);
+        var candidates = ItemModifiers.Candidates(root,rows,now,block:true,registry:registry);
         var selected = ItemModifiers.Select(candidates);
         // Selection prefers the newest grant. Render oldest first for equal-priority overlays.
         candidates.Reverse();
-        return candidates.Where(c => selected.Contains(c.Id)).Select(c => c.Def).ToArray();
+        return candidates.Where(c => selected.Contains(c.Id)).ToArray();
     }
 }
 
@@ -25,6 +28,9 @@ internal sealed partial class Effects
 
     internal void ForgetBlock(AuraStorageBehavior host)
     {
+        host.Current = null;
+        host.NextEnd = null;
+        if (catalog.HasHostProviders) Observe(host.Blockentity,[]);
         if (!loadedBlocks.Remove(host)) return;
         Schedule.Set(host.Expire,null);
         rearm();
@@ -63,8 +69,14 @@ internal sealed partial class Effects
             rearm();
         }
         else ForgetBlock(host);
-        var active = any ? BlockEffects.Select(host.Attributes,Generation,now) : [];
-        if (host.UpdateLight(active) || dirty) host.Blockentity.MarkDirty();
+        var active = any ? BlockEffects.Selected(host.Attributes,Generation,now,catalog) : [];
+        if (catalog.HasHostProviders && any)
+        {
+            host.Current = active;
+            host.NextEnd = due;
+            Observe(host.Blockentity,active);
+        }
+        if (host.UpdateLight(active.Select(c=>c.Def).ToArray()) || dirty) host.Blockentity.MarkDirty();
     }
 
     private void ClearBlockEffects(bool uninstall)
@@ -119,12 +131,16 @@ public sealed partial class AuraStorageBehavior
 {
     private AuraSystem? system;
     private bool pending, tracking;
+    internal bool Detached { get; private set; }
+    internal ItemCandidate[]? Current;
+    internal long? NextEnd;
     private BlockLamp[] synced = [];
     internal volatile MeshData? VisualMesh;
 
     public override void Initialize(ICoreAPI api, JsonObject properties)
     {
         base.Initialize(api,properties);
+        Detached = false;
         this.properties = properties;
         system = api.ModLoader.GetModSystem<AuraSystem>();
         RefreshVisuals();
@@ -162,7 +178,7 @@ public sealed partial class AuraStorageBehavior
     {
         if (system == null || pending) return;
         if (synced.Length==0 && Lamps.Length==0 && !Attributes.HasAttribute(EffectStorage.Key) &&
-            (Api.Side==EnumAppSide.Server || !tracking)) return;
+            Current == null && (Api.Side==EnumAppSide.Server || !tracking)) return;
         pending = true;
         Api.Event.EnqueueMainThreadTask(() =>
         {
@@ -206,6 +222,7 @@ public sealed partial class AuraStorageBehavior
 
     private void Stop(bool removed)
     {
+        Detached = true;
         system?.BlockGone(this);
         system = null;
         VisualMesh = null;

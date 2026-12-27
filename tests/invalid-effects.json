@@ -1,4 +1,14 @@
 {
+  "custom presentation on item": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:silentArmor"}],"presentation":{"whileActive":[{"type":"example:signal"}]}},
+  "custom presentation item attachment": {"code":"test:x","duration":{"type":"permanent"},"presentation":{"whileActive":[{"type":"example:signal","attachment":"item"}]}},
+  "private block presentation": {"code":"test:x","target":"block","duration":{"type":"permanent"},"presentation":{"whileActive":[{"type":"example:wardAnimation","audience":"self"}]}},
+  "custom presentation reserved key": {"code":"test:x","duration":{"type":"permanent"},"presentation":{"whileActive":[{"type":"example:signal","$aura":{}}]}},
+  "custom presentation range": {"code":"test:x","duration":{"type":"permanent"},"presentation":{"whileActive":[{"type":"example:signal","rangeMultiplier":-1}]}},
+  "host requires wearer": {"code":"test:x","duration":{"type":"permanent"},"trigger":{"type":"onKill","consumeHost":true},"operations":[{"type":"aura:modifyHealth","value":2}]},
+  "no standalone consuming listener": {"code":"test:x","duration":{"type":"permanent"},"reactions":[{"trigger":{"type":"onAttack","consumeHost":true},"operations":[{"type":"aura:modifyHealth","value":2}]}]},
+  "item charges conflict": {"code":"test:item","duration":{"type":"permanent"},"wearerEffects":[{"code":"test:ward","duration":{"type":"permanent"},"charges":2,"trigger":{"type":"onHitReceived","consumeHost":true},"operations":[{"type":"aura:deflect"}]}]},
+  "item charge type": {"code":"test:item","duration":{"type":"permanent"},"wearerEffects":[{"code":"test:ward","duration":{"type":"permanent"},"trigger":{"type":"onHitReceived","consumeHost":1},"operations":[{"type":"aura:deflect"}]}]},
+  "cannot consume detached host": {"code":"test:item","duration":{"type":"permanent"},"wearerEffects":[{"code":"test:ward","duration":{"type":"permanent"},"trigger":{"type":"onExpire","consumeHost":true},"operations":[{"type":"aura:modifyHealth","value":1}]}]},
   "unknown spawn group": {"code":"test:hunt","duration":{"type":"permanent"},"trigger":{"type":"onKill","spawnGroups":["enemy"]},"operations":[{"type":"aura:modifyHealth","value":2}]},
   "spawn groups empty": {"code":"test:hunt","duration":{"type":"permanent"},"presentation":{"whileActive":[{"type":"aura:highlightEntities","excludedSpawnGroups":[]}]}},
   "entity filters without participant": {"code":"test:hunt","duration":{"type":"permanent"},"trigger":{"type":"onExpire","tags":["animal"]},"operations":[{"type":"aura:modifyHealth","value":2}]},
@@ -108,5 +118,14 @@
   "obsolete hot item flags": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:heatResistantHands","allowHolding":true}]},
   "hold takes no parameters": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:heatResistHold","allowCrafting":true}]},
   "craft takes no parameters": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:heatResistCraft","allowHolding":false}]},
-  "health duration": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:modifyHealth","value":1}]}
+  "health duration": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "unknown movement key": {"code":"test:x","conditions":[{"source":"movement","key":"onGrounded","value":true}],"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "missing movement key": {"code":"test:x","conditions":[{"source":"movement","value":true}],"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "movement requires boolean": {"code":"test:x","conditions":[{"source":"movement","key":"sneaking","value":1}],"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "movement rejects ranges": {"code":"test:x","conditions":[{"source":"movement","key":"moving","value":true,"min":1}],"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "count requires qualified effect": {"code":"test:x","conditions":[{"source":"effectCount","key":"poison","min":1}],"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "tag count requires literal tag": {"code":"test:x","conditions":[{"source":"effectTagCount","key":"poison*","min":1}],"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "count missing key": {"code":"test:x","conditions":[{"source":"effectTagCount","min":0}],"operations":[{"type":"aura:modifyHealth","value":1}]},
+  "count scaling divisor": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:modifyStat","stat":"walkspeed","value":0.1,"scaling":{"source":"effectCount","key":"test:a","relativeTo":"test:b"}}]},
+  "no item count scaling": {"code":"test:x","duration":{"type":"permanent"},"operations":[{"type":"aura:modifyItemStat","stat":"attackPower","value":2,"scaling":{"source":"effectTagCount","key":"buff"}}]}
 }

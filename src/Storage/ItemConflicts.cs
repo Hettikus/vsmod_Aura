@@ -16,11 +16,12 @@ public sealed partial class EffectStorage
     {
         if (stack == null && origin.HostType != "block" || runtime.Disabled || owner.GetTreeAttribute(Key) is not {} root ||
             root.GetLong("generation") != runtime.Generation || root.GetTreeAttribute("effects") is not {} rows) return [];
-        return ItemModifiers.Candidates(root, rows, runtime.Time, includeUnavailable, origin.HostType == "block");
+        return ItemModifiers.Candidates(root, rows, runtime.Time, includeUnavailable, origin.HostType == "block", runtime.HostCatalog);
     }
 
     private StoredEffect[] Selected(bool active)
     {
+        if (stack != null) runtime.EvaluateItem(stack);
         var items = Candidates(!active);
         var chosen = ItemModifiers.Select(items.Where(i => i.Def.PatchFailure == null));
         return items.Where(i => chosen.Contains(i.Id) == active &&
@@ -71,6 +72,7 @@ public sealed partial class EffectStorage
         };
         return plan with { Prediction = new(result)
         {
+            IsComplete = def.HostOperations.Length == 0,
             BaseDurationMs = duration, EffectiveDurationMs = duration, StackCount = matching.Count(Contributes),
             StackLimit = (int)Math.Min(int.MaxValue, 1L + matching.Select(i => i.Def.Rules.Same.Bonus).DefaultIfEmpty().Max()),
             ResultingStackCount = matching.Count(i => !plan.Replaced.Contains(i.Id) && !plan.Suppressed.Contains(i.Id) && Contributes(i))

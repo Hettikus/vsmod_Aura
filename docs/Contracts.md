@@ -1,10 +1,10 @@
 # Aura v1 contracts
 
-Aura 0.5.76 established the provider API, effect JSON and save format baselines for 1.0. Aura 1.0.0-rc.7 keeps the version 1 contracts. The three contracts can evolve independently. Version 1 of the save format does not require adding a version to provider JSON.
+Aura 0.5.76 established the provider API, effect JSON and save format baselines for 1.0. Aura 1.0.0-rc.8 keeps the version 1 contracts. The three contracts can evolve independently. Version 1 of the save format does not require adding a version to provider JSON.
 
-## First public release
+## First stable release
 
-Aura 1.0 will be the first public release. Upgrades from private development worlds are outside its release scope. The 0.5.75 fixture provides sample data for automated save format checks.
+The public GitHub builds are release candidates. Aura 1.0.0 will be the first stable release. Upgrades from private development worlds are outside its release scope. The 0.5.75 fixture provides sample data for automated save format checks.
 
 For [live persistence tests](AuraTestProvider.md#3-persistence), use the same Aura build on the server and clients. Save and restart the test world, reconnect and verify timers, charges and provider grants.
 
@@ -25,6 +25,28 @@ Internal classes, Harmony hooks, HUD packets, localized display strings and comp
 Use the [effect schema](../schema/aura-effect.schema.json) and [validation guide](Validation.md). Preserve names, accepted values, units, defaults and operation order. The editor schema covers standalone specifications. Aura validates the same specifications at runtime, including provider-specific checks and combinations that depend on the target. [Area emitters](AreaEmitters.md) embed effects inside their block behavior. [HUD configuration](../examples/hud/aura-hud.json) is a separate document.
 
 A compatible addition is optional and leaves the behavior of existing input unchanged. A renamed field, different default, newly required field or reinterpretation of an existing value needs a breaking-change review. Set the minimum Aura dependency when using newly added functionality. Older libraries can reject unknown fields.
+
+### Combat and presentation APIs in RC.8
+
+[Global and participant combat observers](ProviderEvents.md) and `IAuraCombatReaction` are additive. The new presentation registry accepts qualified provider types in `presentation.whileActive` for entity or block hosts. The server validates the host kind. Provider handlers and rendering resources are client-local. Block entries can carry an optional simulation start time. Existing saves require no conversion.
+
+### Custom item and block operations in RC.8
+
+The [public host interfaces](HostOperations.md) add `IAuraItemOperation`, `IAuraBlockOperation`, two typed contexts and `EffectStorage.Evaluate(string type, double value)`. Existing entity operation signatures and provider registration stay unchanged. These APIs require an Aura build containing this addition.
+
+The schema now accepts namespaced operations in mixed item lists, on items with wearer effects and in block operation lists. The registry validates each host role. [Provider schema extensions](../schema/example.operations.json) constrain the same namespaced type in every permitted list. Saved specifications continue to use existing item and block rows, with no change to the save format.
+
+### Host consumption in RC.8
+
+The optional [`consumeHost`](Reactions.md#using-items-as-charges) trigger flag defaults to false. It applies to live wearer reactions and deflection. The item count supplies `RemainingCharges` for these effects. The cooldown uses the existing item budget. Public signatures and save formats remain unchanged.
+
+### Effect count inputs in RC.8
+
+The [effect count sources](EffectTypes.md#effect-counts) extend entity conditions and scaling with `effectCount` and `effectTagCount`. Counts are derived from active instances on the recipient. There is no new persisted state or public API signature. Providers using these sources require a build that supports them.
+
+### Movement conditions in RC.8
+
+The optional [movement source](EffectTypes.md#movement-conditions) extends the condition schema with twelve boolean states. Existing condition, trigger, save and public API contracts are unchanged. Providers using this source require a build containing the addition.
 
 ### Temporal stability drain in RC.7
 
@@ -105,7 +127,7 @@ Require Aura 0.5.77 or later. The old operation is no longer registered. Update 
 | World `aura:generation` and `aura:disabled` | Uninstall invalidation and administrative state. A format upgrade must preserve both. |
 | Entity `aura` | Versioned active rows, source identities, full specifications, tiers, timer phase, snapshots and reaction budgets. An unknown entity schema is skipped and rejects new applications. |
 | Item or entity `aura:stored` | Passive entries, enabled state, deadlines, charges, coating order, wear and wearer reaction budgets. The world format covers these trees without adding item attributes that would affect merging. |
-| Block entity `auraStorage` | The [storage behavior](AuraStorage.md) serializes its passive tree with the block. |
+| Block entity `auraStorage` | The [storage behavior](AuraStorage.md) serializes passive doses and block operations with the block. |
 
 Player offline time shifts personal deadlines once. Item and block deadlines continue on the world clock. Wear follows actual durability loss. Area membership is transient and rebuilt from loaded emitters. A saved provider grant waits for its owner to reconfirm it. Explicit uninstall remains destructive.
 

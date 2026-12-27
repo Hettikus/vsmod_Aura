@@ -14,6 +14,8 @@ internal sealed record Definition(EffectSpec Spec, string[] Tags, string[] Exclu
     internal HitRule Rule(int index) => Hit == null ? Reactions[index].Filter : index == 0 ? Hit : Reactions[index-1].Filter;
     internal int? Charges => RuleCount == 0 ? null : Rule(0).Charges;
     internal HitRule? Hit { get; init; }
+    internal HostOperation[] HostOperations { get; init; } = [];
+    internal bool ConsumesHost { get; init; }
     internal EffectSpec[] WearerEffects { get; init; } = [];
     internal IconRegion? IconUV { get; init; }
     internal ModifyStackLimit[] StackLimits { get; } = Operations.OfType<ModifyStackLimit>().ToArray();
@@ -26,9 +28,13 @@ internal sealed record Definition(EffectSpec Spec, string[] Tags, string[] Exclu
     internal bool HasActionSpeed { get; } = Operations.Any(o => o is ActionSpeed);
     internal bool SwitchableOnly { get; } = Operations.All(o => o is ModifyEntityProperty or ActionSpeed or MovementModifier { Kind: MovementKind.StepHeight or MovementKind.StepSpeed or MovementKind.ClimbSpeed } or WallClimbing);
     internal bool Environmental { get; init; }
+    internal MovementState MovementMask { get; init; }
     internal bool AltitudeCondition { get; init; }
     internal bool AltitudeScaling { get; } = Operations.Any(op => Scaling.Of(op)?.Source == "altitude");
     internal string[] StatKeys { get; init; } = [];
+    internal CountKey[] CountConditions { get; init; } = [];
+    internal CountKey[] CountScales { get; init; } = [];
+    internal bool UsesCounts => CountConditions.Length != 0 || CountScales.Length != 0;
     internal string[] StatOutputs { get; init; } = [];
     internal NumericInput[] StatScales { get; init; } = [];
     internal bool ScalesReady(StatSample? stats)
@@ -40,11 +46,12 @@ internal sealed record Definition(EffectSpec Spec, string[] Tags, string[] Exclu
     internal string[] ExternalConditions { get; init; } = [];
     internal string[] ExternalScaling { get; init; } = [];
     internal string[] ExternalKeys { get; init; } = [];
-    internal bool PollConditions => Environmental || AltitudeCondition || ExternalConditions.Length > 0;
+    internal bool PollConditions => MovementMask != 0 || Environmental || AltitudeCondition || ExternalConditions.Length > 0;
+    internal bool NeedsSlowPoll => Environmental || AltitudeCondition || AltitudeScaling || ExternalKeys.Length > 0;
     internal WearDuration? Wear { get; init; }
     internal static bool IsInstant(IAuraOperation op) => op is IInstantOperation or DropAggro or CleanseOperation or ModifyWatchedAttribute or Teleport;
     internal bool IsBlock => Spec.IsBlock;
-    internal bool IsItem => Operations.Length == 0 ? !IsBlock : Operations[0] is IItemOperation;
+    internal bool IsItem => Operations.Length == 0 ? !IsBlock : Operations[0] is IAuraItemOperation;
     internal bool StoredModifier => IsBlock || IsItem;
     internal string Code => Spec.Code;
 
@@ -139,8 +146,19 @@ internal sealed partial class Catalog
 
     internal void Register<T>(string code, Func<OperationState>? availability = null) where T : IAuraOperation, new()
     {
+        bool item = typeof(IAuraItemOperation).IsAssignableFrom(typeof(T));
+        bool block = typeof(IAuraBlockOperation).IsAssignableFrom(typeof(T));
+        bool combat = typeof(IAuraCombatReaction).IsAssignableFrom(typeof(T));
+        if (combat && (item || block || typeof(IInstantOperation).IsAssignableFrom(typeof(T))))
+            throw new ArgumentException("Combat reactions require a dedicated operation type");
+        bool provider = (item || block) && typeof(T) != typeof(ModifyItemStat) && typeof(T) != typeof(SilentArmor);
+        if (provider && (item && block || typeof(IInstantOperation).IsAssignableFrom(typeof(T)) ||
+            code.StartsWith("aura:", StringComparison.Ordinal)))
+            throw new ArgumentException("Use one lasting host interface and your own namespace");
         if (closed || !Regex.IsMatch(code, @"^[\w.-]+:[\w.-]+$") || !factories.TryAdd(code, () => new T()))
             throw new ArgumentException($"Invalid, duplicate or late registration {code}");
+        HasHostProviders |= provider;
+        HasCombatReactions |= combat;
         if (availability != null) availabilityChecks.Add(code, availability);
     }
 

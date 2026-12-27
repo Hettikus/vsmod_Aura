@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Aura · Effect Designer</title>
+<style>/*CSS*/</style>
+</head>
+<body>
+<header>
+  <div class="wrap toolbar">
+    <div class="brand"><canvas id="logo" width="32" height="32" aria-hidden="true"></canvas>Aura<span>Effect Designer</span></div>
+    <div class="actions">
+      <button id="new" class="quiet" data-icon="plus">New</button>
+      <button id="examples" class="quiet" data-icon="book">Examples</button>
+      <button id="import" data-icon="upload">Import</button>
+      <button id="export" class="primary" data-icon="download">Export JSON</button>
+    </div>
+  </div>
+</header>
+<main class="wrap">
+  <article>
+    <div id="banner">
+      <canvas id="landscape" width="420" height="68" aria-hidden="true"></canvas>
+      <button id="art" title="Icon settings" aria-label="Icon settings"><canvas id="glyph" width="20" height="20"></canvas></button>
+      <div class="caption"><h1 id="title"></h1><div id="summary"></div></div>
+    </div>
+    <nav id="tabs" aria-label="Effect sections"></nav>
+    <div id="form"></div>
+  </article>
+  <aside>
+    <div class="preview-head">
+      <h2><span data-icon="braces"></span>JSON preview</h2>
+      <div class="row tools">
+        <button id="undo" class="quiet" title="Undo" aria-label="Undo" data-icon="undo"></button>
+        <button id="redo" class="quiet" title="Redo" aria-label="Redo" data-icon="redo"></button>
+        <span class="divider"></span>
+        <button id="edit" class="quiet" data-icon="edit">Edit</button>
+        <button id="copy" data-icon="copy">Copy</button>
+      </div>
+    </div>
+    <pre id="preview" tabindex="0" aria-label="Generated JSON"></pre>
+    <div id="status" role="status"></div>
+  </aside>
+</main>
+<dialog id="dialog" aria-labelledby="modalTitle">
+  <div class="modal-head"><h2 id="modalTitle"></h2><button class="quiet" aria-label="Close dialog" data-icon="x" id="close"></button></div>
+  <div id="modalBody"></div>
+</dialog>
+<div id="toast" role="status" hidden></div>
+<noscript>This offline effect designer requires JavaScript.</noscript>
+<script type="text/plain" id="licenses">/*LICENSES*/</script>
+<script>/*AJV*/</script>
+<script>/*SCENE*/</script>
+<script>
+'use strict';
+const catalog = /*DATA*/;
+/*HELP*/
+/*EDITOR*/
+</script>
+</body>
+</html>

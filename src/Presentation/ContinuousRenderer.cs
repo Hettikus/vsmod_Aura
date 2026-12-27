@@ -11,6 +11,33 @@ namespace Aura;
 internal sealed partial class StatusHud
 {
     private readonly ToolMaps tools=new();
+    private readonly PresentationSessions sessions;
+    private long PresentationNow => worldOffset + clock;
+    private Entity? personalHost;
+    internal void NotifyPresentation(object host) => sessions.Notify(host,PresentationNow);
+    private void RefreshProviderEntities()
+    {
+        if (disposed || !config.EnableContinuousEffects || !worldRenderer.Ready || generation<0) return;
+        var local = capi.World.Player?.Entity;
+        if (local == null) return;
+        if (personalHost != null && personalHost != local) sessions.Forget(personalHost,PresentationNow);
+        personalHost = local;
+        SyncProviderEntity(local,personal);
+        foreach (var (host,layers) in publicLayers)
+            if (host != local) SyncProviderEntity(host,layers);
+    }
+
+    private void SyncProviderEntity(Entity host,ActiveLayer[] layers)
+    {
+        if (disposed || !config.EnableContinuousEffects || !worldRenderer.Ready || generation<0) return;
+        sessions.Sync(host,Providers(),PresentationNow,nearby);
+        IEnumerable<PresentationSessions.Layer> Providers()
+        {
+            foreach (var layer in layers)
+                if (layer.Visual is ProviderLayer { Identity:{} id } custom)
+                    yield return new(id,custom,layer.Json);
+        }
+    }
     private readonly Dictionary<Entity,Action> watchers=new();
     private readonly Dictionary<Entity,ActiveLayer[]> publicLayers=new();
     private ActiveLayer[] personal=[];
@@ -61,9 +88,13 @@ internal sealed partial class StatusHud
         void Read()
         {
             publicLayers.Remove(host);
-            if (host.WatchedAttributes.GetString(ActiveLayer.Key) is not string json || json=="[]") return;
-            try { publicLayers[host]=JArray.Parse(json).Select(ActiveLayer.ReadOne).ToArray(); }
-            catch (Exception ex) { capi.Logger.Warning("[Aura] Invalid public presentation: {0}",ex.Message); }
+            if (host.WatchedAttributes.GetString(ActiveLayer.Key) is string json && json!="[]")
+            {
+                try { publicLayers[host]=JArray.Parse(json).Select(ProviderLayer.Decode).ToArray(); }
+                catch (Exception ex) { capi.Logger.Warning("[Aura] Invalid public presentation: {0}",ex.Message); }
+            }
+            if (host != capi.World.Player?.Entity)
+                SyncProviderEntity(host,publicLayers.GetValueOrDefault(host) ?? []);
         }
         watchers.Add(host,Read);
         host.WatchedAttributes.RegisterModifiedListener(ActiveLayer.Key,Read);
@@ -72,6 +103,8 @@ internal sealed partial class StatusHud
 
     private void Forget(Entity host,EntityDespawnData reason)
     {
+        sessions.Forget(host,PresentationNow);
+        if (host==personalHost) { personalHost=null; personal=[]; }
         ClearAnimations(host);
         if (watchers.Remove(host,out var read)) host.WatchedAttributes.UnregisterListener(read);
         publicLayers.Remove(host);
@@ -82,16 +115,23 @@ internal sealed partial class StatusHud
         worldOffset=snapshot.WorldMs-clock;
         bool changedGeneration = generation != snapshot.Generation;
         generation=snapshot.Generation;
-        if (changedGeneration) RefreshBlocks();
         nearby=Math.Clamp(snapshot.NearbyRange,1,256);
-        try { personal=(snapshot.Active ?? []).Select(json=>ActiveLayer.ReadOne(JObject.Parse(json))).ToArray(); }
+        try { personal=(snapshot.Active ?? []).Select(json=>ProviderLayer.Decode(JObject.Parse(json))).ToArray(); }
         catch (Exception ex) { personal=[]; capi.Logger.Warning("[Aura] Invalid private presentation: {0}",ex.Message); }
+        if (changedGeneration || personalHost != capi.World.Player?.Entity)
+        {
+            RefreshProviderEntities();
+            if (changedGeneration) RefreshBlocks();
+        }
+        else if (personalHost != null) SyncProviderEntity(personalHost,personal);
         shaderTimeline.SetActive(personal,clock);
         highlights.SetActive(personal,clock,snapshot.SpawnGroups);
     }
 
     private void ClearActive()
     {
+        sessions.Clear(PresentationNow);
+        personalHost=null;
         ClearAnimations();
         foreach (var host in watchers.Keys.ToArray()) Forget(host,null!);
         foreach (var state in playing.Values) state.Stop();
@@ -140,6 +180,7 @@ internal sealed partial class StatusHud
 
     private void AddCandidate(Entity host,ActiveLayer layer,int index,Pose pose=default)
     {
+        if (layer.Visual is ProviderLayer) return;
         var local=capi.World.Player.Entity;
         if (host.Pos.Dimension!=local.Pos.Dimension) return;
         bool self=host==local;

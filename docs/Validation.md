@@ -1,5 +1,7 @@
 # Validating Aura effects
 
+[Aura Designer](https://hettikus.github.io/vsmod_Aura/) bundles the current schema. Import or paste one effect at a time. For a block behavior such as `AuraEmitter`, edit an individual entry in `effects`, then put the exported JSON back into the behavior. A valid document can still refer to a missing asset, operation or presentation handler. Use [the offline editor](../designer/README.md) from the matching release when targeting an older schema.
+
 Use the [draft-07 schema](../schema/aura-effect.schema.json) while authoring JSON. Use the server API when loading effect specifications from JSON or C#. The game never loads the editor schema. Server and client installations need only the mod ZIP.
 
 The [v1 contract](Contracts.md#json) covers the published schema and existing defaults. Keep format metadata outside the specification. Providers can continue passing complete specifications directly through C#.
@@ -37,6 +39,8 @@ The schema describes one complete effect per document. Keep editor metadata outs
 ```
 
 ## Validation at configuration load
+
+The editor can validate [custom item and block parameters](../schema/example.operations.json) with the provider extension. Only the server registry knows which host interface a type implements. Validate a full specification before shipping it. A storage preview can check conflicts without running [provider callbacks](HostOperations.md#selection-persistence-and-limits).
 
 After server operation registration finishes, call `ValidateJson` once for each JSON specification. Retain the returned immutable `EffectSpec` for later application. The optional provider argument identifies the mod reporting the error.
 

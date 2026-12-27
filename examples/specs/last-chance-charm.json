@@ -1,0 +1,17 @@
+{
+  "code": "example:last-chance-charm",
+  "activation": { "location": "inventory" },
+  "duration": { "type": "permanent" },
+  "wearerEffects": [
+    {
+      "code": "example:charm-save",
+      "tags": ["ignoresResistance"],
+      "duration": { "type": "permanent" },
+      "conditions": [{ "source": "healthPercent", "max": 0 }],
+      "trigger": { "type": "onConditionMet", "consumeHost": true },
+      "operations": [
+        { "type": "aura:modifyWatchedAttribute", "key": "health.currenthealth", "operation": "set", "value": 1 }
+      ]
+    }
+  ]
+}

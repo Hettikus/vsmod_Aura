@@ -153,7 +153,7 @@ internal sealed class PatchGroups
             foreach (var reaction in reactions.OfType<JObject>())
                 if (Blocker(reaction) is string failure) return failure;
         if ((string?)data["target"] == "block")
-            return data["operations"] is JArray { Count: > 0 } && Failed("blocklighting")
+            return data["operations"] is JArray operations && operations.Any(o => (string?)o["type"] == "aura:emitLight") && Failed("blocklighting")
                 ? "aura.blocklighting patch failed" : null;
         if (Failed("durability") && (string?)data["duration"]?["type"] == "durability")
             return "aura.durability patch failed";

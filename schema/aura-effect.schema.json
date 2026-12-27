@@ -92,6 +92,72 @@
           "type": "object",
           "properties": {
             "source": {
+              "const": "effectCount"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[\\w.-]+:[\\w.-]+$"
+            },
+            "zeroEffectAt": {
+              "type": "number",
+              "default": 0,
+              "description": "Input at zero strength. Set above fullEffectAt to reverse."
+            },
+            "fullEffectAt": {
+              "type": "number",
+              "default": 1,
+              "description": "Input at full strength. Must differ from zeroEffectAt."
+            },
+            "exponent": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "description": "Power applied after clamping. 1 is linear, 2 is quadratic."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "const": "effectTagCount"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+            },
+            "zeroEffectAt": {
+              "type": "number",
+              "default": 0,
+              "description": "Input at zero strength. Set above fullEffectAt to reverse."
+            },
+            "fullEffectAt": {
+              "type": "number",
+              "default": 1,
+              "description": "Input at full strength. Must differ from zeroEffectAt."
+            },
+            "exponent": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 1,
+              "description": "Power applied after clamping. 1 is linear, 2 is quadratic."
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
               "const": "stat"
             },
             "key": {
@@ -345,6 +411,82 @@
           "type": "object",
           "properties": {
             "source": {
+              "const": "effectCount"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[\\w.-]+:[\\w.-]+$"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "negate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "const": "effectTagCount"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "negate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
               "const": "stat"
             },
             "key": {
@@ -457,6 +599,43 @@
           "additionalProperties": false,
           "required": [
             "source",
+            "value"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "const": "movement"
+            },
+            "key": {
+              "type": "string",
+              "enum": [
+                "sneaking",
+                "sprinting",
+                "walking",
+                "moving",
+                "swimming",
+                "climbing",
+                "flying",
+                "gliding",
+                "falling",
+                "onGround",
+                "mounted",
+                "sitting"
+              ]
+            },
+            "value": {
+              "type": "boolean"
+            },
+            "negate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "source",
+            "key",
             "value"
           ]
         },
@@ -906,6 +1085,11 @@
                 ]
               },
               "minItems": 1
+            },
+            "consumeHost": {
+              "type": "boolean",
+              "default": false,
+              "description": "Spend one item from the originating wearer stack after a successful roll. Omit charges."
             },
             "spawnGroups": {
               "type": "array",
@@ -2928,6 +3112,58 @@
       "required": [
         "type"
       ]
+    },
+    "entityPresentation": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^(?!aura:)[\\w.-]+:[\\w.-]+$"
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "attachment": false,
+        "$aura": false
+      },
+      "description": "Custom whileActive layer. Host and provider settings are validated at registration and use."
+    },
+    "blockPresentation": {
+      "type": "object",
+      "required": [
+        "type"
+      ],
+      "properties": {
+        "type": {
+          "type": "string",
+          "pattern": "^(?!aura:)[\\w.-]+:[\\w.-]+$"
+        },
+        "audience": {
+          "const": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "attachment": false,
+        "$aura": false
+      },
+      "description": "Custom whileActive layer. Host and provider settings are validated at registration and use."
     },
     "animationCue": {
       "type": "object",
@@ -6430,6 +6666,9 @@
           },
           {
             "$ref": "#/definitions/itemAppearance"
+          },
+          {
+            "$ref": "#/definitions/entityPresentation"
           }
         ]
       },
@@ -6593,6 +6832,11 @@
             },
             "allowTriggered": {
               "type": "boolean"
+            },
+            "consumeHost": {
+              "type": "boolean",
+              "default": false,
+              "description": "Spend one item from the originating wearer stack after a successful roll. Omit charges."
             }
           },
           "additionalProperties": false,
@@ -6697,6 +6941,11 @@
             },
             "allowTriggered": {
               "type": "boolean"
+            },
+            "consumeHost": {
+              "type": "boolean",
+              "default": false,
+              "description": "Spend one item from the originating wearer stack after a successful roll. Omit charges."
             }
           },
           "additionalProperties": false,
@@ -6732,9 +6981,31 @@
             },
             "allowTriggered": {
               "type": "boolean"
+            },
+            "consumeHost": {
+              "type": "boolean",
+              "default": false,
+              "description": "Spend one item from the originating wearer stack after a successful roll. Omit charges."
             }
           },
           "additionalProperties": false,
+          "if": {
+            "properties": {
+              "type": {
+                "const": "onApply"
+              }
+            },
+            "required": [
+              "type"
+            ]
+          },
+          "then": {
+            "properties": {
+              "consumeHost": {
+                "const": false
+              }
+            }
+          },
           "required": [
             "type"
           ]
@@ -6762,6 +7033,9 @@
             },
             "allowTriggered": {
               "type": "boolean"
+            },
+            "consumeHost": {
+              "const": false
             }
           },
           "additionalProperties": false,
@@ -6801,6 +7075,9 @@
             },
             "allowTriggered": {
               "type": "boolean"
+            },
+            "consumeHost": {
+              "const": false
             }
           },
           "additionalProperties": false,
@@ -7314,7 +7591,7 @@
         "operations"
       ]
     },
-    "effect": {
+    "effectBody": {
       "type": "object",
       "properties": {
         "code": {
@@ -7692,17 +7969,24 @@
             "properties": {
               "operations": {
                 "items": {
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "enum": [
-                        "aura:modifyItemStat",
-                        "aura:silentArmor"
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "aura:modifyItemStat",
+                            "aura:silentArmor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
                       ]
+                    },
+                    {
+                      "$ref": "#/definitions/providerOperation"
                     }
-                  },
-                  "required": [
-                    "type"
                   ]
                 }
               },
@@ -7849,7 +8133,14 @@
                   "whileActive": {
                     "items": {
                       "not": {
-                        "$ref": "#/definitions/activeHighlightEntities"
+                        "anyOf": [
+                          {
+                            "$ref": "#/definitions/activeHighlightEntities"
+                          },
+                          {
+                            "$ref": "#/definitions/entityPresentation"
+                          }
+                        ]
                       }
                     }
                   }
@@ -8130,17 +8421,24 @@
             "properties": {
               "operations": {
                 "items": {
-                  "properties": {
-                    "type": {
-                      "type": "string",
-                      "enum": [
-                        "aura:modifyItemStat",
-                        "aura:silentArmor"
+                  "anyOf": [
+                    {
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "aura:modifyItemStat",
+                            "aura:silentArmor"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type"
                       ]
+                    },
+                    {
+                      "$ref": "#/definitions/providerOperation"
                     }
-                  },
-                  "required": [
-                    "type"
                   ]
                 }
               },
@@ -8175,10 +8473,69 @@
         "code"
       ]
     },
+    "consumesHost": {
+      "anyOf": [
+        {
+          "required": [
+            "trigger"
+          ],
+          "properties": {
+            "trigger": {
+              "properties": {
+                "consumeHost": {
+                  "const": true
+                }
+              },
+              "required": [
+                "consumeHost"
+              ]
+            }
+          }
+        },
+        {
+          "required": [
+            "reactions"
+          ],
+          "properties": {
+            "reactions": {
+              "contains": {
+                "required": [
+                  "trigger"
+                ],
+                "properties": {
+                  "trigger": {
+                    "properties": {
+                      "consumeHost": {
+                        "const": true
+                      }
+                    },
+                    "required": [
+                      "consumeHost"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "effect": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/effectBody"
+        },
+        {
+          "not": {
+            "$ref": "#/definitions/consumesHost"
+          }
+        }
+      ]
+    },
     "wearerEffect": {
       "allOf": [
         {
-          "$ref": "#/definitions/effect"
+          "$ref": "#/definitions/effectBody"
         },
         {
           "not": {
@@ -8194,6 +8551,22 @@
                 ]
               }
             ]
+          }
+        },
+        {
+          "if": {
+            "$ref": "#/definitions/consumesHost"
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                {
+                  "required": [
+                    "charges"
+                  ]
+                }
+              ]
+            }
           }
         },
         {
@@ -8840,7 +9213,14 @@
         "operations": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/blockLight"
+            "anyOf": [
+              {
+                "$ref": "#/definitions/blockLight"
+              },
+              {
+                "$ref": "#/definitions/providerOperation"
+              }
+            ]
           },
           "minItems": 1
         },
@@ -8856,6 +9236,9 @@
                   },
                   {
                     "$ref": "#/definitions/blockParticles"
+                  },
+                  {
+                    "$ref": "#/definitions/blockPresentation"
                   }
                 ]
               },

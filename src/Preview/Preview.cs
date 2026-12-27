@@ -115,7 +115,8 @@ internal sealed partial class Effects
             sample.External.Acquire(def.ExternalKeys, false);
         }
         var stats = StatSample.Read(host, def);
-        int? failed = FailedCondition(def, host, link?.Stack, instant || pollingEnabled ? sample : null, stats);
+        var counts = ReadCounts(host, def);
+        int? failed = FailedCondition(def, host, link?.Stack, instant || pollingEnabled ? sample : null, stats, counts);
         if (instant && failed != null) return Fail(ApplicationFailure.ConditionsFailed, failed);
         if (response.Immune && (instant || !grant && duration.HasValue)) return Fail(ApplicationFailure.Immune);
 
@@ -152,6 +153,7 @@ internal sealed partial class Effects
             Host = host, Definition = def, Source = source, Tier = tier, Grant = grant, Link = link,
             Id = saved ?? "", Order = grant ? previous?.Order ?? row?.TryGetLong("order") ?? long.MaxValue : long.MaxValue,
             Enabled = !grant || (previous?.Enabled ?? row?.GetBool("enabled",true) ?? true),
+            Counts = counts, Stats = stats, Environment = pollingEnabled ? sample : null,
             InputsReady = failed == null && OperationsEnabled(def) && def.ScalesReady(stats), Wake = _ => {},
             Timer = new(duration, duration == null ? null : checked(now + duration), null, null)
         };
@@ -172,9 +174,6 @@ internal sealed partial class Effects
             if (remaining <= 0 && !unchanged) return Fail(ApplicationFailure.NoCharges);
         }
         var snapshot = prior?.MaxHealthSnapshot ?? (grant && row?.HasAttribute("maxHp") == true ? row.GetFloat("maxHp") : null);
-        var rejection = PreviewValues(def, host, tier, link?.Stack, sample, stats, response.Magnitude, snapshot, values, ref complete);
-        if (rejection.HasValue) return Fail(ApplicationFailure.OperationRejected, custom: rejection.Value.Reason);
-
         var all = Participants(host, true);
         var displaced = discard.Where(e => e.Timer.End == null || e.Link?.Wearer == true).ToHashSet();
         discard.ExceptWith(displaced);
@@ -192,7 +191,29 @@ internal sealed partial class Effects
             // The preview does not replay stat writes or dependent capacity changes.
             if (cycles.Count > 0 || all.Any(e => e.StatCycle != null)) complete = false;
         }
-        bool Active(Effect e) => chosen.Contains(e) && e.InputsReady && cycles?.Contains(e) != true;
+        var running = chosen.Where(e => e.InputsReady && cycles?.Contains(e) != true).ToHashSet();
+        if (counts != null || all.Any(e => e.Counts != null))
+        {
+            var prospective = all.Where(e => e != prior && !discard.Contains(e));
+            if (candidate.Enabled) prospective = prospective.Append(candidate);
+            foreach (var (reader,cycle) in CountOrder(prospective.ToArray()))
+            {
+                var input = reader == candidate ? counts! : new CountSample();
+                input.Refresh(reader.Definition.CountConditions,running,reader);
+                var env = reader == candidate ? candidate.Environment :
+                    pollingEnabled ? new EnvironmentSample { External = reader.Environment?.External } : null;
+                var index = FailedCondition(reader.Definition,host,reader.Link?.Stack,env,reader.Stats,input);
+                if (reader == candidate) failed = index;
+                if (cycle != null) complete = false;
+                if (chosen.Contains(reader) && cycle == null && index == null && cycles?.Contains(reader) != true &&
+                    OperationsEnabled(reader.Definition) && reader.Definition.ScalesReady(reader.Stats)) running.Add(reader);
+                else running.Remove(reader);
+            }
+            counts?.Refresh(def.CountScales,running,candidate);
+        }
+        bool Active(Effect e) => running.Contains(e);
+        var rejection = PreviewValues(def, host, tier, link?.Stack, sample, stats, response.Magnitude, snapshot, values, ref complete, counts);
+        if (rejection.HasValue) return Fail(ApplicationFailure.OperationRejected, custom: rejection.Value.Reason);
         var hidden = all.Where(e => e != prior && !discard.Contains(e) && e.Count > 0 && !Active(e)).ToArray();
         var resumed = all.Where(e => e != prior && e.Count == 0 && Active(e)).ToArray();
         static bool Provider(Definition d) => d.Defenses.Length != 0 || d.Operations.Any(o => o is ModifyStackLimit);

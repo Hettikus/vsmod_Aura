@@ -6,7 +6,7 @@ using Vintagestory.GameContent;
 
 internal static class ReactionTests
 {
-    private sealed class Fighter : EntityAgent
+    internal sealed class Fighter : EntityAgent
     {
         internal readonly EntityBehaviorHealth Hp;
         internal Fighter()

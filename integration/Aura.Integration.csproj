@@ -32,5 +32,7 @@
     <Reference Include="Aura" HintPath="obj/staged/Aura.dll" />
     <None Include="obj/staged/*.zip" Link="%(Filename)%(Extension)" CopyToOutputDirectory="Always" />
     <None Update="fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../examples/specs/last-chance.json" LogicalName="last-chance.json" />
+    <EmbeddedResource Include="../examples/specs/last-chance-charm.json" LogicalName="last-chance-charm.json" />
   </ItemGroup>
 </Project>

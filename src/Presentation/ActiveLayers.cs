@@ -9,24 +9,28 @@ internal sealed record ActiveLayer(VisualLayer Visual, int Interval, ToolEmitter
     internal bool Block { get; init; }
     internal const string Key = "aura:activeVisuals";
 
-    internal static ActiveLayer[] Read(JToken? value)
+    internal static ActiveLayer[] Read(JToken? value,bool block = false)
     {
         if (value == null) return [];
         if (value is not JArray {Count: >=1 and <=8} list) throw AuraValidationException.At(value, "1–8 active layers");
-        return list.Select(ReadOne).ToArray();
+        return list.Select(t=>ReadOne(t,block)).ToArray();
     }
 
-    internal static ActiveLayer ReadOne(JToken token)
+    internal static ActiveLayer ReadOne(JToken token) => ReadOne(token,false);
+
+    private static ActiveLayer ReadOne(JToken token,bool block)
     {
-        try { return Parse(token); }
+        try { return Parse(token,block); }
         catch (AuraValidationException ex) { throw ex.Context(prefix: token.Path); }
         catch (Exception ex) when (AuraValidationException.IsInput(ex))
         { throw AuraValidationException.At(token, ex.Message, ex); }
     }
 
-    private static ActiveLayer Parse(JToken token)
+    private static ActiveLayer Parse(JToken token,bool blockHost)
     {
         if (token.DeepClone() is not JObject o) throw new ArgumentException("Expected an active layer");
+        if (o["type"]?.Type==JTokenType.String && (string?)o["type"] is {} code && ProviderLayer.Valid(code))
+            return new(ProviderLayer.ParseCustom(o,code,blockHost),0,null,token.ToString(Formatting.None)) { Block=blockHost };
         if ((string?)o["type"]=="aura:highlightEntities")
             return new(HighlightLayer.Read(o),0,null,token.ToString(Formatting.None));
         if ((string?)o["type"] is "aura:itemAppearance" or "aura:blockAppearance")
@@ -68,6 +72,7 @@ internal sealed record ActiveLayer(VisualLayer Visual, int Interval, ToolEmitter
             {
                 if (e.Presentation?.Loops.TryGetValue(i,out string? json)==true) yield return json;
             }
+            else if (layer.Visual is ProviderLayer) yield return ProviderLayer.Encode(e,i,layer.Json);
             else yield return layer.Json;
         }
     }

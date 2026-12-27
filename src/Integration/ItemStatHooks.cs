@@ -7,7 +7,7 @@ namespace Aura;
 internal sealed partial class GameHooks
 {
     private static double Value(ItemStack? stack, string stat, double initial) =>
-        For(stack) is {} hooks ? ItemModifiers.Value(stack!, stat, initial, hooks.clock(), hooks.Generation) : initial;
+        For(stack) is {} hooks ? ItemModifiers.Value(stack!, stat, initial, hooks.clock(), hooks.Generation, hooks.runtime?.HostCatalog) : initial;
 
     private static void Attack(ItemStack __0, ref float __result) =>
         __result = (float)Value(__0, "attackPower", __result);
@@ -28,21 +28,21 @@ internal sealed partial class GameHooks
     private static void ArmorSounds(IWearableStatsSupplier __instance, ItemSlot __0, ref AssetLocation[]? __result)
     {
         if (__result is not { Length: > 0 } || __0?.Itemstack is not {} stack || For(stack) is not {} hooks) return;
-        if (ItemModifiers.ReadStack(stack, hooks.clock(), hooks.Generation).Silent() && __instance.IsArmorType(__0))
+        if (ItemModifiers.ReadStack(stack, hooks.clock(), hooks.Generation, hooks.runtime?.HostCatalog).Silent() && __instance.IsArmorType(__0))
             __result = [];
     }
 
     private static void Warmth(IWearableStatsSupplier __instance, ItemSlot __0, ref float __result)
     {
         if (__0?.Itemstack is not {} stack || For(stack) is not {} hooks || __instance.IsArmorType(__0)) return;
-        double value = ItemModifiers.Value(stack, "warmth", __result, hooks.clock(), hooks.Generation);
+        double value = ItemModifiers.Value(stack, "warmth", __result, hooks.clock(), hooks.Generation, hooks.runtime?.HostCatalog);
         if (value != __result) __result = (float)Math.Max(0, value);
     }
 
     private static void WearableStats(ItemSlot __0, ref StatModifiers? __result)
     {
         if (__0?.Itemstack is not {} stack || For(stack) is not {} hooks) return;
-        var snapshot = ItemModifiers.ReadStack(stack, hooks.clock(), hooks.Generation);
+        var snapshot = ItemModifiers.ReadStack(stack, hooks.clock(), hooks.Generation, hooks.runtime?.HostCatalog);
         float walk = (float)snapshot.Value("walkSpeed", __result?.walkSpeed ?? 0);
         float speed = (float)snapshot.Value("rangedWeaponsSpeed", __result?.rangedWeaponsSpeed ?? 0);
         float accuracy = (float)snapshot.Value("rangedWeaponsAcc", __result?.rangedWeaponsAcc ?? 0);

@@ -1,0 +1,8 @@
+{
+  "code": "example:overdrive",
+  "target": "block",
+  "duration": { "type": "time", "value": 60, "unit": "seconds" },
+  "operations": [
+    { "type": "example:stationSpeed", "factor": 1.5 }
+  ]
+}

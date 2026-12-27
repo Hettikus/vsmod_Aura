@@ -9,18 +9,18 @@ from pathlib import Path
 def extend(base, extensions):
     result = deepcopy(base)
     definitions = result["definitions"]
-    choices = definitions["operation"]["oneOf"]
-    known = []
+    known = set()
     for extension in extensions:
         for code, rule in extension.items():
             if not re.fullmatch(r"(?!aura:)[\w.-]+:[\w.-]+", code) or code in known:
                 raise ValueError(f"Invalid, reserved or duplicate operation {code}")
             if rule.get("properties", {}).get("type") != {"const": code}:
                 raise ValueError(f"Declare properties.type.const as {code}")
-            known.append(code)
-            choices.append({"allOf":[{"type":"object","required":["type"]},rule]})
-    if known:
-        definitions["providerOperation"]["properties"]["type"]["not"] = {"enum":known}
+            known.add(code)
+            # Constrain the shared provider branch wherever it appears, including
+            # mixed item lists and block operations. C# enforces the host role.
+            definitions["providerOperation"].setdefault("allOf",[]).append({
+                "if":{"properties":{"type":{"const":code}}}, "then":rule})
     return result
 
 

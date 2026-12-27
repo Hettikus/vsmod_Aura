@@ -12,6 +12,11 @@ internal static class SpecTests
         var catalog = new Catalog();
         catalog.RegisterBuiltins();
         catalog.Register<HealingProbe>("example:restoreHealth");
+        catalog.Register<ExampleMod.ToolYield>("example:toolYield");
+        catalog.Register<ExampleMod.StationSpeed>("example:stationSpeed");
+        catalog.Register<CombatApiTests.ReactionProbe>("example:credit");
+        catalog.Presentations.Register("example:signal",PresentationHost.Entity,null);
+        catalog.Presentations.Register("example:wardAnimation",PresentationHost.Block,null);
         catalog.CloseRegistration();
         foreach (var file in Directory.GetFiles(Path.Combine(AppContext.BaseDirectory,"specs"),"*.json"))
             catalog.Compile(EffectSpec.Parse(File.ReadAllText(file)));

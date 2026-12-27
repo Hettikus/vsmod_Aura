@@ -38,7 +38,7 @@ public sealed class EffectSpec
             data = (JObject)Canonical(data);
             Visuals = CastVisuals.Read(data["presentation"]);
             TriggerVisuals = CastVisuals.Read(data["presentation"], "onTrigger");
-            Continuous = ActiveLayer.Read(data["presentation"]?["whileActive"]);
+            Continuous = ActiveLayer.Read(data["presentation"]?["whileActive"],IsBlock);
             Json = data.ToString(Formatting.None);
         }
         catch (Exception ex) when (AuraValidationException.IsInput(ex))
@@ -99,17 +99,17 @@ internal sealed partial class Catalog
 {
     // Compile each independent snapshot locally. A code is a stacking identity,
     // never a key into a cache of rolled values or third-party operation objects.
-    internal Definition Compile(EffectSpec spec, bool itemSnapshot = false)
+    internal Definition Compile(EffectSpec spec, bool itemSnapshot = false, bool wearer = false)
     {
         var data = spec.ToJson();
-        try { return CompileCore(spec, itemSnapshot, data); }
+        try { return CompileCore(spec, itemSnapshot, data, wearer); }
         catch (Exception ex) when (AuraValidationException.IsInput(ex))
         {
             throw AuraValidationException.Wrap(ex, data).Context(spec.Code);
         }
     }
 
-    private Definition CompileCore(EffectSpec spec, bool itemSnapshot, JObject data)
+    private Definition CompileCore(EffectSpec spec, bool itemSnapshot, JObject data, bool isWearer)
     {
         foreach (var field in data.Properties())
             if (field.Name is not ("code" or "target" or "tags" or "icon" or "iconUV" or "activation" or "wearerEffects" or "duration" or "trigger" or "operations"
@@ -132,7 +132,7 @@ internal sealed partial class Catalog
                     // Child diagnostics use local paths until they cross this boundary.
                     var child = wearer[i] = new EffectSpec((JObject)childData.DeepClone());
                     if (itemSnapshot) continue;
-                    var grant = Compile(child);
+                    var grant = Compile(child, wearer:true);
                     if (grant.StoredModifier || grant.Wear != null || grant.Lifetime != null ||
                         Definition.IsInstant(grant.Operations[0]) || grant.HostExclusions.Length != 0)
                         throw AuraValidationException.At(child.ToJson(), "A permanent entity wearer effect without host exclusions").Context(child.Code);
@@ -141,6 +141,10 @@ internal sealed partial class Catalog
             }
         }
         bool block = spec.IsBlock;
+        if (!ClientProjection)
+            for (int i=0;i<spec.Continuous.Length;i++)
+                if (spec.Continuous[i].Visual is ProviderLayer layer)
+                    Presentations.Validate(layer,block,(JObject)data["presentation"]!["whileActive"]![i]!);
         if (!block && spec.Continuous.Any(layer => layer.Block))
             throw AuraValidationException.ForField(data, "target", "Block layers require target block");
         if (block)
@@ -152,9 +156,9 @@ internal sealed partial class Catalog
                     "operations" or "stacking" or "overflow" or "excludedHostTags" or "excludedTargetTags"))
                     throw AuraValidationException.At(field.Value, "Unsupported setting for a block effect");
             if (data["operations"] is JArray { Count: 0 })
-                throw AuraValidationException.ForField(data, "operations", "Omit operations or supply emitLight");
+                throw AuraValidationException.ForField(data, "operations", "Omit operations or supply block operations");
             if (spec.Continuous.Length == 0 && data["operations"] is not JArray { Count: > 0 })
-                throw AuraValidationException.ForField(data, "presentation", "Supply a block layer or emitLight operation");
+                throw AuraValidationException.ForField(data, "presentation", "Supply a block layer or block operation");
         }
         var ops = data["operations"] as JArray;
         bool presentationOnly = !block && wearer.Length == 0 && spec.Continuous.Length > 0 &&
@@ -205,7 +209,7 @@ internal sealed partial class Catalog
                     throw AuraValidationException.At(field.Value, "A field supported by this trigger");
         string? kind = trigger == null ? instant ? "onApply" : "whileEnabled" : (string?)trigger["type"];
         if (block && (kind != "whileEnabled" || instant || (string?)duration?["type"] == "durability"))
-            throw AuraValidationException.ForField(data, "duration", "Block visuals require permanent or time duration and whileEnabled");
+            throw AuraValidationException.ForField(data, "duration", "Block effects require permanent or time duration and whileEnabled");
         Period? interval = kind switch
         {
             "whileEnabled" or "onHitReceived" when !instant => null,
@@ -221,20 +225,31 @@ internal sealed partial class Catalog
             "time" => Definition.ReadPeriod(duration),
             _ => throw AuraValidationException.ForField(duration!, "type", "instant, permanent, time or durability")
         };
-        var reactions = !primary && data["reactions"] == null ? Array.Empty<Reaction>() : ReadReactions(data,primary,instant);
+        var reactions = !primary && data["reactions"] == null ? Array.Empty<Reaction>() : ReadReactions(data,primary,instant,isWearer);
         bool marker = presentationOnly || primary || reactions.Length > 0 && ops.Count == 0;
         if (marker && (interval.HasValue || wearer.Length > 0))
             throw AuraValidationException.ForField(data,"operations","Reactions require a lasting entity or wearer child");
-        IAuraOperation[] operations = marker ? [new ReactionMarker()] : ops.Cast<JObject>().Select(settings =>
+        List<HostOperation>? hostOps = null;
+        IAuraOperation[] operations = marker ? [new ReactionMarker()] : ops.Cast<JObject>().Select((settings,index) =>
         {
             string? type = settings["type"]?.Type == JTokenType.String ? (string?)settings["type"] : null;
             try
             {
-                if (block && type != "aura:emitLight")
-                    throw AuraValidationException.ForField(settings, "type", "Block effects support emitLight only");
                 if (type == null || !factories.TryGetValue(type, out var factory))
+                {
+                    // A client can render the native layers of a server-validated row
+                    // without installing or running the provider's gameplay code.
+                    if (itemSnapshot && ClientProjection && type != null && !type.StartsWith("aura:",StringComparison.Ordinal)
+                        && type.Contains(':') && Definition.ValidTag(type))
+                        return block ? (IAuraOperation)new ProjectedBlock() : new ProjectedItem();
                     throw AuraValidationException.ForField(settings, "type", "A registered operation type");
+                }
                 var operation = factory();
+                if (operation is IAuraCombatReaction)
+                    throw AuraValidationException.ForField(settings,"type","Use this action inside a combat or healing reaction");
+                if (block ? operation is not (EmitLight or IAuraBlockOperation) : operation is IAuraBlockOperation)
+                    throw AuraValidationException.ForField(settings, "type", block
+                        ? "Expected emitLight or a block operation" : "Block operations require target block");
                 if (interval.HasValue && operation is ModifyHealth or ModifyHealthPercent)
                     operation = new HealthPulse((IInstantOperation)operation);
                 if (settings["scaling"] != null && type.StartsWith("aura:", StringComparison.Ordinal) &&
@@ -243,6 +258,8 @@ internal sealed partial class Catalog
                 if (block && operation is EmitLight light) light.ConfigureBlock(settings);
                 else operation.Configure(settings, interval.HasValue);
                 if (operation is HidePlayerShape hide) ResolveParts(hide, settings);
+                if (operation is IAuraBlockOperation || operation is IAuraItemOperation and not (ModifyItemStat or SilentArmor))
+                    (hostOps ??= []).Add(new(index,type,operation));
                 return operation;
             }
             catch (Exception ex) when (AuraValidationException.IsInput(ex))
@@ -256,16 +273,18 @@ internal sealed partial class Catalog
             if (Definition.IsInstant(operations[i]) != instant)
                 throw AuraValidationException.At(ops[i], instant ? "An instant operation or a lasting duration" :
                     "A lasting operation or an instant duration").Context(operation: (string?)ops[i]["type"]);
-        var hit = kind == "onHitReceived" ? HitRule.Read(trigger!, data["charges"]) : null;
+        var hit = kind == "onHitReceived" ? HitRule.Read(trigger!, data["charges"],wearer:isWearer) : null;
         if (hit != null ? operations is not [Deflect] :
             operations.Any(o => o is Deflect) || reactions.Length == 0 && (data["charges"] != null || spec.TriggerVisuals != null))
             throw AuraValidationException.ForField(data, hit == null && data["charges"] != null ? "charges" :
                 hit == null && spec.TriggerVisuals != null ? "presentation" : "operations",
                 "onHitReceived requires exactly one deflect operation. Charges and onTrigger require reactions or deflection");
         var wear = (string?)duration?["type"] == "durability" ? WearDuration.Read(duration!) : null;
-        if (operations.Any(o => o is IItemOperation) && operations.Any(o => o is not IItemOperation))
+        if (operations.Any(o => o is IAuraItemOperation) && operations.Any(o => o is not IAuraItemOperation))
             throw AuraValidationException.ForField(data, "operations", "Use separate item and entity specifications");
-        bool stored = block || operations.Length == 0 || operations[0] is IItemOperation;
+        bool stored = block || operations.Length == 0 || operations[0] is IAuraItemOperation;
+        if (stored && interval.HasValue)
+            throw AuraValidationException.ForField(data,"trigger","Stored modifiers require whileEnabled");
         if (stored && reactions.Length > 0)
             throw AuraValidationException.ForField(data,"reactions","Place reactions inside wearerEffects");
         if (wearer.Length > 0 && (!stored || interval != null))
@@ -275,7 +294,7 @@ internal sealed partial class Catalog
         if (data["overflow"] is { Type: not JTokenType.String } badPolicy)
             throw AuraValidationException.At(badPolicy, "A stacking overflow policy");
         string? policy = (string?)data["overflow"];
-        if (spec.Continuous.Length>0 && (instant || spec.Continuous.Any(l => (l.Tool!=null || l.Visual is ItemAppearance)!=stored)))
+        if (spec.Continuous.Length>0 && (instant || spec.Continuous.Any(l => (l.Block || l.Tool!=null || l.Visual is ItemAppearance)!=stored)))
             throw AuraValidationException.ForField(data, "presentation", "Active layers require a lasting effect and matching entity or item attachment");
         if (stored && spec.Visuals != null) throw AuraValidationException.ForField(data, "presentation", "Cast visuals require an entity recipient");
         if (stored && policy is not (null or "suppress"))
@@ -292,10 +311,13 @@ internal sealed partial class Catalog
             permissions.OrderBy(p => p.Key, StringComparer.Ordinal).Select(p => new StackRule(p.Key, p.Value,
                 policy is null or "refresh" ? "replaceOldest" : policy)).ToArray(), rating);
         var conditions = Condition.Read(data["conditions"], operations);
+        var countConditions = conditions.SelectMany(c => c.CountKeys).Distinct().ToArray();
+        var countScales = operations.Select(Scaling.Of).Where(s => s?.Input.Counter != null)
+            .Select(s => s!.Input.Counter!.Value).Distinct().ToArray();
         var statScales = operations.Select(Scaling.Of).Where(s => s?.Source == "stat").Select(s => s!.Input).ToArray();
         var statKeys = conditions.SelectMany(c => c.StatKeys).Concat(statScales.SelectMany(s => s.StatKeys)).Distinct().ToArray();
-        // Only effects with both inputs and outputs can close a stat dependency loop.
-        string[] outputs = statKeys.Length == 0 ? [] : operations.Select(op => op switch
+        // A count-driven stat can also feed a condition on an effect being counted.
+        string[] outputs = statKeys.Length == 0 && countConditions.Length == 0 && countScales.Length == 0 ? [] : operations.Select(op => op switch
         {
             ModifyStat stat => stat.Stat,
             ModifyMaxHealth => "maxhealthExtraPoints",
@@ -310,10 +332,14 @@ internal sealed partial class Catalog
             Definition.TagsOf(data["excludedHostTags"]), (string?)data["icon"], lifetime, interval, operations, rules)
         {
             PatchFailure = GameHooks.Patches.Blocker(data),
+            HostOperations = hostOps?.ToArray() ?? [],
             Reactions = reactions, LifecycleRules = reactions.Length < 2 ? reactions :
                 reactions.OrderByDescending(r => r.Filter.Priority).ToArray(),
             Activation = Activation.Read(data["activation"]), Hit = hit, WearerEffects = wearer, IconUV = IconRegion.Read(data), Wear = wear, Conditions = conditions,
+            ConsumesHost = hit?.ConsumeHost == true || Array.Exists(reactions,static r => r.Filter.ConsumeHost),
             Environmental = conditions.Any(c => c.Environmental), AltitudeCondition = conditions.Any(c => c.UsesAltitude),
+            MovementMask = MovementConditions.Mask(conditions),
+            CountConditions = countConditions, CountScales = countScales,
             StatKeys = statKeys, StatScales = statScales, StatOutputs = outputs,
             ExternalConditions = conditionKeys, ExternalScaling = scaleKeys,
             ExternalKeys = conditionKeys.Union(scaleKeys).ToArray()

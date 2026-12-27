@@ -15,6 +15,10 @@ python3 -B tests/check_source.py
 
 The [GitHub workflow](../.github/workflows/checks.yml) runs these checks on pushes, pull requests and manual runs. They verify schema generation, candidate JSON fingerprints, valid and invalid examples, operation coverage, mod versions, provider presets and local documentation links. Hosted jobs have no game binaries.
 
+## Designer
+
+Regenerate the [standalone browser editor](../designer/README.md) with `python3 -B designer/build.py` after updating Aura’s version, schema, examples or stat reference. Commit the regenerated page. On relevant pushes to main the [Pages workflow](../.github/workflows/designer.yml) verifies it and publishes only `index.html`. Check the version under the JSON preview on the [live Designer](https://hettikus.github.io/vsmod_Aura/) and test a JSON export. The editor stays separate from the runtime ZIP. For the GitHub prerelease, attach the same file as `aura-designer-<version>.html` for offline use and include its digest in the uploaded checksum list.
+
 ## Build and test
 
 Install the .NET 10 SDK. Use separate game folders for **1.22.8** and **1.23.0-pre.5**. Each needs its matching `VintagestoryAPI.dll`, `Lib` and `Mods` assemblies. Do not mix files between releases.
@@ -37,15 +41,15 @@ The [release script](../tests/release.py) runs the source checks and builds Aura
 | `aura-test-kit_<version>.zip` | Outer distribution archive with the runtime, test provider and testing instructions. Extract once. |
 | `aurashowcase_<version>.zip` | Optional [recording add-on](AuraShowcase.md) built separately. |
 | `aura-showcase-kit_<version>.zip` | Runtime, recording add-on and guide. Extract once. |
-| `SHA256SUMS` | SHA-256 digests of the ZIPs produced in this run. |
+| `SHA256SUMS` | SHA-256 digests of the ZIPs produced in this run. The GitHub manifest also covers the offline HTML. |
 
-On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_1.0.0-rc.7.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
+On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_1.0.0-rc.8.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
 
 ## Release candidate
 
-For 1.0.0-rc.7, upload only `dist/aura_1.0.0-rc.7.zip` to the Aura listing. The version in `Aura.csproj` and `modinfo.json` must match, including the `-rc.7` suffix. The sample, test provider and showcase declare that same Aura dependency.
+For 1.0.0-rc.8, upload only `dist/aura_1.0.0-rc.8.zip` to the Aura listing. The version in `Aura.csproj` and `modinfo.json` must match, including the `-rc.8` suffix. The sample, test provider and showcase declare that same Aura dependency.
 
-The RC.7 runtime ZIP used for verification has SHA-256 `000f00c270aac708cee305087156ebd9fde0f6af9db79d257b49745b671c44c6`. Rebuilding can change ZIP metadata. Use the checksum from your own build when distributing a new archive.
+The RC.8 runtime ZIP used for verification has SHA-256 `67c07aaa045b2e8df0b66a25561858798a24fce74e9e772627074d6eb6796a0a`. Rebuilding can change ZIP metadata. Use the checksum from your own build when distributing a new archive.
 
 The [showcase](AuraShowcase.md) is optional. Build it separately with `python3 -B showcase/build.py` after packaging Aura. The four mod archives have independent version numbers. The release script lists six ZIPs in `SHA256SUMS`. When distributing both showcase ZIPs too, add their SHA-256 digests to the same file.
 

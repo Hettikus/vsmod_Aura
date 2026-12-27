@@ -16,6 +16,8 @@ internal sealed partial class Effects
     {
         internal readonly HashSet<Effect> Members = new();
         internal PositionTracker.Subscription? Listener;
+        internal MovementWatch? Movement;
+        internal int Slow;
         internal int Environmental;
         internal bool Updating;
         internal ExternalValues? External;
@@ -26,6 +28,8 @@ internal sealed partial class Effects
         }
         internal void Stop()
         {
+            Movement?.Dispose();
+            Movement = null;
             Listener?.Dispose();
             Listener = null;
             if (External != null)
@@ -50,7 +54,7 @@ internal sealed partial class Effects
             watch.Stop();
             if (enabled)
             {
-                if (host is not EntityPlayer { Alive: false }) StartAltitude(host, watch, now, true);
+                if (host is not EntityPlayer { Alive: false }) RestartInputs(host, watch, now);
                 continue;
             }
             foreach (var effect in watch.Members.ToArray())
@@ -87,8 +91,6 @@ internal sealed partial class Effects
         {
             watch = new();
             altitudes.Add(host, watch);
-            if (pollingEnabled && host is not EntityPlayer { Alive: false })
-                StartAltitude(host, watch, clock(), false);
         }
         // A new grant can have sampled another elevation mid-interval, even
         // if the player returns to the previous height before the next check.
@@ -97,34 +99,52 @@ internal sealed partial class Effects
             listener.Invalidated = true;
 
         if (!watch.Members.Add(effect)) return;
-        if (watch.Listener != null) watch.Acquire(effect, catalog, error, ExternalChanged);
+        if (effect.Definition.NeedsSlowPoll) watch.Slow++;
         if (effect.Definition.Environmental || effect.Definition.ExternalKeys.Length > 0)
-        {
             watch.Environmental++;
-            if (watch.Listener != null) watch.Listener.EverySample = true;
-        }
+        if (pollingEnabled && host is not EntityPlayer { Alive: false })
+            SubscribeInputs(effect, watch, clock());
+    }
+
+    private void SubscribeInputs(Effect effect, AltitudeWatch watch, long now, bool restoring = false)
+    {
+        var host = effect.Host;
+        if (effect.Definition.MovementMask != 0 && host is EntityAgent agent)
+            (watch.Movement ??= new MovementWatch(this, agent, now)).Add(effect, restoring);
+        if (!effect.Definition.NeedsSlowPoll) return;
+        watch.Listener ??= Positions.Subscribe(host, now, AltitudeIntervalMs, HeightChanges,
+            (time, pos, changes) => Poll(host, time, watch, pos.Y, (changes & HeightChanges) != 0));
+        watch.Listener.EverySample = watch.Environmental > 0;
+        watch.Acquire(effect, catalog, error, ExternalChanged);
     }
 
     private void UnwatchAltitude(Effect effect)
     {
         if (!altitudes.TryGetValue(effect.Host, out var watch) || !watch.Members.Remove(effect)) return;
+        if (effect.Definition.MovementMask != 0 && watch.Movement?.Remove(effect) == true)
+        {
+            watch.Movement.Dispose();
+            watch.Movement = null;
+        }
         watch.External?.Release(effect.Definition.ExternalKeys);
         if ((effect.Definition.Environmental || effect.Definition.ExternalKeys.Length > 0) && --watch.Environmental == 0 && watch.Listener != null)
             watch.Listener.EverySample = false;
+        if (effect.Definition.NeedsSlowPoll && --watch.Slow == 0)
+        {
+            watch.Listener?.Dispose();
+            watch.Listener = null;
+        }
         if (watch.Members.Count > 0) return;
         watch.Stop();
         altitudes.Remove(effect.Host);
     }
 
-    private void StartAltitude(Entity host, AltitudeWatch watch, long now, bool refresh)
+    private void RestartInputs(Entity host, AltitudeWatch watch, long now)
     {
         watch.Stop();
         if (!pollingEnabled) return;
-        watch.Listener = Positions.Subscribe(host, now, AltitudeIntervalMs, HeightChanges,
-            (time, pos, changes) => Poll(host, time, watch, pos.Y, (changes & HeightChanges) != 0));
-        watch.Listener.EverySample = watch.Environmental > 0;
-        foreach (var e in watch.Members) watch.Acquire(e, catalog, error, ExternalChanged);
-        if (refresh) Poll(host, now, watch, watch.Listener.Last.Y, true, true);
+        foreach (var e in watch.Members) SubscribeInputs(e, watch, now, restoring: true);
+        Poll(host, now, watch, watch.Listener?.Last.Y ?? host.Pos.Y, true, true);
     }
 
     private bool deferExternal = true;
@@ -171,6 +191,7 @@ internal sealed partial class Effects
             {
                 watch.Sample ??= new();
                 watch.Sample.External = watch.External;
+                watch.Sample.Movement = watch.Movement?.Last;
                 Recheck(effect, true, watch.Sample);
             }
             if (effect.Count == 0 || !watch.Members.Contains(effect)) continue;
@@ -184,14 +205,15 @@ internal sealed partial class Effects
     }
 
     private bool UpdateScales(Effect effect, double? altitude, ExternalValues? external, bool initial,
-        StatSample? stats = null, StatSample? previous = null)
+        StatSample? stats = null, StatSample? previous = null, CountSample? counts = null)
     {
         bool changed = false;
         effect.Run((op, ctx) =>
         {
             var scale = Scaling.Of(op);
             double factor;
-            if (scale?.Source == "altitude" && altitude.HasValue) factor = scale.Normalize(altitude.Value);
+            if (scale?.Input.Counter is {} counter && counts != null) factor = scale.Normalize(counts.Get(counter));
+            else if (scale?.Source == "altitude" && altitude.HasValue) factor = scale.Normalize(altitude.Value);
             else if (scale?.Source == "external" && external != null &&
                      (initial || external.Changed(scale.Input.ExternalKeys)))
                 factor = scale.Normalize(scale.Input.ExternalValue(external));

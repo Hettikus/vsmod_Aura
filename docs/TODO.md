@@ -1,6 +1,6 @@
 # Aura investigation backlog
 
-Reviewed against **Aura 1.0.0-rc.7** and **AuraTestProvider 0.1.18**. The [1.0 release checklist](checklist1.0.md) has **11 of 13 steps complete**. [Live verification](checklist1.0.md#step-10-live-verification) and [release preparation](checklist1.0.md#step-13-release-preparation) remain open.
+Reviewed against **Aura 1.0.0-rc.8** and **AuraTestProvider 0.1.19**. The [1.0 release checklist](checklist1.0.md) has **11 of 13 steps complete**. [Live verification](checklist1.0.md#step-10-live-verification) and [release preparation](checklist1.0.md#step-13-release-preparation) remain open.
 
 The [effect reference](EffectTypes.md#built-in-operations) lists the 43 available operations. This backlog also tracks optional investigations beyond 1.0. Checked entries describe completed work only within the stated scope.
 
@@ -8,10 +8,11 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 
 ## Current verification
 
+- [x] Verify [Aura RC.8 with AuraTestProvider 0.1.19](Atlas.md#rc8) in Atlas on stock 1.22.8, Stratum 1.22.8-stratum.1 and 1.23.0-pre.5. All 17 scenarios passed on each server.
 - [x] Run all 13 [Atlas integration scenarios](Atlas.md#rc7) with Aura RC.7 and AuraTestProvider 0.1.18 on stock 1.22.8, Stratum 1.22.8-stratum.1 and 1.23.0-pre.5. Each passed all 13, including the 11 nested provider checks, two server restarts and the separate survival world.
 
 - [x] The maintainer reported all **11 automatic and 27 live cases** passing with Aura 0.5.91 on [Stratum 1.22.8-stratum.1](Compatibility.md#stratum) after retesting on December 26, 2026. This includes equipment transfer, stack handling, offline and restart persistence, death, combat, movement, synchronization and area membership. The earlier report with seven failures predates the retest.
-- [x] Verify the packaged Aura RC.7 build with 1,955 functional checks each on stock and Stratum 1.22.8 and 1,963 on 1.23.0-pre.5. The [test provider](AuraTestProvider.md) now repeats the public frost burst every three seconds for 20 seconds. The private overlay plays once.
+- [x] Verify the packaged Aura RC.8 build with 2,112 functional checks each on stock and Stratum 1.22.8 and 2,120 on 1.23.0-pre.5. The [test provider](AuraTestProvider.md) now repeats the public frost burst every three seconds for 20 seconds. The private overlay plays once.
 - [ ] Update the [manual armor presets](AuraTestProvider.md#7-combat) for 1.23.0-pre.5. Use finished combined wearables for armor deflection, flexibility and quiet armor. Keep loose bits excluded.
 - [ ] Run the live cases of the [provider suite](AuraTestProvider.md#live-tests-in-recommended-order) on 1.23.0-pre.5. Fully exit the game before updating either ZIP. Check that the client loads Aura and registers the `aura-status` channel before testing movement or visuals.
 - [ ] Finish the separate [multiplayer chat check](AuraTestProvider.md#check-multiplayer-chat) on Stratum. The parser tests cover the complete list and help text. Check that General retains earlier messages after the idle error.
@@ -19,7 +20,8 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 
 ## Documentation and localization
 
-- [x] Add a collapsible reference to the local ModDB description in `aura-desc.txt`. It covers 43 operations, 20 triggers, 25 input sources, seven event values, parameters and [provider localization](DEVELOPERS.md#provider-localization). The file is intentionally excluded from Git.
+- [x] Bundle [Aura Designer](../designer/README.md) with the schema, all 97 examples, JSON export and an optional PNG icon tool. The [Pages workflow](../.github/workflows/designer.yml) publishes only the standalone file.
+- [x] Add a collapsible reference to the local ModDB description in `aura-desc.txt`. It covers 43 operations, 20 triggers, 28 input sources, seven event values, parameters and [provider localization](DEVELOPERS.md#provider-localization). The file is intentionally excluded from Git.
 - [x] Support translated effect titles, descriptions, operation names, tooltips, notifications and IMM settings. Aura ships [English strings](../assets/aura/lang/en.json).
 - [ ] Verify the [private HUD](Compatibility.md#additional-live-checks) with two client languages. Check a translated provider title and description, a missing title, item counters and gain, loss and stack notifications.
 - [ ] Check the description in the ModDB preview before publishing. Expand the reference and vanilla attribute list, follow the section links and check the JSON examples on a narrow screen.
@@ -31,6 +33,12 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 - [x] Check the Simple Alchemy workbench shape offline on both versions. All four orientations resolved the five enabled faces of `alembic/bowl-center/candle/tip` and the expected multiblock cell.
 - [ ] Verify the [timed block example](../examples/specs/block-forge.json) in-world with a matching shape and anchor. Check texture, glow and particle placement from two clients in all four orientations. Disable continuous effects on one client and confirm world light remains visible to both.
 - [ ] Check light propagation and removal on expiry, explicit removal, breakage and chunk reload after expiry. Verify native light returns and neighboring cells stay unchanged. Include a block with its own light getter and check whether it calls the base implementation.
+
+## Custom presentations
+
+- Defer provider-defined item rendering. Revisit stack copies, inventory and dropped views, mesh ownership and compatibility with collectible overrides. Keep the existing built-in item appearance and particle paths.
+- Defer custom screen handlers. Existing fullscreen shaders and screen layers remain available.
+- Verify [custom entity and block handlers](ProviderEvents.md) on a graphical client with native renderers, texture reload, suppression, distance exit and reentry, chunk unload and reconnection.
 
 ## Client-side previews
 
@@ -67,7 +75,7 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 - [ ] Investigate flat `add` for `aura:stepUpSpeed` in blocks per second before multiplication. Decide how to limit flat changes across movement modes. Currently [stepping speed](EffectTypes.md#stepping) supports multiplication only.
 - [x] Verify automatic ascent of a two-block ledge with `high-step` on Stratum 1.22.8.
 - [ ] Check low ceilings, ladder entry, diagonal sneaking and mounted travel on both versions. Test StepUp Advanced's speed patch, height limits and blacklist separately.
-- [ ] **Later** — Consider a per-effect flag to disable stepping modifiers while sneaking.
+- [x] Use the generic [movement condition](EffectTypes.md#movement-conditions) with `sneaking` set to false to suspend a stepping bonus while crouched.
 - [ ] **Later** — Investigate `maxWalkableSlopeGrade` for [1.23 collider slopes](https://github.com/anegostudios/vsessentialsmod/blob/81c063ad72/Entity/Behavior/BehaviorPlayerPhysics.cs#L596-L641). Keep slope limits independent of step height and ascent speed.
 
 ## Terrain and mounts
@@ -159,7 +167,9 @@ Use the older source snapshots below to understand version differences. Run live
 - [x] Verify projectile deflection, armor charges and wear, and fire resistance in the [Stratum combat cases](AuraTestProvider.md#7-combat).
 - [x] Support [incoming and outgoing combat reactions](Reactions.md#combat-events), including generation filters and event-based health amounts. [Partial cleansing](EffectTypes.md#partial-cleansing) can reduce magnitude or duration.
 - [ ] Verify shield blocks, fatal attacks, shot attribution, return damage and held coating transfer on a live multiplayer server. Verify cleanup on death and admin removal.
-- [ ] Consider additional built-in events for crafting, consumption, movement and area entry when a provider needs them. Providers can already [register events](Reactions.md#provider-events).
+- [x] Gate effects on [movement states](EffectTypes.md#movement-conditions) and use `onConditionMet` and `onConditionLost` for sampled transitions.
+- [x] Use [active effect counts](EffectTypes.md#effect-counts) by code or tag for conditions, condition reactions and scaling without polling.
+- [ ] Consider additional built-in events for crafting, consumption and area entry when a provider needs them. Providers can already [register events](Reactions.md#provider-events).
 - [x] [Bulk removal](DEVELOPERS.md#bulk-removal) supports exact code, domain, tag, source and all applied instances on one recipient. [Cleansing](EffectTypes.md#cleansing) already supports all eligible instances, tag filters, exclusions and count limits.
 
 ## Stacking and timing

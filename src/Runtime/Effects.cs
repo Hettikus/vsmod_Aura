@@ -193,7 +193,7 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
             sample!.External = new(catalog, host, error);
             sample.External.Acquire(def.ExternalKeys, false);
         }
-        if (FailedCondition(def, host, link?.Stack, sample, StatSample.Read(host, def)) is int index)
+        if (FailedCondition(def, host, link?.Stack, sample, StatSample.Read(host, def), ReadCounts(host, def)) is int index)
             return Reject(ApplicationFailure.ConditionsFailed, details: details, condition: index);
         var response = Incoming(host, def);
         if (response.Immune) return Reject(ApplicationFailure.Immune);

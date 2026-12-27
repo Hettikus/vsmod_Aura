@@ -162,7 +162,7 @@ internal sealed partial class GameHooks : IDisposable
             {
                 string text = Vintagestory.API.Config.Lang.GetUnformatted(key);
                 return text == key ? null : text;
-            });
+            },__instance.Itemstack.StackSize);
     }
 
     // Both supported versions multiply HP gain and the corresponding hunger cost

@@ -66,7 +66,7 @@ internal sealed partial class Effects
                 Preview = e.Definition.Spec.Preview, Source = e.Origin?.HostCode,
                 MaxCharges = e.Definition.Charges ?? 0, Stacks = counts[e.Definition.Code],
                 StackLimit = e.Limit ?? 1, Tier = e.Tier, IntervalMs = e.Timer.Interval ?? 0,
-                Charges = e.ChargesLeft, CooldownMs = e.Budget?.Interval ?? 0, CooldownRemainingMs = e.CooldownLeft(now),
+                Charges = e.RemainingUses, CooldownMs = e.Budget?.Interval ?? 0, CooldownRemainingMs = e.CooldownLeft(now),
                 RemainingMs = e.Remaining(now), Paused = e.PausedAt != null
             };
         }).ToArray();

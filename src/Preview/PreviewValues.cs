@@ -8,7 +8,8 @@ internal sealed partial class Effects
 {
     // One operation's contribution at the current inputs, before combined caps or vanilla callbacks.
     private OperationPrediction? PreviewValues(Definition def, Entity host, int tier, ItemStack? stack,
-        EnvironmentSample sample, StatSample? stats, float magnitude, float? snapshot, List<OperationPreview> values, ref bool complete)
+        EnvironmentSample sample, StatSample? stats, float magnitude, float? snapshot, List<OperationPreview> values, ref bool complete,
+        CountSample? counts = null)
     {
         if (def.Reactions.Length > 0) complete = false;
         if (def.Operations is [ReactionMarker]) return null;
@@ -32,7 +33,8 @@ internal sealed partial class Effects
             if (op is MovementModifier move && !MovementEnabled(move) || op is ActionSpeed && !actionSpeedEnabled ||
                 op is ModifyEntityProperty && !propertiesEnabled ||
                 !pollingEnabled && scale?.Source is ("altitude" or "external")) continue;
-            double factor = scale?.Source == "stat" ? scale.Normalize(scale.Input.StatValue(stats!)) :
+            double factor = scale?.Input.Counter is {} counter ? scale.Normalize(counts!.Get(counter)) :
+                scale?.Source == "stat" ? scale.Normalize(scale.Input.StatValue(stats!)) :
                 scale?.Source == "external" ? scale.Normalize(scale.Input.ExternalValue(sample.External)) :
                 scale?.Factor(stack, host) ?? 1;
             switch (op)

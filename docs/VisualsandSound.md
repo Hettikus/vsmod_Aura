@@ -1,5 +1,7 @@
 # Aura visuals and sound
 
+For custom `whileActive` layers on entities and placed blocks, see [provider-defined presentations](ProviderEvents.md#register-custom-client-presentations). The guide covers registration, audiences, elapsed time, rendering resources and cleanup.
+
 Aura supports `presentation.onCast`, `presentation.onTrigger` and [`presentation.whileActive`](#continuous-presentations) alongside `operations`. Each entry is a **layer**. A cast can combine 1–8 layers, including several of the same type.
 
 [Creature highlights](#creature-highlights) · [Character animations](#character-animations) · [Placed blocks](#placed-blocks) · [Screen effects](#screen-effects) · [Fullscreen shaders](#fullscreen-shaders) · [Particles](#particles) · [Sound](#sound) · [Audience and range](#audience-and-range) · [Settings and troubleshooting](#settings-and-troubleshooting)

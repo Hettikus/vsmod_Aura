@@ -90,7 +90,7 @@ internal sealed partial class ItemTooltips
                 foreach (var condition in conditions.OfType<JObject>()) lines.Add(ConditionText(condition));
         }
         if (status.StackLimit > 1 || status.Stacks > 1) lines.Add(T("stacks",status.Stacks,status.StackLimit));
-        if (status.Charges is int left) lines.Add(T("charges",left)+"/"+status.MaxCharges);
+        if (status.Charges is int left) lines.Add(T("charges",left)+(status.MaxCharges > 0 ? "/"+status.MaxCharges : ""));
         if (status.CooldownMs > 0) lines.Add(T("cooldown",Math.Ceiling(status.CooldownLeft(elapsed)/1000d),status.CooldownMs/1000d));
         if (status.RemainingMs is long ms) lines.Add(T("remaining",Time(Math.Max(0,ms-(status.Paused ? 0 : elapsed)))));
         else lines.Add(T("permanent"));

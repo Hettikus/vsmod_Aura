@@ -9,6 +9,7 @@
   <ItemGroup>
     <Compile Include="../testprovider/Suite.cs" Link="TestProvider/Suite.cs" />
     <Compile Include="../examples/ProviderUsage.cs" />
+    <Compile Include="../examples/HostOperations.cs" />
     <Compile Include="../examples/MinimalProvider/Stride.cs" />
     <Compile Include="../showcase/Showcase.cs" />
     <EmbeddedResource Include="../showcase/scenes.json" LogicalName="scenes.json" />

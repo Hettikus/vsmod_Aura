@@ -20,6 +20,103 @@ public partial class Scenarios
     private static string[] Casts(ITestPlayer player)=>Messages<string>(player,"CastPacket","Layers").ToArray();
 
     [AtlasScenario]
+    public async Task C_ProviderEvents()
+    {
+        var site = World.Spawn.AddCopy(-4,1,-2);
+        var locust = World.SpawnEntity("game:locust-bronze-hacked",site.AddCopy(1,0,0));
+        var bird = World.SpawnEntity("game:chicken-rooster",site.AddCopy(-1,0,0));
+        var hits = new List<AuraCombatContext>();
+        var kills = new List<AuraCombatContext>();
+        var scoped = new List<AuraCombatContext>();
+        var source = new DamageSource { SourceEntity=locust, Source=EnumDamageSource.Entity, Type=EnumDamageType.BluntAttack };
+        void Hit(AuraCombatContext e) { if (e.DamageSource==source) hits.Add(e); }
+        void Kill(AuraCombatContext e) { if (e.DamageSource==source) kills.Add(e); }
+        Aura.CombatResolved += Hit;
+        Aura.EntityKilled += Kill;
+        using var watch = Aura.SubscribeCombat(locust,e=>{ if (e.DamageSource==source) scoped.Add(e); });
+        try
+        {
+            locust.WatchedAttributes.SetString("guardedPlayerUid",a.Player.PlayerUID);
+            Assert.True(bird.ReceiveDamage(source,1000));
+            var hit = Assert.Single(hits);
+            Assert.Same(hit,Assert.Single(scoped));
+            Assert.Same(bird,hit.Victim);
+            Assert.Same(locust,hit.Attacker);
+            Assert.Equal(a.Player.PlayerUID,hit.SourceEntity!.WatchedAttributes.GetString("guardedPlayerUid"));
+            Assert.True(hit.Lethal && hit.HealthLost>0 && hit.HealthLost<1000);
+            Assert.Equal(hit.HealthLost,Assert.Single(kills).HealthLost);
+
+            var before = Snapshots(b).Length;
+            var visual = EffectSpec.Parse("""
+                {"code":"integration:beacon","duration":{"type":"permanent"},"presentation":{"whileActive":[
+                    {"type":"auratestprovider:signal","audience":"self","color":"private"},
+                    {"type":"auratestprovider:signal","audience":"others","color":"public"}]}}
+                """);
+            Assert.True(Aura.ApplyDirect(a.Entity,visual,Source).Success);
+            await World.Until(()=>Snapshots(a).LastOrDefault()?.Any(s=>s.Contains("auratestprovider:signal"))==true,150);
+            var self = Assert.Single(Snapshots(a).Last(), s => s.Contains("auratestprovider:signal"));
+            Assert.Contains("private",self);
+            var seen = a.Entity.WatchedAttributes.GetString("aura:activeVisuals");
+            Assert.Contains("public",seen);
+            Assert.DoesNotContain("private",seen);
+            Assert.DoesNotContain(Snapshots(b).Skip(before).SelectMany(rows=>rows),s=>s.Contains("private"));
+            World.SetBlock("aurafixture:station",site);
+            await World.Ticks(4);
+            var store = Aura.Storage(World.Api.World.BlockAccessor.GetBlockEntity(site)!);
+            store.Add("rotor",EffectSpec.Parse("""
+                {"code":"integration:rotor","target":"block","duration":{"type":"time","value":2,"unit":"seconds"},
+                 "presentation":{"whileActive":[{"type":"auratestprovider:rotor","speed":1}]}}
+                """));
+            Assert.True(store.IsActive("rotor"));
+            await World.Until(()=>!store.IsActive("rotor"),180);
+        }
+        finally
+        {
+            Aura.CombatResolved -= Hit;
+            Aura.EntityKilled -= Kill;
+            Aura.RemoveBySource(a.Entity,Source);
+            World.SetBlock("game:air",site);
+            if (bird.Alive) bird.Die(EnumDespawnReason.Removed);
+            if (locust.Alive) locust.Die(EnumDespawnReason.Removed);
+        }
+    }
+
+    [AtlasScenario]
+    public async Task C_SneakingTogglesPrivateHunterVision()
+    {
+        var host = a.Entity;
+        var controls = host.ServerControls;
+        bool original = controls.Sneak;
+        int observer = Snapshots(b).Length;
+        var data = Preset("hunter-vision").ToJson();
+        data["conditions"] = JArray.Parse("""[{"source":"movement","key":"sneaking","value":true}]""");
+        bool Visible() => Snapshots(a).LastOrDefault()?.Any(row => row.Contains("highlightEntities")) == true;
+        try
+        {
+            controls.Sneak = false;
+            var result = Aura.ApplyDirect(host,new EffectSpec(data),Source);
+            Assert.True(result.Success && result.Suppressed);
+            Assert.False(Visible());
+            controls.Sneak = true;
+            await World.Until(Visible, 90);
+            Assert.Equal(result.InstanceId,Assert.Single(Aura.GetActiveEffects(host)).Id);
+            controls.Sneak = false;
+            await World.Until(() => !Visible(), 90);
+            Assert.True(Assert.Single(Aura.GetRetainedEffects(host)).IsSuppressed);
+            controls.Sneak = true;
+            await World.Until(Visible, 90);
+            Assert.Equal(result.InstanceId,Assert.Single(Aura.GetActiveEffects(host)).Id);
+            Assert.DoesNotContain(Snapshots(b).Skip(observer).SelectMany(rows => rows),s => s.Contains("highlightEntities"));
+        }
+        finally
+        {
+            controls.Sneak = original;
+            Aura.RemoveBySource(host,Source);
+        }
+        await World.Until(() => !Visible(), 90);
+    }
+
+    [AtlasScenario]
     public async Task C_PrivateSnapshotsPublicCastsAndRemoval()
     {
         await a.TeleportTo(World.Spawn.AddCopy(1,1,0));

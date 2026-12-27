@@ -1,4 +1,4 @@
-# Running Aura 1.0.0-rc.7 tests on Windows
+# Running Aura 1.0.0-rc.8 tests on Windows
 
 The optional [Atlas integration suite](Atlas.md) runs from a source checkout with packaged mods and complete server installations.
 
@@ -15,7 +15,7 @@ Extract the Vintage Story dedicated server ZIP for each version into its own fol
 
 ## Functional and cleanup tests
 
-Open the folder containing `run-tests.py` from `aura-tests-1.0.0-rc.7.zip` in File Explorer. Type `powershell` in the address bar and press Enter. Substitute your server path below.
+Open the folder containing `run-tests.py` from `aura-tests-1.0.0-rc.8.zip` in File Explorer. Type `powershell` in the address bar and press Enter. Substitute your server path below.
 
 ```powershell
 py -3 .\run-tests.py 'D:\VS\1.23.0-pre.5' 2>&1 | Tee-Object -FilePath .\pre5-tests.log
@@ -51,7 +51,7 @@ The 1.22.8 reference run passes 1,955 checks. Compare the Stratum result with th
 
 ### Vanilla 1.22.8 with Tungsten
 
-Use a separate stock 1.22.8 server and a disposable data folder. Place the Aura 1.0.0-rc.7 ZIP and [Tungsten 1.3.9](https://mods.vintagestory.at/show/mod/35001) together in that data folder's `Mods` subfolder. The functional runner loads game assemblies and cannot activate Tungsten. Start the server itself for this check.
+Use a separate stock 1.22.8 server and a disposable data folder. Place the Aura 1.0.0-rc.8 ZIP and [Tungsten 1.3.9](https://mods.vintagestory.at/show/mod/35001) together in that data folder's `Mods` subfolder. The functional runner loads game assemblies and cannot activate Tungsten. Start the server itself for this check.
 
 ```powershell
 $Server = 'D:\VS\1.22.8'

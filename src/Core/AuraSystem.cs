@@ -27,6 +27,7 @@ public sealed partial class AuraSystem : ModSystem
 
     public override void AssetsLoaded(ICoreAPI api)
     {
+        catalog.Presentations.Closed = true;
         if (api.Side != EnumAppSide.Server) return;
         catalog.CloseRegistration();
     }
@@ -114,6 +115,8 @@ public sealed partial class AuraSystem : ModSystem
     private void Despawn(Entity entity, EntityDespawnData reason) => Unload(entity);
     private void Unload(Entity host)
     {
+        catalog.Combat.Forget(host);
+        catalog.Kills.Forget(host);
         watchedDiagnostics?.Untrack(host);
         areas?.Exit(host);
         if (host is EntityPlayer player && online.Remove(player))
@@ -157,6 +160,8 @@ public sealed partial class AuraSystem : ModSystem
     {
         if (disposed) return;
         disposed = true;
+        catalog.Combat.Clear();
+        catalog.Kills.Clear();
         watchedDiagnostics?.Dispose();
         watchedDiagnostics = null;
         foreach (var gear in equipment.Values) gear.Dispose();

@@ -1,0 +1,21 @@
+{
+  "code": "example:sneaking-hunter",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "conditions": [
+    { "source": "movement", "key": "sneaking", "value": true },
+    { "source": "movement", "key": "moving", "value": false }
+  ],
+  "presentation": {
+    "whileActive": [
+      {
+        "type": "aura:highlightEntities",
+        "tags": ["animal"],
+        "mode": "outline",
+        "occlusion": "vegetation",
+        "maxRange": 50,
+        "color": "#FFCA52"
+      }
+    ]
+  }
+}

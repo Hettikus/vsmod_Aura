@@ -52,6 +52,12 @@ def verify():
     extended = extend(schema,[load("schema/example.operations.json")])
     Draft7Validator.check_schema(extended)
     custom = Draft7Validator(extended)
+    for spec, field in [("tool-yield","bonus"),("station-speed","factor")]:
+        host = load(f"examples/specs/{spec}.json")
+        custom.validate(host)
+        host["operations"][0][field] = -1
+        if custom.is_valid(host):
+            raise ValueError(f"{spec} skipped its provider schema")
     example = load("examples/specs/heal.json")
     custom.validate(example)
     example["operations"][0]["amount"] = "invalid"

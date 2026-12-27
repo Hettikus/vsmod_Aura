@@ -20,7 +20,7 @@ internal sealed class CombatFrame
     internal float Before, Raw, Damage;
     internal ItemStack? Armor, Weapon;
     internal ItemSlot? Slot;
-    internal bool Blocked, Deflected, Resolved;
+    internal bool Blocked, Deflected, Resolved, Lethal, Triggered;
     internal EventData Data(Entity? other, float damage, float health) =>
         new(other,Source,Raw,damage,Math.Clamp(Before-health,0,Math.Max(0,Before)),Math.Max(0,health-Before),
             Armor:Armor,Weapon:Slot,WeaponStack:Weapon);
@@ -69,34 +69,49 @@ internal sealed class CombatFrame
         // Condition callbacks can heal during the HP write. A subsequent heal must
         // not erase the damage event or change the amount available to lifesteal.
         float hp = frame.Source.Type == EnumDamageType.Heal ? __instance.Health : Math.Max(0,frame.Before - __1);
-        frame.Runtime.AfterDamage(frame,__1,hp);
+        frame.Runtime.AfterDamage(frame,__1,hp,__instance.Health);
     }
 }
 
 internal sealed partial class Effects
 {
+    private bool notifyingCombat;
+
+    private void PublishCombat(CombatSignal signal, AuraCombatContext? context)
+    {
+        if (context == null || signal.Empty || notifyingCombat || Disabled) return;
+        notifyingCombat = true;
+        try { signal.Publish(context,error); }
+        finally { notifyingCombat = false; }
+    }
+
     internal CombatFrame? ObserveCombat(EntityBehaviorHealth health, DamageSource source, float amount)
     {
-        if (Disabled || eventIndex.Count == 0 || source == null || !(amount > 0) || source.Source == EnumDamageSource.Revive ||
+        if (Disabled || (eventIndex.Count == 0 && catalog.Combat.Empty && catalog.Kills.Empty) ||
+            source == null || !(amount > 0) || source.Source == EnumDamageSource.Revive ||
             health.entity.World?.Side == EnumAppSide.Client) return null;
         var target = health.entity;
         var attacker = source.GetCauseEntity();
         if (attacker == target || attacker is IProjectile) attacker = null;
-        if (!eventIndex.ContainsKey(target) && (attacker == null || !eventIndex.ContainsKey(attacker))) return null;
+        if (!eventIndex.ContainsKey(target) && (attacker == null || !eventIndex.ContainsKey(attacker)) &&
+            !catalog.Combat.Observed(target,attacker) && !catalog.Kills.Observed(target,attacker)) return null;
         var slot = source.SourceEntity is EntityAgent && attacker is EntityPlayer player && player.Player != null
             ? player.RightHandItemSlot : null;
         return new() { Runtime=this,Host=target,Source=source,Attacker=attacker,Before=health.Health,Raw=amount,
-            Slot=slot,Weapon=slot?.Itemstack };
+            Slot=slot,Weapon=slot?.Itemstack,Triggered=depth>0 };
     }
 
-    internal void AfterDamage(CombatFrame frame, float amount, float hp)
+    internal void AfterDamage(CombatFrame frame, float amount, float hp, float? observedHealth = null)
     {
         var host = frame.Host;
         var attacker = frame.Attacker;
         var data = frame.Data(attacker,Math.Max(0,amount),hp);
+        if (catalog.HasCombatReactions || catalog.Combat.Observed(host,attacker))
+            data = data with { Combat = new(host,data,frame,frame.Lethal,frame.Triggered,observedHealth ?? hp) };
         if (frame.Source.Type == EnumDamageType.Heal)
         {
             if (data.Healing > 0) Fire(host,"onHealReceived",data);
+            PublishCombat(catalog.Combat,data.Combat);
             return;
         }
         var dealt = data with { Other=host };
@@ -104,19 +119,27 @@ internal sealed partial class Effects
             Fire(attacker,"onAttack",dealt);
         if (frame.Blocked) Fire(host,"onBlock",data);
         if (frame.Deflected) Fire(host,"onDeflect",data);
-        if (data.Lost <= 0 || amount <= 0) return;
-        Fire(host,"onDamageReceived",data);
-        if (attacker != null) Fire(attacker,"onDamageDealt",dealt);
+        if (data.Lost > 0 && amount > 0)
+        {
+            Fire(host,"onDamageReceived",data);
+            if (attacker != null) Fire(attacker,"onDamageDealt",dealt);
+        }
+        PublishCombat(catalog.Combat,data.Combat);
     }
 
     internal void CombatDeath(Entity host, DamageSource? cause)
     {
-        if (eventIndex.Count == 0) return;
+        if (Disabled) return;
         var frame = cause == null ? null : CombatFrame.For(host,cause);
+        if (frame != null) frame.Lethal = true;
+        if (eventIndex.Count == 0 && catalog.Kills.Empty) return;
         Entity? killer = cause?.GetCauseEntity();
         if (killer == host || killer is IProjectile) killer = null;
         var data = frame?.Data(killer,frame.Damage,0) ?? new EventData(killer,cause);
+        if (catalog.HasCombatReactions || catalog.Kills.Observed(host,killer))
+            data = data with { Combat = new(host,data,frame,true,frame?.Triggered ?? depth>0,frame == null ? null : 0) };
         Fire(host,"onDeath",data);
         if (killer != null) Fire(killer,"onKill",data with { Other=host });
+        PublishCombat(catalog.Kills,data.Combat);
     }
 }

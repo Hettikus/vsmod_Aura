@@ -1,6 +1,6 @@
 # Aura effect reference
 
-[Editor schema](../schema/aura-effect.schema.json) · [Validation diagnostics, sample commands and third-party extensions](Validation.md)
+[Aura Designer](https://hettikus.github.io/vsmod_Aura/) · [Editor schema](../schema/aura-effect.schema.json) · [Validation diagnostics, sample commands and third-party extensions](Validation.md)
 
 Check [operation availability](DEVELOPERS.md#operation-discovery) with the server API or `/aura types <operation>` before relying on an optional integration.
 
@@ -434,7 +434,7 @@ Matching uses the entire block code, ignoring case. `*` matches any sequence and
 
 ## Stepping
 
-[High step](../examples/specs/high-step.json) gives a vanilla player a 1.1-block step and 50% faster ascent. Both operations apply while sneaking, walking and sprinting. They affect automatic steps on the recipient. To change a mount's movement, apply the effect to the mount.
+[High step](../examples/specs/high-step.json) gives a vanilla player a 1.1-block step and 50% faster ascent. Both operations apply while sneaking, walking and sprinting. To pause the bonus while sneaking, add the [movement condition](#movement-conditions) `{"source":"movement","key":"sneaking","value":false}`. To change a mount's automatic steps, apply the effect to the mount.
 
 ```json
 [
@@ -589,6 +589,8 @@ Add a top-level `conditions` array. Attribute conditions support [nested keys an
 | `stackAttribute` | Required `key` in item attributes | Provider calls `NotifyAttributeChanged(slot)` for linked items |
 | `durability` | 0–1 remaining, falling back to clothing condition | Wear or a slot notification |
 | `stat` | [Blended entity stat](#blended-stat-inputs) with an exact `key` and optional `relativeTo`. | Read immediately on application, then once per one-second change window. |
+| [`effectCount`](#effect-counts) | Other active Aura instances on this recipient with the exact effect code in `key`. | On changes to active effects |
+| [`effectTagCount`](#effect-counts) | Other active Aura instances with the exact descriptive tag in `key`. | On changes to active effects |
 | `external` | Public numeric behavior property, e.g. `thirst:CurrentHydration`. Optional `relativeTo` uses the same syntax. | [Shared two-second samples](DEVELOPERS.md#external-numeric-sources) for lasting effects, with optional immediate notifications. Instant conditions read once. |
 | `altitude` | −1 at bottom, 0 at sea level, 1 at top | Polling-based |
 | `light` | Block light or daylight adjusted for time of day, whichever is brighter, one block above the feet | Polling-based |
@@ -597,6 +599,7 @@ Add a top-level `conditions` array. Attribute conditions support [nested keys an
 | `blockLight` | Block light alone | Polling-based |
 | `maxLight` | Higher of raw sky light and block light, independent of time | Polling-based |
 | `underwater` | Boolean `value`, optional `liquids` filter at eye height | Polling-based |
+| [`movement`](#movement-conditions) | One movement `key` and a boolean `value` on a player or creature | Polling-based, 100 ms |
 | `trait` | Boolean `value` and `key` for class traits or extra traits | Watched class and extra trait changes |
 | `characterClass` | Boolean `value` and `key` for the actual class code | Watched class changes |
 | `temperature` | Local climate in °C at the recipient | Polling-based |
@@ -621,10 +624,65 @@ Add a top-level `conditions` array. Attribute conditions support [nested keys an
 - **Lighting.** Use `{"source":"light","min":10}` for illumination from either daylight or blocks. These are [vanilla light readings](https://apidocs.vintagestory.at/api/Vintagestory.API.Common.EnumLightLevelType.html) one block above the feet. A torch-lit cave can pass both `sunlight` at zero and `light` at ten or higher. Dynamic light rendered by the client may differ. These inputs are conditions only.
 - **Submersion.** Aura checks the liquid surface against standing or swimming eye height, independently of oxygen and water breathing. The default list is `["water","saltwater","boilingwater"]`. Supply `liquids` to replace it with a single liquid code or a nonempty list. A false value requires the eyes to be outside the selected liquids.
 - **Players.** Use `{"source":"characterClass","key":["hunter","malefactor"],"value":true}` to allow either class. Use `{"source":"trait","key":"frail","value":false}` to exclude a trait. Codes are case-sensitive. True requires at least one match, false requires none. Both checks fail on nonplayers and before class selection. Providers changing `extraTraits` must call `WatchedAttributes.MarkPathDirty("extraTraits")` after writing the array. A trait acquired separately can pass a trait check without changing the class.
-- **Polling.** Lasting effects share a two-second scheduler entry per recipient. Each environmental reading is reused across effects within a poll. With [polling disabled](Server.md#server-polling-switch), every polling-based leaf fails, including negative checks. Other alternatives remain live. Instant actions still sample once. Calendar ranges use normal numeric ordering. Use `any` with two hour ranges across midnight.
+- **Polling.** Lasting effects share one scheduled callback per recipient. Environmental checks use a two-second interval. Movement uses 100 ms. Each environmental reading is reused across effects within a poll. With [polling disabled](Server.md#server-polling-switch), every polling-based leaf fails, including negative checks. Other alternatives remain live. Instant actions still sample once. Calendar ranges use normal numeric ordering. Use `any` with two hour ranges across midnight.
 - **Items.** Pure item operations only accept `durability`, `stackAttribute` and `collectibleAttribute` leaves, even in nested groups. Durability cannot gate maximum durability. Consuming a dose freezes the item branches. A failed item check rejects the dose only if it makes the whole condition impossible. Remaining recipient branches stay live. Equipment links keep both inputs live.
 
 See [Cave diver](../examples/specs/cave-diver.json) for a complete nested example.
+
+### Effect counts
+
+Use `effectCount` for one qualified effect code and `effectTagCount` for a family of effects. Both accept one case-sensitive `key`. A missing match gives **zero**. Use `min: 1` for presence, `max: 0` for absence, or negate a range. Combine several checks with [`all` or `any`](#condition-groups).
+
+The [Cornered example](../examples/specs/cornered.json) grants +5% melee damage per active debuff, up to +15%. Exhaustion suspends the entire bonus.
+
+```json
+{
+  "conditions": [
+    { "source": "effectTagCount", "key": "debuff", "min": 1 },
+    { "source": "effectCount", "key": "example:exhausted", "min": 1, "negate": true }
+  ]
+}
+```
+
+Each active instance counts once, regardless of its operation count. Three stacks of poison tagged `debuff` contribute three even when they share one stacking slot. Tag matching uses the top-level `tags` array. The reading instance excludes itself, so another stack of the same code still counts.
+
+Disabled, suppressed, expired and condition-failing instances contribute zero. A stored dose starts counting only after application to the entity. Equipment can grant a count-based effect through `wearerEffects`. Item-only and block-only effects have no entity recipient to query.
+
+Aura checks instant effects on use and updates lasting effects during normal effect resolution without polling. A closed gate keeps its timer and reserved slots. Use [condition reactions](Reactions.md#lifecycle-and-conditions) for one action on crossing a threshold. Initial evaluation is silent.
+
+Avoid circular activation rules such as A requiring B and B requiring A to be absent. Aura diagnoses the loop and suppresses the dependent effects until the loop is broken. Two bonuses can safely scale from each other's presence when neither controls the other's activation.
+
+### Movement conditions
+
+Use `movement` to gate an effect on its recipient's current state. [Sneaking hunter](../examples/specs/sneaking-hunter.json) outlines animals within 50 blocks through vegetation while the player crouches in place. Remove the second condition to keep the outlines while moving in a crouch.
+
+```json
+{
+  "conditions": [
+    { "source": "movement", "key": "sneaking", "value": true },
+    { "source": "movement", "key": "moving", "value": false }
+  ]
+}
+```
+
+Each condition takes one case-sensitive key. States can overlap. Use `any` to allow multiple modes, `all` to require a combination and `negate` to invert a leaf. The source supports players and other `EntityAgent` recipients. A missing agent fails either boolean test. For a piece of equipment put the check on its `wearerEffects` child.
+
+| Key | When true |
+|---|---|
+| `sneaking` | Sneak is active, including at rest. Descending a ladder, diving, flying, gliding, floor sitting and riding are excluded. |
+| `sprinting` | Sprint and a movement direction are active in normal travel. Pushing against a wall can still pass. Sneaking takes precedence. |
+| `walking` | Directional input and actual horizontal motion on the ground during ordinary travel. Sneaking and sprinting are excluded. |
+| `moving` | The recipient's own motion in any direction exceeds the vanilla animation threshold. Includes falling and knockback. A seated rider can have zero motion on a moving mount. |
+| `swimming` | Vanilla swimming state. Use `underwater` for eye submersion. |
+| `climbing` | Vanilla climbing state, including ladders and Aura wall climbing. |
+| `flying` | Flight or player free movement, excluding gliding. |
+| `gliding` | Gliding is active. |
+| `falling` | Airborne with vertical motion below −0.05 in vanilla motion units. Liquid contact, swimming, climbing, flight, gliding, sitting and riding are excluded. |
+| `onGround` | The recipient's vanilla ground contact flag is set. |
+| `mounted` | The recipient occupies a mount or vehicle seat. |
+| `sitting` | Sitting on the floor. Use `mounted` for seats. |
+
+**Polling-based.** The server checks immediately on application and every 100 ms of unpaused time for recipients with lasting movement conditions. Only effects using a changed state need another check. A brief transition between samples can be missed. If a condition fails, Aura suspends the effect while its timer runs and its stacking slots stay reserved. Reactivation uses the same instance. For a one-time action on a transition see [condition events](Reactions.md#lifecycle-and-conditions).
 
 ## Survival operations
 
@@ -736,6 +794,8 @@ See the vanilla selection handlers in [1.22.7](https://github.com/anegostudios/v
 
 ### Health
 
+For a one-use safeguard against lethal damage, see [Preventing death from damage](Reactions.md#preventing-death-from-damage). The example reacts as HP crosses zero and sets it to 1 before vanilla checks for death. It cannot intercept direct `Die()` calls.
+
 [Health draught](../examples/specs/health-percent.json) requests 8 HP of healing for a target with 32 maximum HP, regardless of current HP. Use `-25` to request 8 HP of internal injury damage instead. Damage can kill. Vintage Story applies its normal health rules and other mods can modify or cancel the request.
 
 ```json
@@ -815,16 +875,17 @@ Use exactly one operation. All trigger fields except `type` are optional.
 | `priority` | 0 | Integer. Higher goes first within a stage, then application order. |
 | `cooldown` | None | Positive duration using the usual time units. Calendar units resolve to milliseconds at creation. |
 | Top-level `charges` | Unlimited | Positive integer attempts per instance. Separate from a stored consumable's application doses. |
+| [`consumeHost`](Reactions.md#using-items-as-charges) | `false` | On a wearer trigger, spend one item from its original stack on success. Omit `charges`. Failed rolls keep the item and start cooldown. |
 
 **Resolution order.** The server handles direct player or entity attacks that reach the vanilla health delegates. Vanilla shields and armor resolve normally, including wear. [Flat reduction](#flat-damage-reduction) applies before the roll. Zero remaining damage costs nothing. Equipment damage immunity then prevents all rolls. Only the struck armor piece can attempt its wearer effects. Personal damage immunity comes next, followed by personal effects. A matching Aura damage multiplier of zero counts as immunity. Other damage modifiers retain their usual delegate order.
 
-Each eligible effect rolls once per damage event until one succeeds. Both outcomes spend one charge and start that effect's cooldown. A failed armor roll lets a talent try. Separate projectile damage events resolve independently. Cooldowns, false conditions, suppression and nonmatching filters skip the attempt entirely. Deflection cancels the remaining HP damage. It leaves projectile handling, knockback and item wear to the game. Damage that bypasses the health delegates cannot trigger this operation.
+Each eligible effect rolls once per damage event until one succeeds. Both outcomes start that effect's cooldown. With explicit `charges`, either outcome spends an attempt. With `consumeHost`, only a successful deflection takes an item. A failed armor roll lets a talent try. Separate projectile damage events resolve independently. Cooldowns, false conditions, suppression and nonmatching filters skip the attempt entirely. Deflection cancels the remaining HP damage. It leaves projectile handling, knockback and item wear to the game. Damage that bypasses the health delegates cannot trigger this operation.
 
 **Armor.** Put the reaction in `wearerEffects`. Aura observes the [1.22 armor wear call](https://github.com/anegostudios/vssurvivalmod/blob/849fa8cad9/Systems/WearableStats.cs) or [1.23 finished armor wear call](https://github.com/anegostudios/vssurvivalmod/blob/7870ec0f3e/Systems/WearableStats.cs). Without a matching wear call and a still-active wearer effect, armor cannot roll. Set `stacking.sameEffect` to 2 to allow all three pieces to be active simultaneously. The struck piece still has to match. A shield with [held activation](DEVELOPERS.md#item-activation) supplies a personal reaction. Vanilla blocking still resolves first.
 
-**State.** Charges and cooldowns survive suppression and refresh. Player timers pause offline. Wearer budgets stay with the coating across transfers and use world time. The last attempt removes the reaction, even on failure. If all wearer effects have spent their charges and the coating has no item operations, Aura removes the coating immediately and frees its stacking slot. A suppressed coating can then resume. Remaining charges, unlimited wearer effects or independent item operations keep a mixed coating in place. Its normal wear or time limit still ends the entire coating. Reapplying a fresh coating or granting a new instance supplies a new budget. For a permanent talent with recurring attempts, omit `charges`. Area emitters do not accept hit triggers.
+**State.** For explicit `charges`, the remaining attempts and cooldowns survive suppression and refresh. Player timers pause offline. Wearer budgets stay with the coating across transfers and use world time. The last attempt removes the reaction, even on failure. If all wearer effects have spent their charges and the coating has no item operations, Aura removes the coating immediately and frees its stacking slot. A suppressed coating can then resume. Remaining charges, unlimited wearer effects or independent item operations keep a mixed coating in place. Its normal wear or time limit still ends the entire coating. Reapplying a fresh coating or granting a new instance supplies a new budget. For a permanent talent with recurring attempts, omit `charges`. Area emitters do not accept hit triggers.
 
-**Feedback.** Inspect `EffectStatus.RemainingCharges` and `CooldownRemainingMs`. [Item tooltips](DEVELOPERS.md#item-tooltips) show remaining attempts per wearer effect alongside any remaining coating wear. The HUD draws the charge count in the upper right, a shrinking shaded overlay and cooldown seconds over the icon. The duration label stays below. Cooldowns use deadline comparisons without polling or countdown packets. Providers receive `attempted` for failure and `triggered` for success. The last attempt also produces `depleted`. Only success plays `presentation.onTrigger` layers.
+**Feedback.** Inspect `EffectStatus.RemainingCharges` and `CooldownRemainingMs`. With `consumeHost`, the remaining count comes directly from the stack. [Item tooltips](DEVELOPERS.md#item-tooltips) show remaining attempts per wearer effect alongside any remaining coating wear. The HUD draws the charge count in the upper right, a shrinking shaded overlay and cooldown seconds over the icon. The duration label stays below. Cooldowns use deadline comparisons without polling or countdown packets. Providers receive `attempted` for failure and `triggered` for success. The last attempt also produces `depleted`. Only success plays `presentation.onTrigger` layers.
 
 ### Damage resistance and immunity
 
@@ -1327,11 +1388,12 @@ Add `scaling` to `aura:fallGravity`, `aura:climbingSpeed`, `aura:stepHeight`, `a
 | `stackAttribute` | A numeric key on the individual stack | Live on item reads. Mark the slot dirty after edits for linked stats. |
 | `entityAttribute` | A numeric key in the recipient's server attributes | Call `aura.NotifyAttributeChanged(entity, key)`. See [rage](../examples/specs/rage.json). |
 | `stat` | [Blended entity stat](#blended-stat-inputs) by exact name, optionally divided by another stat. | One deferred notification listener per recipient. |
+| [`effectCount`, `effectTagCount`](#effect-counts) | Active instances on this entity by exact code or tag. Use one `key` and omit `relativeTo`. | Updated during effect resolution without polling. |
 | `external` | Case-sensitive `behavior:Property` on the recipient. Optional `relativeTo` divides by a positive property. | **Polling-based.** One shared read per key per recipient every two unpaused seconds. [Registered notifications](DEVELOPERS.md#optional-change-notifications) can also trigger immediate updates when [deferral](Server.md#defer-external-notifications) is off. |
 | `altitude` | Recipient’s height relative to sea level from −1 to +1. Omit `key`. | **Polling-based.** One shared check every two unpaused seconds per affected entity. |
 | `watchedAttribute` | A numeric path in the recipient’s watched attributes | Aura listens for changes to the parent keys of the numerator and optional denominator. The [server setting](Server.md#deferred-watched-attributes) controls scaling deferral per root. |
 
-Attribute sources support [nested keys and ratios](#nested-attribute-paths). Item modifiers can read the three item sources. Entity stat and numeric property contributions can read all eight. An item source requires a stored item. `Apply` snapshots its value and `Link` tracks it live. Attribute keys accept integer, long, float or double values. A missing, nonnumeric or nonfinite attribute gives zero effectiveness. Missing stat inputs suppress the effect. The watched `stats` tree is reserved. Use `temporalStability` for the player's meter. Aura rejects its internal `aura:temporalDrain` and `aura:temporalRecovery` multipliers in both `key` and `relativeTo` to prevent feedback loops. A numeric zero still uses the configured curve.
+Attribute sources support [nested keys and ratios](#nested-attribute-paths). Item modifiers can read the three item sources. Entity stat and numeric property contributions can read all ten. An item source requires a stored item. `Apply` snapshots its value and `Link` tracks it live. Attribute keys accept integer, long, float or double values. A missing, nonnumeric or nonfinite attribute gives zero effectiveness. Missing stat inputs suppress the effect. The watched `stats` tree is reserved. Use `temporalStability` for the player's meter. Aura rejects its internal `aura:temporalDrain` and `aura:temporalRecovery` multipliers in both `key` and `relativeTo` to prevent feedback loops. A numeric zero still uses the configured curve.
 
 The default endpoints are 0 and 1. The endpoints must differ. Set `zeroEffectAt` above `fullEffectAt` to reverse scaling on any supported source. For example, [Unstable Fury](../examples/specs/unstable-fury.json) grants +0% melee damage at full stability, +25% at half stability and +50% at zero stability. Aura clamps `(input - zeroEffectAt) / (fullEffectAt - zeroEffectAt)` to 0–1, then raises the result to `exponent` to obtain the final factor. At factor `f`, additions use `value × f` and multipliers use `1 + (value − 1) × f`. A 0.75 multiplier becomes 0.875 at half strength. Scaling never rewrites the original value or restarts a deadline.
 
@@ -1539,6 +1601,10 @@ To permit extra copies of a single code, use `scope: sameEffect` with `effect`. 
 Limit modifiers take signed integers. Omit stacking on the modifier itself. The effective limit starts at one, adds the largest participating instance bonus and adds all recipient modifiers. The minimum is one. Increasing capacity never creates new instances.
 
 ## Custom operation example
+
+Providers can register a [combat action](ProviderEvents.md#read-the-same-context-from-a-json-reaction) with the full event context. Custom [entity and block presentations](ProviderEvents.md#register-custom-client-presentations) have their own registry and may run without gameplay operations.
+
+Providers can also register [operations on the stack or block entity itself](HostOperations.md). [Tool yield](../examples/specs/tool-yield.json) combines a custom `IAuraItemOperation` with `aura:modifyItemStat`. [Station speed](../examples/specs/station-speed.json) uses `IAuraBlockOperation` with `"target": "block"`. Both require the [example provider types](../examples/HostOperations.cs). Their names are examples, outside the built-in catalog.
 
 [Flat healing](../examples/specs/heal.json) uses `example:restoreHealth` with `amount: 7`. This example requires a provider to register its own operation. The [test provider](../tests/SpecTests.cs) records the requested amount for verification. For standard healing use the [built-in health operations](#health).
 

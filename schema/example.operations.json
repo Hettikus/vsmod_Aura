@@ -7,5 +7,23 @@
       "type": { "const": "example:restoreHealth" },
       "amount": { "type": "integer", "description": "Health points restored by the provider." }
     }
+  },
+  "example:toolYield": {
+    "type": "object",
+    "required": ["type", "bonus"],
+    "additionalProperties": false,
+    "properties": {
+      "type": { "const": "example:toolYield" },
+      "bonus": { "type": "number", "minimum": 0 }
+    }
+  },
+  "example:stationSpeed": {
+    "type": "object",
+    "required": ["type", "factor"],
+    "additionalProperties": false,
+    "properties": {
+      "type": { "const": "example:stationSpeed" },
+      "factor": { "type": "number", "minimum": 0 }
+    }
   }
 }
