@@ -2,8 +2,8 @@
   "type": "code",
   "modid": "auratestprovider",
   "name": "Aura Test Provider",
-  "version": "0.1.15",
+  "version": "0.1.17",
   "description": "Optional administrator test scenarios for Aura. Use /auratest on a test world.",
   "side": "Universal",
-  "dependencies": { "game": "1.22.8", "aura": "1.0.0-rc.4" }
+  "dependencies": { "game": "1.22.8", "aura": "1.0.0-rc.6" }
 }

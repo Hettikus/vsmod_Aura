@@ -63,7 +63,6 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
     private List<Entry> active=[];
     private readonly List<(Entity Entity,double D2)> nearby=[];
     private readonly Vec3d center=new();
-    private readonly Ray ray=new();
     private AABBIntersectionTest? test;
     private EntityPartitioning? partitions;
     private long next;
@@ -99,18 +98,20 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
         foreach (var entry in active) entry.Sight.Clear();
     }
 
-    private bool ClearSight(Entry entry,Vec3d eye,Entity e)
+    internal static bool ClearSight(AABBIntersectionTest test,BlockFilter blocks,EntityPlayer viewer,Entity e)
     {
         if (e.SelectionBox is not {} box) return false;
-        test??=new(api.World.InteresectionTester.bsTester);
+        // Check the player's view in every camera mode. A ray from the base can hit the hill underfoot.
+        var ray=test.ray;
+        var origin=viewer.Pos;
+        var eye=ray.origin.Set(origin.X,origin.InternalY,origin.Z).Add(viewer.LocalEyePos);
         var p=e.Pos;
-        ray.origin.Set(eye);
         foreach (double fraction in (ReadOnlySpan<double>)[.5,.85,.15])
         {
             ray.dir.Set(p.X+(box.X1+box.X2)*.5-eye.X,p.InternalY+box.Y1+box.YSize*fraction-eye.Y,
                 p.Z+(box.Z1+box.Z2)*.5-eye.Z);
             test.LoadRayAndPos(ray);
-            if (test.GetSelectedBlock((float)ray.dir.Length(),entry.Blocks)==null) return true;
+            if (test.GetSelectedBlock((float)ray.dir.Length(),blocks)==null) return true;
         }
         return false;
     }
@@ -168,7 +169,8 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
                     if ((!known || now-sight.Checked>=250) && budget>0)
                     {
                         budget--;
-                        entry.Sight[e.EntityId]=sight=(now,ClearSight(entry,self.CameraPos,e));
+                        test??=new(api.World.InteresectionTester.bsTester);
+                        entry.Sight[e.EntityId]=sight=(now,ClearSight(test,entry.Blocks,self,e));
                     }
                     if (!sight.Clear || now-sight.Checked>=500) continue;
                 }

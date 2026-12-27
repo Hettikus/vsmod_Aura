@@ -1,6 +1,6 @@
 # Aura investigation backlog
 
-Reviewed against **Aura 1.0.0-rc.4** and **AuraTestProvider 0.1.15**. The [1.0 release checklist](checklist1.0.md) has **11 of 13 steps complete**. [Live verification](checklist1.0.md#step-10-live-verification) and [release preparation](checklist1.0.md#step-13-release-preparation) remain open.
+Reviewed against **Aura 1.0.0-rc.6** and **AuraTestProvider 0.1.17**. The [1.0 release checklist](checklist1.0.md) has **11 of 13 steps complete**. [Live verification](checklist1.0.md#step-10-live-verification) and [release preparation](checklist1.0.md#step-13-release-preparation) remain open.
 
 The [effect reference](EffectTypes.md#built-in-operations) lists the 43 available operations. This backlog also tracks optional investigations beyond 1.0. Checked entries describe completed work only within the stated scope.
 
@@ -8,9 +8,12 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 
 ## Current verification
 
+- [x] Run all 10 [Atlas integration scenarios](Atlas.md#results) with Aura RC.6 and AuraTestProvider 0.1.17 on stock 1.22.8, Stratum 1.22.8-stratum.1 and 1.23.0-pre.5. Each passed all 10, including the 11 nested provider checks and two real server restarts.
+
 - [x] The maintainer reported all **11 automatic and 27 live cases** passing with Aura 0.5.91 on [Stratum 1.22.8-stratum.1](Compatibility.md#stratum) after retesting on December 26, 2026. This includes equipment transfer, stack handling, offline and restart persistence, death, combat, movement, synchronization and area membership. The earlier report with seven failures predates the retest.
-- [x] Verify the packaged Aura build with 1,881 functional checks on 1.22.8 and 1,889 on 1.23.0-pre.5. The [test provider](AuraTestProvider.md) now repeats the public frost burst every three seconds for 20 seconds. The private overlay plays once.
-- [ ] Run the [provider suite](AuraTestProvider.md#live-tests-in-recommended-order) on 1.23.0-pre.5. Fully exit the game before updating either ZIP. Check that the client loads Aura and registers the `aura-status` channel before testing movement or visuals.
+- [x] Verify the packaged Aura RC.6 build with 1,904 functional checks each on stock and Stratum 1.22.8 and 1,912 on 1.23.0-pre.5. The [test provider](AuraTestProvider.md) now repeats the public frost burst every three seconds for 20 seconds. The private overlay plays once.
+- [ ] Update the [manual armor presets](AuraTestProvider.md#7-combat) for 1.23.0-pre.5. Use finished combined wearables for armor deflection, flexibility and quiet armor. Keep loose bits excluded.
+- [ ] Run the live cases of the [provider suite](AuraTestProvider.md#live-tests-in-recommended-order) on 1.23.0-pre.5. Fully exit the game before updating either ZIP. Check that the client loads Aura and registers the `aura-status` channel before testing movement or visuals.
 - [ ] Finish the separate [multiplayer chat check](AuraTestProvider.md#check-multiplayer-chat) on Stratum. The parser tests cover the complete list and help text. Check that General retains earlier messages after the idle error.
 - [ ] Complete the [Windows x64 checks](WindowsTests.md) and [additional live checks](Compatibility.md#additional-live-checks), including missing providers and clean uninstall. Run [the sample command](MinimalProvider.md) with a connected player. Track release decisions in [step 13](checklist1.0.md#step-13-release-preparation).
 
@@ -98,6 +101,8 @@ The [entity property modifier](EffectTypes.md#entity-property-modifiers) support
 
 - [x] Verify the [two-player synchronization cases](AuraTestProvider.md#4-synchronization) on Stratum 1.22.8, including independent stat bonuses, shared light and particles, and private screen overlays.
 - [x] Support [creature highlights](VisualsandSound.md#creature-highlights) with distance bands, visibility modes, pulse timing and breeding generation filters.
+- [x] Start vegetation sight checks at the player’s current eye position. The [downhill tests](../tests/HighlightSightTests.cs) reproduce obstruction at foot height and verify visibility over land and water, crouching and wall occlusion.
+- [x] The maintainer confirmed the [RC.5 downhill outline fix](next.md) in game on Stratum.
 - [ ] Test `hunter-vision` and `hunter-pulse` with two clients. Check generation boundaries, grass, walls, camera movement, resolution changes, shader reload and expiry.
 - [ ] Verify [fullscreen shaders](VisualsandSound.md#fullscreen-shaders) with other rendering mods and both game versions. Check shader reload, multiple resolutions, scene capture and the client log with missing or invalid shader files.
 - [ ] Verify [animation playback and sound](VisualsandSound.md#character-animations) in both camera modes and multiplayer on 1.22.8 and 1.23.0-pre.5. Check interruption, native and custom audio, alias conflicts, custom models, late joins, and overlapping loop cleanup. See the [rage preset](AuraTestProvider.md#try-a-single-preset).

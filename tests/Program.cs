@@ -16,6 +16,7 @@ ReactionTests.Run(Check);
 ContractTests.Run(Check);
 BlockEffectTests.Run(Check);
 SampleTests.Run(Check);
+ShowcaseTests.Run(Check);
 PatchIsolationTests.Run(Check);
 RemovalTests.Run(Check);
 ValidationTests.Run(Check);

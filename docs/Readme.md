@@ -2,12 +2,12 @@
 
 Aura is a library for mods that add status effects, equipment bonuses, [placed block visuals](VisualsandSound.md#placed-blocks) and area effects. It manages their lifetimes, stacking, storage and display. Other mods decide what gives a player an effect.
 
-**Release candidate 1.0.0-rc.4** · [Server setup](Server.md) · [Developer guide](DEVELOPERS.md) · [43 operations](EffectTypes.md) · [Event reactions](Reactions.md) · [Changelog](CHANGELOG.md) · [MIT license](../LICENSE)
+**Release candidate 1.0.0-rc.6** · [Server setup](Server.md) · [Developer guide](DEVELOPERS.md) · [43 operations](EffectTypes.md) · [Event reactions](Reactions.md) · [Changelog](CHANGELOG.md) · [MIT license](../LICENSE)
 
 ## Installation
 
 1. Use the same game version on the server and all clients. The current test targets are **1.22.8** and **1.23.0-pre.5**. The same Aura ZIP serves both.
-2. Place `aura_1.0.0-rc.4.zip` in the `Mods` folder of each installation's data directory. Leave it zipped and remove duplicate versions.
+2. Place `aura_1.0.0-rc.6.zip` in the `Mods` folder of each installation's data directory. Leave it zipped and remove duplicate versions.
 3. Install your gameplay mods and their dependencies. Start the game and check the mod list. Use `/aura list` in chat to see your effects. An empty list is normal until a mod grants something.
 
 **Fall damage changes by default.** Aura uses impact speed for entities with vanilla health, even without an active effect. Gliders keep vanilla behavior. In single-player or on your server, disable **Use impact speed for fall damage** under **Movement and actions** to restore vanilla calculations. See the [damage tables](EffectTypes.md#velocity-based-fall-damage).

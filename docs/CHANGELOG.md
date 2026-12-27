@@ -10,6 +10,18 @@ The first public release is in preparation. [Live verification and publishing](c
 - Added [Aura Sample](MinimalProvider.md), a standalone provider with a custom timed operation. AuraTestProvider remains a separate tool for multiplayer testing.
 - Added [source and package checks](Release.md) and a portable functional test archive.
 
+## 1.0.0-rc.6 — Release candidate
+
+- Added the [Atlas server integration suite](Atlas.md) to the repository. It runs the packaged mods in disposable worlds and checks equipment, multiplayer messages, area effects, combat, persistence and uninstall behavior.
+- Updated the optional Aura Sample 0.1.3, AuraTestProvider 0.1.17 and [Aura Showcase 0.1.2](AuraShowcase.md) to require RC.6.
+- The runtime keeps the RC.5 outline fix. Provider API, effect JSON and save format remain unchanged.
+
+## 1.0.0-rc.5 — Release candidate
+
+- Fixed disappearing downhill outlines with `occlusion: "vegetation"`. Sight rays now start at the player's eyes, so the block underfoot no longer hides an animal in clear view. Solid walls still block sight.
+- Added regression checks for downhill views over land and water, moving the camera, crouching, leaves and solid walls.
+- Updated the optional Aura Sample 0.1.2, AuraTestProvider 0.1.16 and [Aura Showcase 0.1.1](AuraShowcase.md) for this candidate.
+
 ## 1.0.0-rc.4 — Release candidate
 
 - Packaged one ZIP for clients and servers running Vintage Story 1.22.8 or 1.23.0-pre.5. The minimum game version is now 1.22.8.

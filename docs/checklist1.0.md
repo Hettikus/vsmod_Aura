@@ -1,8 +1,8 @@
 # Aura 1.0 release checklist
 
-**11 of 13 steps complete for Aura 1.0.0-rc.4.** [Step 10](#step-10-live-verification) and [step 13](#step-13-release-preparation) remain open. The [investigation backlog](TODO.md) tracks feature proposals separately.
+**11 of 13 steps complete for Aura 1.0.0-rc.6.** [Step 10](#step-10-live-verification) and [step 13](#step-13-release-preparation) remain open. The [investigation backlog](TODO.md) tracks feature proposals separately.
 
-Current functional results are 1,881 checks passed on Vintage Story 1.22.8 and 1,889 on 1.23.0-pre.5. Earlier results below describe the builds tested at each milestone.
+Current functional results are 1,904 checks passed on Vintage Story 1.22.8 and 1,912 on 1.23.0-pre.5. Earlier results below describe the builds tested at each milestone.
 
 1. [x] **Detailed application results** — [Implemented in 0.5.61](DEVELOPERS.md#application-results). Providers can inspect outcomes, suppression, conflicts and rejection reasons. Invalid specifications continue to throw. See [step 1 decisions](#step-1-design-decisions).
 2. [x] **Application preview API** — [Implemented in 0.5.62](DEVELOPERS.md#application-previews) for all five paths. [Admin previews](DEVELOPERS.md#administrative-previews) require `auraadmin`. Predictions use current defenses and identify incomplete estimates. Automated checks passed on 1.22.8 (1,237) and 1.23.0-pre.4 (1,245).
@@ -20,16 +20,21 @@ Current functional results are 1,881 checks passed on Vintage Story 1.22.8 and 1
 
 ## Step 10 live verification
 
+- [x] Run all 10 [Atlas integration scenarios](Atlas.md#results) with Aura RC.6 and AuraTestProvider 0.1.17 on stock 1.22.8, Stratum 1.22.8-stratum.1 and 1.23.0-pre.5. Each passed all 10, including the 11 nested provider checks and two real server restarts.
+
 - [ ] Check [multiplayer command replies](AuraTestProvider.md#check-multiplayer-chat) in General on Stratum. Verify all ten groups, idle status, the idle error and `/aura list` appear and previous messages remain accessible.
 - [x] Run the 11 automatic [AuraTestProvider checks](AuraTestProvider.md) on stock Linux x64 1.22.8. The results survived a restart. A single-case retry and reset produced separate report histories.
 - [x] Verify [Linux x64 startup, patch registration, save and restart](Compatibility.md#dedicated-server-checks) on Stratum 1.22.8-stratum.1 and stock 1.22.8 with Tungsten 1.3.9. Stratum also passed 1,484 functional checks. These startup checks predate the block lighting hook.
-- [ ] Verify [hunter-vision and hunter-pulse](AuraTestProvider.md#try-a-single-preset) on both clients. Check generation filters, visibility through grass and walls, distance bands, camera motion, resize, shader reload and expiry.
+- [x] The maintainer verified the [downhill outline fix](next.md) on Stratum with RC.5.
+- [ ] Verify [hunter-vision and hunter-pulse](AuraTestProvider.md#try-a-single-preset) on both clients. Check generation filters, grass, walls, distance bands, camera motion, resize, shader reload and expiry.
 - [ ] Verify [trail-rider](AuraTestProvider.md#try-a-single-preset) on foot and mounted, including dismounts, rider changes and snow covering roads.
 - [x] Complete the [provider suite on Stratum 1.22.8-stratum.1](Compatibility.md#stratum) with Aura 0.5.91. The maintainer reported all cases passing after retesting on December 26, 2026.
-- [ ] Run the 11 automatic and 27 live [provider cases](AuraTestProvider.md) on 1.23.0-pre.5. Include inventory transfer, movement, combat and two-client synchronization.
+- [x] Run all 11 automatic AuraTestProvider checks inside [Atlas](Atlas.md) on 1.23.0-pre.5.
+- [ ] Run the 27 live [provider cases](AuraTestProvider.md) on 1.23.0-pre.5. Include inventory transfer, movement, combat and two-client synchronization.
 - [ ] Complete the maintainer's [Windows x64 checks](WindowsTests.md) and [additional compatibility checks](Compatibility.md#additional-live-checks), including missing providers and clean uninstall. Confirm 23 dedicated server patch groups and check the client visibility hooks separately.
 - [x] Check ordinary-player command permissions and independent client preferences on reconnect in the [Stratum provider suite](AuraTestProvider.md#8-permissions-and-preferences).
 - [ ] Verify privileged preview access and server IMM permissions, then change settings in several sections and confirm they survive a full restart. Check localized HUD and item text with [two client languages](TODO.md#documentation-and-localization).
+- [x] Verify flat mitigation, armor wear, projectile cooldown and charge routing with controlled server damage on 1.22.8, Stratum 1.22.8 and 1.23.0-pre.5 using [Atlas](Atlas.md).
 - [ ] Verify [flat damage reduction](EffectTypes.md#flat-damage-reduction) with physical attacks, armor wear, and a deflection charge on both versions.
 - [ ] Verify [drop aggro](EffectTypes.md#drop-aggro) in multiplayer with two targets, melee and pursuit. Track custom AI in the [compatibility backlog](TODO.md#enemy-ai-compatibility).
 - [ ] Run [screen-shaders](AuraTestProvider.md#try-a-single-preset) on both clients. Check UI isolation, resize, reload, suppression, overlapping effects and restoration alongside goggles or genuine freezing.
@@ -46,6 +51,8 @@ Current functional results are 1,881 checks passed on Vintage Story 1.22.8 and 1
 - [x] Build the [minimal provider](MinimalProvider.md) separately from the [multiplayer test mod](AuraTestProvider.md). Check registration, refresh, validation and cleanup.
 - [x] Add [automated source and local release checks](Release.md). The hosted workflow checks source and schema inputs. The full build uses locally installed game assemblies.
 - [x] Prepare the [ModDB effect reference](TODO.md#documentation-and-localization). Verify all 43 operations, 20 trigger names and 25 input sources against the registry and JSON schema. The final site preview remains open.
+- [x] Build and verify [Aura 1.0.0-rc.6](Release.md#release-candidate). The packaged runtime passed 1,904 functional checks each on stock and Stratum 1.22.8 and 1,912 on 1.23.0-pre.5. All six release archive checksums matched.
+- [x] Build and verify [Aura 1.0.0-rc.5](Release.md#release-candidate). The same ZIP passed 1,904 checks each on stock and Stratum 1.22.8 and 1,912 on 1.23.0-pre.5. All six release digests matched. The [downhill outline fix](next.md) passed automated checks and a live Stratum retest. Broader rendering checks remain in step 10.
 - [x] Build and verify [Aura 1.0.0-rc.4](Release.md#release-candidate). The packaged runtime passed 1,881 checks on 1.22.8 and 1,889 on 1.23.0-pre.5. Both game versions recognized the universal package and its network version. All six ZIP digests matched.
 - [x] Verify the AuraTestProvider 0.1.14 test kit with Aura 0.5.91. Both game targets passed the [frost preset](AuraTestProvider.md#4-synchronization) checks for public particle repetition, private overlays and expiry. All six ZIP digests matched.
 - [x] Verify the 0.5.91 development archives with AuraTestProvider 0.1.13. All six ZIP digests matched. The game chat parser preserved command help, all ten test groups, partner hints and manual prompts on both versions. Live chat verification remains open.

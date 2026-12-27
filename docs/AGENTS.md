@@ -120,6 +120,8 @@ Include dimension changes for spatial consumers. Chunk changes cover all three a
 
 ## Build and verification
 
+For every new or changed function, assess whether [Atlas](Atlas.md) can test it usefully. Add or extend a scenario when the behavior depends on a real server, mod loading, persistence, inventory events, combat or multiplayer packet delivery. Keep isolated math in functional tests and actual rendering or input in the live checklist.
+
 Verify future builds against 1.22.8 and 1.23.0-pre.5 only. Skip pre.3 and pre.4.
 
 Run [source and package checks](Release.md) from the project root using .NET 10 and Python 3.10 or later with `jsonschema`. The release command builds the portable functional runner and checks one Aura candidate against both installations. It also builds the minimal sample and the separate test provider. It does not publish or run benchmarks.

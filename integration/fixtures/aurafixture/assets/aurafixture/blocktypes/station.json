@@ -1,0 +1,7 @@
+{
+  "code": "station",
+  "entityClass": "Generic",
+  "entityBehaviors": [ { "name": "AuraStorage" } ],
+  "blockmaterial": "Metal",
+  "textures": { "all": { "base": "game:block/metal/sheet/copper1" } }
+}

@@ -10,6 +10,8 @@
     <Compile Include="../testprovider/Suite.cs" Link="TestProvider/Suite.cs" />
     <Compile Include="../examples/ProviderUsage.cs" />
     <Compile Include="../examples/MinimalProvider/Stride.cs" />
+    <Compile Include="../showcase/Showcase.cs" />
+    <EmbeddedResource Include="../showcase/scenes.json" LogicalName="scenes.json" />
     <EmbeddedResource Include="../contracts/public-api-v1.txt" LogicalName="public-api-v1.txt" />
     <EmbeddedResource Include="../contracts/save-v1.json" LogicalName="save-v1.json" />
     <None Update="invalid-effects.json" CopyToOutputDirectory="PreserveNewest" />

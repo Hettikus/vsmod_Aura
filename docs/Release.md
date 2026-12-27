@@ -1,5 +1,7 @@
 # Checking an Aura release
 
+Run the separate [Atlas integration suite](Atlas.md) against the newly built ZIPs for real server verification. Its full server installation requirements differ from the portable runner.
+
 Use this procedure from the repository root. It builds local artifacts in `dist`. Publishing is a separate action. The checks do not run performance benchmarks or upload files.
 
 ## Source checks
@@ -35,11 +37,15 @@ The [release script](../tests/release.py) runs the source checks and builds Aura
 | `aura-test-kit_<version>.zip` | Outer distribution archive with the runtime, test provider and testing instructions. Extract once. |
 | `SHA256SUMS` | SHA-256 digests of the ZIPs produced in this run. |
 
-On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_1.0.0-rc.4.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
+On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_1.0.0-rc.6.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
 
 ## Release candidate
 
-For 1.0.0-rc.4, upload only `dist/aura_1.0.0-rc.4.zip` to the Aura listing. The version in `Aura.csproj` and `modinfo.json` must match, including the `-rc.4` suffix. Both providers declare that same Aura dependency.
+For 1.0.0-rc.6, upload only `dist/aura_1.0.0-rc.6.zip` to the Aura listing. The version in `Aura.csproj` and `modinfo.json` must match, including the `-rc.6` suffix. The sample, test provider and showcase declare that same Aura dependency.
+
+The RC.6 runtime ZIP used for verification has SHA-256 `a9581579905766846badbf23a6bcf93c56e627e2ad8ebd706129d2fe9f519a1d`. Rebuilding can change ZIP metadata. Use the checksum from your own build when distributing a new archive.
+
+The [showcase](AuraShowcase.md) is optional. Build it separately with `python3 -B showcase/build.py` after packaging Aura. The four mod archives have independent version numbers.
 
 ## Before publishing 1.0
 

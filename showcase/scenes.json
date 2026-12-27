@@ -1,0 +1,114 @@
+{
+  "fire": {
+    "code": "aurashowcase:fire",
+    "duration": {"type":"time","value":12,"unit":"seconds"},
+    "operations": [{"type":"aura:emitLight","lightHSV":[6,7,15]}],
+    "presentation": {
+      "onCast": [
+        {"type":"aura:animation","animation":"rage","speed":1.1},
+        {"type":"aura:particles","shape":"burst","radius":0.65,"speed":2.5,"quantity":72,"size":[0.18,0.42],"lifetime":[0.45,0.95],"color":"#FFC25B","glow":255}
+      ],
+      "whileActive": [
+        {"type":"aura:particles","shape":"plane","position":"feet","offset":{"y":0.05},"width":1.45,"height":1.45,"direction":{"y":1},"speed":[1,2.1],"quantity":6,"interval":0.1,"size":[0.13,0.3],"lifetime":[0.5,1.3],"color":"#FF6022","glow":245},
+        {"type":"aura:particles","shape":"ring","position":"feet","radius":[0.62,0.78],"quantity":12,"interval":0.35,"velocity":{"y":[0.55,0.85]},"size":[0.12,0.22],"lifetime":1.4,"color":"#FFDA76","glow":255}
+      ]
+    }
+  },
+  "streams": {
+    "code": "aurashowcase:streams",
+    "duration": {"type":"time","value":12,"unit":"seconds"},
+    "presentation": {
+      "onCast": [{"type":"aura:particles","shape":"implosion","radius":2.4,"speed":2.1,"quantity":64,"color":"#B4FDF6","glow":250,"lifetime":1}],
+      "whileActive": [
+        {"type":"aura:particles","shape":"twinStreams","radius":0.7,"angularSpeed":3.14,"quantity":2,"size":[0.18,0.27],"speed":0,"velocity":{"y":-1.6},"lifetime":1.2,"color":"#40FFE3","glow":225,"fadeOut":true},
+        {"type":"aura:particles","shape":"twinStreams","radius":0.95,"angularSpeed":-3.14,"quantity":1,"size":0.21,"speed":0,"velocity":{"y":-1.8},"lifetime":0.85,"color":"#9A86FF","glow":225,"fadeOut":true}
+      ]
+    }
+  },
+  "ward": {
+    "code": "aurashowcase:ward",
+    "duration": {"type":"time","value":12,"unit":"seconds"},
+    "presentation": {
+      "whileActive": [
+        {"type":"aura:particles","shape":"ring","position":"feet","offset":{"y":0.08},"radius":1.25,"quantity":48,"interval":0.6,"velocity":{"y":0.12},"size":0.18,"lifetime":0.95,"glow":255,"color":"#FFE39B"},
+        {"type":"aura:particles","shape":"spiral","position":"feet","radius":0.85,"quantity":48,"interval":2,"velocity":{"y":0.6},"lifetime":1.5,"size":0.26,"glow":235,"color":"#B4FCFF"},
+        {"type":"aura:particles","shape":"burst","radius":0.7,"quantity":42,"interval":2,"speed":1.65,"lifetime":0.9,"size":[0.14,0.32],"glow":255,"color":"#FFCF67"}
+      ]
+    }
+  },
+  "frost": {
+    "code": "aurashowcase:frost",
+    "duration": {"type":"time","value":12,"unit":"seconds"},
+    "presentation": {
+      "onCast": [
+        {"type":"aura:frost","opacity":0.86,"fadeIn":1.5,"hold":7,"fadeOut":2.5},
+        {"type":"aura:vignette","color":"#3776D9","opacity":0.48,"fadeIn":1.5,"hold":7,"fadeOut":2.5}
+      ],
+      "whileActive": [
+        {"type":"aura:shader","shader":"game:frost","strength":0.65,"fadeIn":2},
+        {"type":"aura:particles","shape":"burst","interval":3,"model":"cube","quantity":48,"radius":1.05,"color":"#ACECFF","glow":155,"size":[0.18,0.36],"lifetime":[0.55,1.25],"speed":1.4,"gravity":0.2}
+      ]
+    }
+  },
+  "hunt": {
+    "code": "aurashowcase:hunt",
+    "duration": {"type":"time","value":12,"unit":"seconds"},
+    "presentation": {"whileActive":[
+      {"type":"aura:highlightEntities","tags":["animal"],"mode":"outline","occlusion":"vegetation","ignoreMaterials":["Leaves"],"ignoreBlocks":["game:tallgrass-*","game:flower-*","game:crop-*","game:fruitingbush-*"],"minRange":0,"maxRange":36,"color":"#FFD553","thickness":3}
+    ]}
+  },
+  "echo": {
+    "code": "aurashowcase:echo",
+    "duration": {"type":"time","value":12,"unit":"seconds"},
+    "presentation": {"whileActive":[
+      {"type":"aura:highlightEntities","tags":["animal"],"mode":"silhouette","occlusion":"occluded","minRange":0,"maxRange":32,"color":"#FF823D","opacity":0.82,"pulse":{"interval":4,"speed":16,"duration":2}}
+    ]}
+  },
+  "climb": {
+    "code": "aurashowcase:climb",
+    "duration": {"type":"time","value":12,"unit":"seconds"},
+    "operations": [
+      {"type":"aura:wallClimbing","requireJump":true,"requireForward":true,"touchDistance":0.1,"allowHanging":true},
+      {"type":"aura:climbingSpeed","operation":"multiply","value":1.6}
+    ],
+    "presentation": {"whileActive":[
+      {"type":"aura:particles","shape":"ring","position":"feet","radius":0.29,"quantity":4,"interval":0.1,"velocity":{"y":-0.8},"size":[0.1,0.22],"lifetime":0.5,"color":"#A7FF9B","glow":195}
+    ]}
+  },
+  "ghost": {
+    "code": "aurashowcase:ghost",
+    "duration": {"type":"time","value":12,"unit":"seconds"},
+    "operations": [{"type":"aura:hidePlayerShape","parts":["player","worn","backpack","held","tag"]}],
+    "presentation": {"whileActive":[
+      {"type":"aura:particles","shape":"ring","position":"feet","radius":0.48,"quantity":7,"interval":0.25,"velocity":{"y":0.7},"size":[0.13,0.28],"lifetime":[0.5,1.4],"color":"#92CCFF","glow":190}
+    ]}
+  },
+  "deflect": {
+    "code": "aurashowcase:deflect",
+    "duration": {"type":"time","value":12,"unit":"seconds"},
+    "trigger": {"type":"onHitReceived","attackType":"projectile","chance":1},
+    "operations": [{"type":"aura:deflect"}],
+    "presentation": {"onTrigger":[
+      {"type":"aura:particles","shape":"burst","model":"cube","quantity":64,"radius":0.65,"speed":2.7,"size":[0.16,0.34],"lifetime":0.65,"glow":255,"color":"#73E2FF"},
+      {"type":"aura:particles","shape":"ring","radius":0.95,"quantity":42,"velocity":{"y":0.9},"lifetime":0.9,"glow":245,"color":"#FFF2BE"}
+    ]}
+  },
+  "stride": {
+    "code":"aurashowcase:stride","tags":["buff"],"stacking":{"sameEffect":2},
+    "icon":"aurashowcase:textures/effects/striders-brew.png",
+    "duration":{"type":"time","value":8,"unit":"seconds"},
+    "operations":[{"type":"aura:modifyStat","stat":"walkspeed","value":0.1}]
+  },
+  "guard": {
+    "code":"aurashowcase:guard","tags":["buff"],
+    "icon":"aurashowcase:textures/effects/oil-of-deflection.png",
+    "duration":{"type":"time","value":9,"unit":"seconds"},
+    "operations":[{"type":"aura:damageResistance","damageTypes":["BluntAttack"],"value":0.25}]
+  },
+  "chill": {
+    "code":"aurashowcase:chill","tags":["debuff"],
+    "icon":"aurashowcase:textures/effects/rustbound-brew.png",
+    "duration":{"type":"time","value":5,"unit":"seconds"},
+    "operations":[{"type":"aura:modifyStat","stat":"walkspeed","value":-0.05}]
+  }
+}

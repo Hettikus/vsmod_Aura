@@ -1,4 +1,6 @@
-# Running Aura 1.0.0-rc.4 tests on Windows
+# Running Aura 1.0.0-rc.6 tests on Windows
+
+The optional [Atlas integration suite](Atlas.md) runs from a source checkout with packaged mods and complete server installations.
 
 Install the **.NET 10 SDK x64** and **Python 3.9 or later** with the Windows Python launcher. Open a new PowerShell window and check both tools.
 
@@ -13,20 +15,20 @@ Extract the Vintage Story dedicated server ZIP for each version into its own fol
 
 ## Functional and cleanup tests
 
-Open the folder containing `run-tests.py` from `aura-tests-1.0.0-rc.4.zip` in File Explorer. Type `powershell` in the address bar and press Enter. Substitute your server path below.
+Open the folder containing `run-tests.py` from `aura-tests-1.0.0-rc.6.zip` in File Explorer. Type `powershell` in the address bar and press Enter. Substitute your server path below.
 
 ```powershell
 py -3 .\run-tests.py 'D:\VS\1.23.0-pre.5' 2>&1 | Tee-Object -FilePath .\pre5-tests.log
 $LASTEXITCODE
 ```
 
-Expect `1889 checks passed` and exit code `0`. Keep the log if anything fails. Run multiple versions in sequence by providing more folders.
+Expect `1912 checks passed` and exit code `0`. Keep the log if anything fails. Run multiple versions in sequence by providing more folders.
 
 ```powershell
 py -3 .\run-tests.py 'D:\VS\1.22.8' 'D:\VS\1.23.0-pre.5'
 ```
 
-The runner stops at the first failing version. Expected totals are 1,881 and 1,889 respectively. These are compiled functional tests with simulated game services. The runner includes the provider API baseline and the serialized 0.5.75 save fixture. No earlier Aura installation is needed. The source packaging process separately validates the JSON schema. Live gameplay and client rendering require separate testing.
+The runner stops at the first failing version. Expected totals are 1,904 and 1,912 respectively. These are compiled functional tests with simulated game services. The runner includes the provider API baseline and the serialized 0.5.75 save fixture. No earlier Aura installation is needed. The source packaging process separately validates the JSON schema. Live gameplay and client rendering require separate testing.
 
 ### Stratum
 
@@ -45,11 +47,11 @@ py -3 .\run-tests.py $Stratum 2>&1 | Tee-Object -FilePath .\stratum-tests.log
 $LASTEXITCODE
 ```
 
-The 1.22.8 reference run passes 1,881 checks. Compare the Stratum result with that baseline. The installation root should contain the patched `VintagestoryAPI.dll`, `Mods` and `Lib`. Avoid the launcher's vanilla cache and world data directory. This exercises the assemblies in a test process. For a live check, put the Aura ZIP in the test server's data directory under `Mods`, start Stratum, inspect `/aura patches`, save and restart on the same world.
+The 1.22.8 reference run passes 1,904 checks. Compare the Stratum result with that baseline. The installation root should contain the patched `VintagestoryAPI.dll`, `Mods` and `Lib`. Avoid the launcher's vanilla cache and world data directory. This exercises the assemblies in a test process. For a live check, put the Aura ZIP in the test server's data directory under `Mods`, start Stratum, inspect `/aura patches`, save and restart on the same world.
 
 ### Vanilla 1.22.8 with Tungsten
 
-Use a separate stock 1.22.8 server and a disposable data folder. Place the Aura 1.0.0-rc.4 ZIP and [Tungsten 1.3.9](https://mods.vintagestory.at/show/mod/35001) together in that data folder's `Mods` subfolder. The functional runner loads game assemblies and cannot activate Tungsten. Start the server itself for this check.
+Use a separate stock 1.22.8 server and a disposable data folder. Place the Aura 1.0.0-rc.6 ZIP and [Tungsten 1.3.9](https://mods.vintagestory.at/show/mod/35001) together in that data folder's `Mods` subfolder. The functional runner loads game assemblies and cannot activate Tungsten. Start the server itself for this check.
 
 ```powershell
 $Server = 'D:\VS\1.22.8'

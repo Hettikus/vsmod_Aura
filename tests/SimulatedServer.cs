@@ -25,15 +25,16 @@ internal sealed class SimulatedServer : IDisposable
     internal readonly AuraSystem System = new();
     internal readonly Effects Runtime;
     internal readonly Catalog Registry;
-    internal readonly EntityPlayer Player = new();
+    internal readonly EntityPlayer Player;
     internal long Time;
     internal int Calls, Deliveries, HudCalls, CastCalls;
     internal long Bytes;
     internal readonly Queue<Action> Tasks = new();
     private readonly Action<Entity> unload;
     private readonly MemoryStream buffer = new();
-    internal SimulatedServer(int observers=0)
+    internal SimulatedServer(int observers=0, EntityPlayer? player=null)
     {
+        Player = player ?? new();
         Registry = AccessTools.FieldRefAccess<AuraSystem,Catalog>("catalog")(System);
         Registry.RegisterBuiltins();
         var publish=AccessTools.Method(typeof(AuraSystem),"Publish").CreateDelegate<Action<EffectChange>>(System);
@@ -47,7 +48,7 @@ internal sealed class SimulatedServer : IDisposable
         var self=Recipient(Player);
         var others=Enumerable.Range(0,observers).Select(_=>Recipient(new EntityPlayer())).ToArray();
         var world=GameProxy.Make<IServerWorldAccessor>((name,_)=>name switch {
-            "PlayerByUid"=>self, "GetPlayersAround"=>others, _=>null });
+            "get_Side"=>EnumAppSide.Server, "PlayerByUid"=>self, "GetPlayersAround"=>others, _=>null });
         Player.World=world;
         var server=GameProxy.Make<ICoreServerAPI>((name,_)=>name switch {
             "get_Event"=>events, "get_World"=>world, _=>null });

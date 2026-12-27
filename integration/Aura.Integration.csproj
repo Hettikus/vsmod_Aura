@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="Pixnop.Atlas.XUnit" Version="0.17.0-rc.2" />
+  </ItemGroup>
+
+  <!-- Compile the fixture against the matching game's public crafting interface. -->
+  <PropertyGroup Condition="Exists('$(VINTAGE_STORY)/assets/survival/itemtypes/wearable/combinedwearable.json')">
+    <DefineConstants>$(DefineConstants);COMBINED_WEARABLES</DefineConstants>
+    <CombinedWearables>true</CombinedWearables>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(CombinedWearables)' == 'true'">
+    <Reference Include="VSSurvivalMod" HintPath="$(VINTAGE_STORY)/Mods/VSSurvivalMod.dll" Private="false" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="VintagestoryAPI" HintPath="$(VINTAGE_STORY)/VintagestoryAPI.dll" />
+    <Reference Include="Newtonsoft.Json" HintPath="$(VINTAGE_STORY)/Lib/Newtonsoft.Json.dll" />
+    <Reference Include="Aura" HintPath="obj/staged/Aura.dll" />
+    <None Include="obj/staged/*.zip" Link="%(Filename)%(Extension)" CopyToOutputDirectory="Always" />
+    <None Update="fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

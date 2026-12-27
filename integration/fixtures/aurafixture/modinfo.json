@@ -1,0 +1,7 @@
+{
+  "type": "content",
+  "modid": "aurafixture",
+  "name": "Aura Atlas fixtures",
+  "version": "0.0.1",
+  "dependencies": { "aura": "" }
+}

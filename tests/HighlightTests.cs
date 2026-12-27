@@ -37,6 +37,7 @@ internal static class HighlightTests
         check(Math.Abs(bands[2].Gain(0,47.5)-.45)<.00001,"fade from fraction of band width");
         var custom=HighlightLayer.Read(JObject.Parse("{occlusion:'vegetation',ignoreBlocks:[],ignoreMaterials:['Leaves'],"+
             "codes:['*:hare-*'],excludedCodes:['game:hare-baby'],color:'#FA502080',opacity:0.5}"));
+        HighlightSightTests.Run(custom,check);
         check(custom.MatchesCode("demo:hare-adult") && !custom.MatchesCode("game:hare-baby") &&
             !custom.MatchesCode("game:fox") && custom.Ignore("game:leaf",EnumBlockMaterial.Leaves) &&
             !custom.Ignore("game:tallgrass-medium",EnumBlockMaterial.Plant),"wildcards, exclusions and material override");

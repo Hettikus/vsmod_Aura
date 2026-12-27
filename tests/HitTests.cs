@@ -6,14 +6,14 @@ using Vintagestory.GameContent;
 
 internal static class HitTests
 {
-    private sealed class Player : EntityPlayer
+    internal sealed class Player : EntityPlayer
     {
         internal readonly Health Hp;
         internal Player() => Hp = new(this);
         public override T GetBehavior<T>() => (Hp as T)!;
     }
 
-    private sealed class Health(Entity host) : EntityBehaviorHealth(host)
+    internal sealed class Health(Entity host) : EntityBehaviorHealth(host)
     {
         internal float Hit(DamageSource source, float damage = 4)
         {
