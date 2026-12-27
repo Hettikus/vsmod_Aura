@@ -1,6 +1,6 @@
 # Aura investigation backlog
 
-Reviewed against **Aura 1.0.0-rc.6** and **AuraTestProvider 0.1.17**. The [1.0 release checklist](checklist1.0.md) has **11 of 13 steps complete**. [Live verification](checklist1.0.md#step-10-live-verification) and [release preparation](checklist1.0.md#step-13-release-preparation) remain open.
+Reviewed against **Aura 1.0.0-rc.7** and **AuraTestProvider 0.1.18**. The [1.0 release checklist](checklist1.0.md) has **11 of 13 steps complete**. [Live verification](checklist1.0.md#step-10-live-verification) and [release preparation](checklist1.0.md#step-13-release-preparation) remain open.
 
 The [effect reference](EffectTypes.md#built-in-operations) lists the 43 available operations. This backlog also tracks optional investigations beyond 1.0. Checked entries describe completed work only within the stated scope.
 
@@ -8,10 +8,10 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 
 ## Current verification
 
-- [x] Run all 10 [Atlas integration scenarios](Atlas.md#results) with Aura RC.6 and AuraTestProvider 0.1.17 on stock 1.22.8, Stratum 1.22.8-stratum.1 and 1.23.0-pre.5. Each passed all 10, including the 11 nested provider checks and two real server restarts.
+- [x] Run all 13 [Atlas integration scenarios](Atlas.md#rc7) with Aura RC.7 and AuraTestProvider 0.1.18 on stock 1.22.8, Stratum 1.22.8-stratum.1 and 1.23.0-pre.5. Each passed all 13, including the 11 nested provider checks, two server restarts and the separate survival world.
 
 - [x] The maintainer reported all **11 automatic and 27 live cases** passing with Aura 0.5.91 on [Stratum 1.22.8-stratum.1](Compatibility.md#stratum) after retesting on December 26, 2026. This includes equipment transfer, stack handling, offline and restart persistence, death, combat, movement, synchronization and area membership. The earlier report with seven failures predates the retest.
-- [x] Verify the packaged Aura RC.6 build with 1,904 functional checks each on stock and Stratum 1.22.8 and 1,912 on 1.23.0-pre.5. The [test provider](AuraTestProvider.md) now repeats the public frost burst every three seconds for 20 seconds. The private overlay plays once.
+- [x] Verify the packaged Aura RC.7 build with 1,955 functional checks each on stock and Stratum 1.22.8 and 1,963 on 1.23.0-pre.5. The [test provider](AuraTestProvider.md) now repeats the public frost burst every three seconds for 20 seconds. The private overlay plays once.
 - [ ] Update the [manual armor presets](AuraTestProvider.md#7-combat) for 1.23.0-pre.5. Use finished combined wearables for armor deflection, flexibility and quiet armor. Keep loose bits excluded.
 - [ ] Run the live cases of the [provider suite](AuraTestProvider.md#live-tests-in-recommended-order) on 1.23.0-pre.5. Fully exit the game before updating either ZIP. Check that the client loads Aura and registers the `aura-status` channel before testing movement or visuals.
 - [ ] Finish the separate [multiplayer chat check](AuraTestProvider.md#check-multiplayer-chat) on Stratum. The parser tests cover the complete list and help text. Check that General retains earlier messages after the idle error.
@@ -76,6 +76,8 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 - [ ] Run [`trail-rider`](AuraTestProvider.md#try-a-single-preset) on foot and mounted. Compare bare roads, snow over roads and ordinary soil. Check driver changes, passengers and dismounts.
 
 ## Enemy AI compatibility
+
+- [ ] Consider live aggression filters separately from [spawn groups](Reactions.md#entity-filters). Investigate reliable pre-death targeting information, custom AI and the cost of synchronizing targets for hunter vision.
 
 - [x] Add [`aura:dropAggro`](EffectTypes.md#drop-aggro) for the vanilla pursuit and melee task families. Keep visibility and detection range independent.
 - [ ] Investigate compatibility with custom AI tasks and threat systems, starting with Opttage IA, Expanded AI Tasks and Outlaw Mod on versions they support. Check target tracking, memory, pack alerts, ranged attacks and reacquisition. Verify that interruption leaves unrelated targets, flee tasks, guards and friendly followers alone. Consider optional integrations only where the vanilla task checks miss a real case.

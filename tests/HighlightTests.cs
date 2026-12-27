@@ -2,6 +2,7 @@ using Aura;
 using Newtonsoft.Json.Linq;
 using ProtoBuf;
 using Vintagestory.API.Common;
+using Vintagestory.API.Common.Entities;
 
 internal static class HighlightTests
 {
@@ -20,12 +21,41 @@ internal static class HighlightTests
             "visual-only effect uses one deadline and no public presentation");
         var snapshot=Serializer.DeepClone(effects.ClientSnapshot(player));
         var bands=snapshot.Active.Select(s=>(HighlightLayer)ActiveLayer.ReadOne(JObject.Parse(s)).Visual).ToArray();
-        check(bands.Length==3 && bands.All(h=>h.Audience=="self" && h.Tags.SequenceEqual(["animal"]) &&
+        check(bands.Length==3 && bands.All(h=>h.Audience=="self" && h.Filter?.Tags.SequenceEqual(["animal"])==true &&
             !h.IncludeMount && !h.IncludePlayers && h.Life=="alive"),"hunter filters survive private sync");
         var animal=new EntityAgent();
-        check(bands.All(h=>h.Generation?.Matches(animal)==true),"wild animals with a missing generation are zero");
+        check(bands.All(h=>h.Filter?.Generation?.Matches(animal)==true),"wild animals with a missing generation are zero");
         animal.WatchedAttributes.SetInt("generation",1);
-        check(bands.All(h=>h.Generation?.Matches(animal)==false),"bred animals excluded from hunting presets");
+        check(bands.All(h=>h.Filter?.Generation?.Matches(animal)==false),"bred animals excluded from hunting presets");
+        var viewer=new EntityPlayer();
+        check(!effects.ClientSnapshot(player).NeedsSpawnGroups &&
+            effects.Apply(viewer,catalog.Compile(Sample("hunter-groups")),"groups",1,false),"only filtered layers request groups");
+        var privateView=effects.ClientSnapshot(viewer);
+        check(privateView.NeedsSpawnGroups && privateView.Items.Length==1 && privateView.Active.Length==3,
+            "three group layers share one status and request the type table");
+        check(HudLayout.Arrange(new HudConfig(),privateView.Items,1200,936,1).Count==1,
+            "three layers show one buff icon on the default HUD");
+        EntityProperties Type(string code,string group)=>new()
+        {
+            Code=new(code), Server=new([],new()){SpawnConditions=new(){Runtime=new(){Group=group}}}
+        };
+        privateView.SpawnGroups=EntityFilter.GroupTable([Type("game:wolf","hostile"),Type("game:goat","neutral"),
+            Type("game:fish","passive"),Type("test:other","custom"),new EntityProperties{Code=new("test:missing")}]);
+        var received=Serializer.DeepClone(privateView);
+        var groups=received.SpawnGroups!.ToDictionary(pair=>new AssetLocation(pair.Key),pair=>pair.Value);
+        var layers=received.Active.Select(json=>((HighlightLayer)ActiveLayer.ReadOne(JObject.Parse(json)).Visual).Filter!).ToArray();
+        check(groups.Count==3,"only known spawn groups cross the wire");
+        foreach (var (code,index) in new[]{("game:wolf",0),("game:goat",1),("game:fish",2)})
+        {
+            animal.Code=new(code);
+            check(layers.Single(layer=>layer.Matches(animal,groups))==layers[index],"matched client group "+code);
+        }
+        animal.Code=new("test:missing");
+        check(layers.All(layer=>!layer.Matches(animal,groups)) &&
+            EntityFilter.Read(JObject.Parse("{spawnGroups:['unknown']}"))!.Matches(animal,groups) &&
+            !EntityFilter.Read(JObject.Parse("{spawnGroups:['unknown'],excludedSpawnGroups:['unknown']}"))!.Matches(animal,groups),
+            "unclassified creatures require an explicit unknown match and exclusions veto");
+        effects.Detach(viewer);
         var generation=NumericInput.Read(JObject.Parse("{source:'generation'}"),true);
         check(!generation.Polled && generation.WatchKeys.SequenceEqual(["generation"]) && generation.Value(animal,null)==1 &&
             generation.Value(player,null)==0,"host generation listens for updates and defaults to zero");
@@ -38,8 +68,8 @@ internal static class HighlightTests
         var custom=HighlightLayer.Read(JObject.Parse("{occlusion:'vegetation',ignoreBlocks:[],ignoreMaterials:['Leaves'],"+
             "codes:['*:hare-*'],excludedCodes:['game:hare-baby'],color:'#FA502080',opacity:0.5}"));
         HighlightSightTests.Run(custom,check);
-        check(custom.MatchesCode("demo:hare-adult") && !custom.MatchesCode("game:hare-baby") &&
-            !custom.MatchesCode("game:fox") && custom.Ignore("game:leaf",EnumBlockMaterial.Leaves) &&
+        check(custom.Filter!.MatchesCode("demo:hare-adult") && !custom.Filter!.MatchesCode("game:hare-baby") &&
+            !custom.Filter!.MatchesCode("game:fox") && custom.Ignore("game:leaf",EnumBlockMaterial.Leaves) &&
             !custom.Ignore("game:tallgrass-medium",EnumBlockMaterial.Plant),"wildcards, exclusions and material override");
         check((custom.Rgba&255)==250 && Math.Abs(custom.Gain(0,0)-64f/255)<.00001,"RGB order and alpha");
         var pulse=(HighlightLayer)Sample("hunter-pulse").Continuous.Single().Visual;

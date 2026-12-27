@@ -70,7 +70,7 @@ internal sealed partial class Catalog
             foreach (var field in trigger.Properties())
                 if (field.Name is not ("type" or "chance" or "cooldown" or "priority" or "allowTriggered") &&
                     !(combat && field.Name is "attackType" or "damageTypes" or "minimumDamage" or "maximumDamage") &&
-                    !((combat || kind=="onHealReceived" || RegisteredTrigger(kind)) && field.Name is "minGeneration" or "maxGeneration") &&
+                    !((combat || kind=="onHealReceived" || RegisteredTrigger(kind)) && EntityFilter.IsField(field.Name)) &&
                     !(field.Name == "reasons" && kind == "onRemove"))
                     throw AuraValidationException.At(field.Value,"A supported event filter");
             if (trigger["allowTriggered"] is { Type: not JTokenType.Boolean })

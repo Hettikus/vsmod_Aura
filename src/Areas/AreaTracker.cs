@@ -130,7 +130,7 @@ internal sealed class AreaTracker(Effects runtime, Func<long> clock, Action arm,
         // Check old memberships even if the destination has no emitters at all.
         if (memberships.TryGetValue(player,out var previous))
             foreach (var area in previous.ToArray())
-                if (!player.Alive || !area.Contains(pos)) Leave(area,player);
+                if (!player.Alive || !area.Contains(pos) || area.Filter?.Matches(player)==false) Leave(area,player);
         if (!player.Alive || !cells.TryGetValue((AreaEmitter.Chunk(pos.X),AreaEmitter.Chunk(pos.Z)),out var local)) return;
         foreach (var area in local.ToArray())
             if (area.Players && !area.Members.Contains(player)) Check(area,player,pos);
@@ -142,7 +142,7 @@ internal sealed class AreaTracker(Effects runtime, Func<long> clock, Action arm,
         // returns to their previous block before the next sample, reconcile anyway.
         if (host is EntityPlayer player && players.GetValueOrDefault(player) is {} listener && listener.Last != pos)
             listener.Invalidated = true;
-        if (!area.Registered || !host.Alive || !area.Contains(pos))
+        if (!area.Registered || !host.Alive || !area.Contains(pos) || area.Filter?.Matches(host)==false)
         {
             Leave(area,host);
             return;

@@ -47,6 +47,9 @@ internal sealed partial class Effects
         var counts = running.CountBy(e => e.Definition.Code).ToDictionary();
         packet.Items = running.Select(e =>
         {
+            if (!packet.NeedsSpawnGroups && e.PausedAt==null)
+                foreach (var layer in e.Definition.Spec.Continuous)
+                    if (layer.Visual is HighlightLayer { Filter.UsesGroups:true }) { packet.NeedsSpawnGroups=true; break; }
             foreach (var op in e.Definition.Operations)
             {
                 if (op is NightVision fixedVision)

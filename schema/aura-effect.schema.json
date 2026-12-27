@@ -907,6 +907,64 @@
               },
               "minItems": 1
             },
+            "spawnGroups": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "hostile",
+                  "neutral",
+                  "passive",
+                  "unknown"
+                ]
+              },
+              "minItems": 1
+            },
+            "excludedSpawnGroups": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "hostile",
+                  "neutral",
+                  "passive",
+                  "unknown"
+                ]
+              },
+              "minItems": 1
+            },
+            "codes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[\\w.*?-]+:[\\w./*?-]+$"
+              },
+              "minItems": 0
+            },
+            "excludedCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[\\w.*?-]+:[\\w./*?-]+$"
+              },
+              "minItems": 0
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+              },
+              "minItems": 0
+            },
+            "excludedTags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+              },
+              "minItems": 0
+            },
             "minGeneration": {
               "type": "integer",
               "minimum": 0,
@@ -1992,6 +2050,27 @@
         "value"
       ]
     },
+    "temporalStabilityDrain": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:temporalStabilityDrain"
+        },
+        "value": {
+          "type": "number",
+          "minimum": 0
+        },
+        "scaling": {
+          "$ref": "#/definitions/scaling"
+        }
+      },
+      "additionalProperties": false,
+      "title": "aura:temporalStabilityDrain",
+      "required": [
+        "type",
+        "value"
+      ]
+    },
     "temporalStabilityRecovery": {
       "type": "object",
       "properties": {
@@ -2215,25 +2294,6 @@
       "required": [
         "type",
         "percent"
-      ]
-    },
-    "temporalStabilityDrain": {
-      "type": "object",
-      "properties": {
-        "type": {
-          "const": "aura:temporalStabilityDrain"
-        },
-        "value": {
-          "type": "number",
-          "minimum": 0,
-          "maximum": 1
-        }
-      },
-      "additionalProperties": false,
-      "title": "aura:temporalStabilityDrain",
-      "required": [
-        "type",
-        "value"
       ]
     },
     "nightVision": {
@@ -2537,7 +2597,8 @@
                   "worn",
                   "backpack",
                   "held",
-                  "tag"
+                  "tag",
+                  "map"
                 ]
               },
               {
@@ -2735,6 +2796,9 @@
           "$ref": "#/definitions/modifyBodyTemperature"
         },
         {
+          "$ref": "#/definitions/temporalStabilityDrain"
+        },
+        {
           "$ref": "#/definitions/temporalStabilityRecovery"
         },
         {
@@ -2754,9 +2818,6 @@
         },
         {
           "$ref": "#/definitions/modifyMaxHealthPercent"
-        },
-        {
-          "$ref": "#/definitions/temporalStabilityDrain"
         },
         {
           "$ref": "#/definitions/nightVision"
@@ -5765,6 +5826,47 @@
           "minimum": 1,
           "maximum": 64
         },
+        "life": {
+          "type": "string",
+          "enum": [
+            "alive",
+            "dead",
+            "both"
+          ],
+          "default": "alive"
+        },
+        "includePlayers": {
+          "type": "boolean"
+        },
+        "includeMount": {
+          "type": "boolean"
+        },
+        "spawnGroups": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "hostile",
+              "neutral",
+              "passive",
+              "unknown"
+            ]
+          },
+          "minItems": 1
+        },
+        "excludedSpawnGroups": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "hostile",
+              "neutral",
+              "passive",
+              "unknown"
+            ]
+          },
+          "minItems": 1
+        },
         "codes": {
           "type": "array",
           "items": {
@@ -5796,21 +5898,6 @@
             "pattern": "^([\\w.-]+:)?[\\w.-]+$"
           },
           "minItems": 0
-        },
-        "life": {
-          "type": "string",
-          "enum": [
-            "alive",
-            "dead",
-            "both"
-          ],
-          "default": "alive"
-        },
-        "includePlayers": {
-          "type": "boolean"
-        },
-        "includeMount": {
-          "type": "boolean"
         },
         "minGeneration": {
           "type": "integer",
@@ -6423,6 +6510,64 @@
               },
               "minItems": 1
             },
+            "spawnGroups": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "hostile",
+                  "neutral",
+                  "passive",
+                  "unknown"
+                ]
+              },
+              "minItems": 1
+            },
+            "excludedSpawnGroups": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "hostile",
+                  "neutral",
+                  "passive",
+                  "unknown"
+                ]
+              },
+              "minItems": 1
+            },
+            "codes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[\\w.*?-]+:[\\w./*?-]+$"
+              },
+              "minItems": 0
+            },
+            "excludedCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[\\w.*?-]+:[\\w./*?-]+$"
+              },
+              "minItems": 0
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+              },
+              "minItems": 0
+            },
+            "excludedTags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+              },
+              "minItems": 0
+            },
             "minGeneration": {
               "type": "integer",
               "minimum": 0,
@@ -6468,6 +6613,64 @@
                   "pattern": "^[\\w.-]+:[\\w.-]+$"
                 }
               ]
+            },
+            "spawnGroups": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "hostile",
+                  "neutral",
+                  "passive",
+                  "unknown"
+                ]
+              },
+              "minItems": 1
+            },
+            "excludedSpawnGroups": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "hostile",
+                  "neutral",
+                  "passive",
+                  "unknown"
+                ]
+              },
+              "minItems": 1
+            },
+            "codes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[\\w.*?-]+:[\\w./*?-]+$"
+              },
+              "minItems": 0
+            },
+            "excludedCodes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^[\\w.*?-]+:[\\w./*?-]+$"
+              },
+              "minItems": 0
+            },
+            "tags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+              },
+              "minItems": 0
+            },
+            "excludedTags": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "^([\\w.-]+:)?[\\w.-]+$"
+              },
+              "minItems": 0
             },
             "minGeneration": {
               "type": "integer",
@@ -7427,11 +7630,11 @@
                                     "aura:climbingSpeed",
                                     "aura:stepUpSpeed",
                                     "aura:stepHeight",
+                                    "aura:temporalStabilityDrain",
                                     "aura:temporalStabilityRecovery",
                                     "aura:actionSpeed",
                                     "aura:modifyMaxHealth",
                                     "aura:modifyMaxHealthPercent",
-                                    "aura:temporalStabilityDrain",
                                     "aura:nightVision",
                                     "aura:nightVisionProsequor",
                                     "aura:naturalRegenMultiplier",

@@ -87,7 +87,7 @@ internal sealed partial class StatusHud
         try { personal=(snapshot.Active ?? []).Select(json=>ActiveLayer.ReadOne(JObject.Parse(json))).ToArray(); }
         catch (Exception ex) { personal=[]; capi.Logger.Warning("[Aura] Invalid private presentation: {0}",ex.Message); }
         shaderTimeline.SetActive(personal,clock);
-        highlights.SetActive(personal,clock);
+        highlights.SetActive(personal,clock,snapshot.SpawnGroups);
     }
 
     private void ClearActive()

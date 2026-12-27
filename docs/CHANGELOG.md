@@ -10,6 +10,14 @@ The first public release is in preparation. [Live verification and publishing](c
 - Added [Aura Sample](MinimalProvider.md), a standalone provider with a custom timed operation. AuraTestProvider remains a separate tool for multiplayer testing.
 - Added [source and package checks](Release.md) and a portable functional test archive.
 
+## 1.0.0-rc.7 — Release candidate
+
+- [Temporal stability drain](EffectTypes.md#temporal-stability-drain) now supports multipliers above 1 and the same optional scaling as recovery.
+- Added `map` to [player visibility](EffectTypes.md#player-visibility). It hides the wearer’s vanilla marker and map hover name from other players independently of `tag` and the model.
+- Added [shared entity filters](Reactions.md#entity-filters) to participant triggers, area emitters and hunter vision. [Kill rewards](../examples/specs/hostile-kills.json) can exclude wildlife. [Hunter vision](../examples/specs/hunter-groups.json) can assign colors by spawn group within a single effect.
+- Extended the [Atlas suite](Atlas.md) with filtered area effects, kill credit, map visibility and a separate survival world for temporal stability.
+- Updated Aura Sample 0.1.4, AuraTestProvider 0.1.18 and [Aura Showcase 0.1.3](AuraShowcase.md) to require RC.7.
+
 ## 1.0.0-rc.6 — Release candidate
 
 - Added the [Atlas server integration suite](Atlas.md) to the repository. It runs the packaged mods in disposable worlds and checks equipment, multiplayer messages, area effects, combat, persistence and uninstall behavior.

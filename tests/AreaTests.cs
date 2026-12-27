@@ -70,6 +70,24 @@ internal static class AreaTests
         tracker.Exit(animal);
         check(Bonus(animal,0),"creature despawn releases membership");
         tracker.Remove(column);
+        var filtered=Data("column");
+        filtered["targets"]=new JArray("players","creatures");
+        filtered["spawnGroups"]=new JArray("unknown");
+        filtered["codes"]=new JArray("test:hare-*");
+        filtered["excludedCodes"]=new JArray("*:hare-baby");
+        filtered["maxGeneration"]=0;
+        var ward=AreaEmitter.Parse(filtered,new BlockPos(31,10,8,0),"test:block",256,catalog);
+        animal.Code=new("test:hare-baby");
+        tracker.Add(ward);
+        Tick(1000);
+        check(!ward.Members.Any(),"an emitter filters players and creatures and exclusions win");
+        animal.Code=new("test:hare-adult");
+        Tick(1000);
+        check(Bonus(animal) && ward.Members.SetEquals([animal]),"eligible wild creature gains an area grant");
+        animal.WatchedAttributes.SetInt("generation",1);
+        Tick(1000);
+        check(Bonus(animal,0) && ward.Members.Count==0,"creature losing eligibility exits on the regular area scan");
+        tracker.Remove(ward);
         var house=Load("room");
         tracker.Add(house);
         tracker.Invalidate(1,0); tracker.Invalidate(0,0);
@@ -160,6 +178,9 @@ internal static class AreaTests
             throw new Exception("Accepted invalid emitter");
         }
         Reject(d=>d["targets"]=new JArray());
+        Reject(d=>d["spawnGroups"]=new JArray("aggressive"));
+        Reject(d=>d["excludedCodes"]=new JArray("missingdomain"));
+        Reject(d=>d["minGeneration"]=-1);
         Reject(d=>d["area"]!["shape"]="sphere");
         Reject(d=>d["area"]!["radius"]![1]=-1);
         Reject(d=>d["effects"]![0]!["duration"]=JObject.Parse("{type:'time',value:1,unit:'seconds'}"));

@@ -104,22 +104,27 @@ internal sealed class PatchGroups
         "shieldreaction" => "onBlock reactions",
         "blocklighting" => "aura:emitLight on placed blocks",
         "heldparticles" => "held-item particle attachment",
+        "mapvisibility" => "aura:hidePlayerShape map marker and hover name",
         "visibility" => "aura:hidePlayerShape client rendering",
         "visibilitypml" => "aura:hidePlayerShape Player Model Lib wearables",
         _ => string.Join(", ", groups.Where(p => p.Value == name).Select(p => p.Key))
     };
 
-    internal string? Blocker(string code, string? stat = null)
+    internal string? Blocker(string code, string? feature = null)
     {
-        if (code == "aura:modifyItemStat" && stat == "knockbackStrength" && !hasKnockback)
+        if (code == "aura:hidePlayerShape" && feature == "map" && Failed("mapvisibility"))
+            return "aura.mapvisibility patch failed";
+        if (code == "aura:modifyItemStat" && feature == "knockbackStrength" && !hasKnockback)
             return "knockbackStrength requires the vanilla knockback getter";
-        var group = code == "aura:modifyItemStat" && stat != null ? ItemGroup(stat) : groups.GetValueOrDefault(code);
+        var group = code == "aura:modifyItemStat" && feature != null ? ItemGroup(feature) : groups.GetValueOrDefault(code);
         return group != null && Failed(group) ? $"aura.{group} patch failed" : null;
     }
 
-    internal OperationCapability? Capability(string code, string? stat)
+    internal OperationCapability? Capability(string code, string? feature)
     {
-        if (code == "aura:modifyItemStat" && stat == null)
+        if (code == "aura:hidePlayerShape" && feature == null && Blocker(code,"map") is {} failureReason)
+            return new(code,OperationState.PartiallyAvailable,failureReason);
+        if (code == "aura:modifyItemStat" && feature == null)
         {
             var reasons = new[] { "attackPower","knockbackStrength","walkSpeed","durabilityLoss" }
                 .Select(s => Blocker(code,s)).ToArray();
@@ -127,8 +132,15 @@ internal sealed class PatchGroups
             return new(code, reasons.All(r => r != null) ? OperationState.Unavailable : OperationState.PartiallyAvailable,
                 string.Join(", ", reasons.Where(r => r != null).Distinct()));
         }
-        return Blocker(code,stat) is string failure ? new(code, OperationState.Unavailable, failure) : null;
+        return Blocker(code,feature) is string failure ? new(code, OperationState.Unavailable, failure) : null;
     }
+
+    internal static string? Feature(string code,JObject op) => code switch
+    {
+        "aura:modifyItemStat" => (string?)op["stat"],
+        "aura:hidePlayerShape" => op["parts"] is JArray parts && parts.Any(p=>p.Type==JTokenType.String && (string?)p=="map") ? "map" : "shape",
+        _ => null
+    };
 
     // Evaluate once when compiling a snapshot, including children of cached item snapshots.
     internal string? Blocker(JObject data)
@@ -148,7 +160,7 @@ internal sealed class PatchGroups
         if (data["operations"] is JArray ops)
             foreach (var op in ops.OfType<JObject>())
                 if (op["type"]?.Value<string>() is string code &&
-                    Blocker(code,code == "aura:modifyItemStat" ? (string?)op["stat"] : null) is string reason) return reason;
+                    Blocker(code,Feature(code,op)) is string reason) return reason;
         if (data["wearerEffects"] is JArray children)
             foreach (var child in children.OfType<JObject>())
                 if (Blocker(child) is string reason) return reason;

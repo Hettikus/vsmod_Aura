@@ -1,5 +1,5 @@
 {
-  "schema/aura-effect.schema.json": "9ae72a7e3112688cb59b675e48953bc6b11f8c5390c566d1235f717928a3e7af",
+  "schema/aura-effect.schema.json": "213f7a5019aa34bea3b4ef19a5aefeeab9a444f26f368b1010f8cac73f7ed766",
   "examples/hud/aura-hud.json": "1038ca4cb70d6227956023948f682582ef26deeb2011a27b7903a3a2b329d890",
   "examples/areas/column.json": "535b1cdaf620c08f71dfa0dfc743a66340b64ca02f020f08b4b525cfe0814ea3",
   "examples/areas/cuboid.json": "2ca2e06b5fbf4b58616c22368fc81dde9e8ccafd2836e82847ea8a9aa68eefa4",

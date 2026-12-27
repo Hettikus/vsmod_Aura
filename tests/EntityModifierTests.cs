@@ -494,16 +494,45 @@ internal static class EntityModifierTests
         Tick(-8,.495,"disabled drain bonus excluded");
         effects.Remove(traveler,"armor");
         Tick(-8,.49,"vanilla drain restored");
+
+        var curse = Sample("temporal-stability-drain","example:curse",1.5f);
+        check(effects.Apply(traveler,curse,"unstable",1,true),"increased drain accepted");
+        Tick(-8,.485,"drain accelerates by 50 percent");
+        Tick(8,.54,"increased drain leaves positive velocity alone");
+        Tick(0,.5,"increased drain requires existing environmental loss");
+        effects.Enable(traveler,"steady",true);
+        Tick(-8,.488,"1.5 times drain stacks with 0.8 times protection");
+        effects.Remove(traveler,"steady");
+        effects.Remove(traveler,"unstable");
+        check(!traveler.WatchedAttributes.HasAttribute("aura:temporalDrain"),"last drain source removed");
+
+        var exposure = Sample("temporal-stability-drain-scaled");
+        traveler.WatchedAttributes.SetDouble("exampleExposure",.5);
+        effects.Apply(traveler,tagResistance,"tag-resistance",1,false);
+        check(Near(effects.Preview(traveler,exposure,"exposure",1,true,true).Values.Single().Value,1.25),
+            "drain preview scales excess loss around one before resistance");
+        check(effects.Apply(traveler,exposure,"exposure",1,true),"scaled drain applied");
+        Tick(-8,.4875,"scaled drain matches preview");
+        traveler.WatchedAttributes.SetDouble("exampleExposure",1);
+        Tick(-8,.485,"watched drain updates at full exposure");
+        effects.Remove(traveler,"tag-resistance");
+        Tick(-8,.48,"removing resistance restores double drain");
+        traveler.WatchedAttributes.SetDouble("exampleExposure",0);
+        Tick(-8,.49,"zero exposure restores normal drain");
+        check(!traveler.WatchedAttributes.HasAttribute("aura:temporalDrain"),"neutral drain leaves no override");
+        effects.Remove(traveler,"exposure");
         foreach (var (spec,key,value) in new (Definition,string,JToken)[] {
             (immune,"value",1),(fire,"value",1.01),(fire,"damageTypes",new JArray()),
             (fire,"damageTypes",new JArray("fire")),(immune,"damageTypes",new JArray("1")),
             (immune,"damageTypes",new JArray(1)),(fire,"damageTypes",new JArray("Fire, Heat")),
+            (drain,"scaling",JObject.Parse("{source:'watchedAttribute',key:'aura:temporalDrain'}")),
+            (drain,"scaling",JObject.Parse("{source:'watchedAttribute',key:'temporalStability',relativeTo:'aura:temporalRecovery'}")),
             (white,"operation","multiply"),(white,"value",5),(stacking,"value",5),
             (boost,"value",-1),(boost,"value",32),(boost,"value",1.5),
             (white,"lightHSV",JValue.CreateNull()),(white,"lightHsv",new JArray(0,0,10)),
             (glow,"lightHSV",new JArray(64,7,10)),(glow,"lightHSV",new JArray(2,8,1)),
             (glow,"lightHSV",new JArray(1,2,32)),(glow,"lightHSV",new JArray(1,2)),
-            (glow,"lightHSV",new JArray(1.5,2,3)),(heal,"value",-.2),(regen,"value",-.2),(drain,"value",1.2) })
+            (glow,"lightHSV",new JArray(1.5,2,3)),(heal,"value",-.2),(regen,"value",-.2),(drain,"value",-.2),(drain,"scaling",new JObject()) })
         {
             var data=spec.Spec.ToJson();
             data["operations"]![0]![key]=value;

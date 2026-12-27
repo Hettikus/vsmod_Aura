@@ -60,10 +60,11 @@ internal static class PatchIsolationTests
         groups.Install("smithing", h => h.Patch(target,transpiler:new HarmonyMethod(typeof(PatchIsolationTests),nameof(Broken))));
         groups.Install("wearablestats", _=>throw new MissingMethodException("test wearable target"));
         groups.Install("inventory", _=>throw new MissingMethodException("test inventory target"));
+        groups.Install("mapvisibility", _=>throw new MissingMethodException("test map tracker"));
         groups.Install("tooltips", _=>throw new MissingMethodException("test tooltip target"));
         using (var hooks = new GameHooks(runtime,()=>now,groups))
         {
-            check(messages.Count==5 && groups.Failed("smithing") && groups.Describe("").Contains("Installed: 18, failed: 5"),
+            check(messages.Count==6 && groups.Failed("smithing") && groups.Describe("").Contains("Installed: 18, failed: 6"),
                 "patch failures logged once, independent groups continue and no retries");
             int successes=0;
             groups.LogInstalled(_=>successes++);
@@ -73,6 +74,13 @@ internal static class PatchIsolationTests
                 check(ReferenceEquals(GameHooks.Patches,groups),"single player shares patch groups");
             check(ReferenceEquals(GameHooks.Patches,groups) && api.IsOperationAvailable("aura:stepHeight") &&
                 !api.IsOperationAvailable("aura:actionSpeed"),"client disposal preserves server patch statuses");
+            var hiddenMap=JObject.Parse("{type:'aura:hidePlayerShape',parts:['map','tag']}");
+            var hiddenTag=JObject.Parse("{type:'aura:hidePlayerShape',parts:['tag']}");
+            check(api.GetOperationCapability("aura:hidePlayerShape").State==OperationState.PartiallyAvailable &&
+                !api.IsOperationAvailable(hiddenMap) && api.IsOperationAvailable(hiddenTag) &&
+                groups.Blocker(new JObject { ["operations"]=new JArray(hiddenMap) })!=null &&
+                groups.Blocker(new JObject { ["operations"]=new JArray(hiddenTag) })==null,
+                "tracking hook failure affects only operations requesting map concealment");
             var walk = (JObject)oil.ToJson()["operations"]![0]!;
             var loss = (JObject)oil.ToJson()["operations"]![1]!;
             check(api.GetOperationCapability("aura:modifyItemStat").State==OperationState.PartiallyAvailable &&
@@ -112,7 +120,7 @@ internal static class PatchIsolationTests
         }
         using (var recovered = new GameHooks(runtime,()=>now))
         {
-            check(GameHooks.Patches.Describe("").Contains("Installed: 23, failed: 0") &&
+            check(GameHooks.Patches.Describe("").Contains("Installed: 24, failed: 0") &&
                 api.IsOperationAvailable("aura:emitLight"),"clean reinstall restores all groups");
             bool supportsKnockback = typeof(CollectibleObject).GetMethod("GetKnockbackStrength",[typeof(ItemStack)]) != null;
             var knockback=JObject.Parse("{type:'aura:modifyItemStat',stat:'knockbackStrength',value:1}");

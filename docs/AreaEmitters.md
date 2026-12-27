@@ -51,6 +51,18 @@ This example adds 10% walking speed to players within a 9 × 5 × 9 block volume
 
 Set `targets` explicitly. Use `["players"]`, `["creatures"]` or `["players","creatures"]`. Creatures are living non-player `EntityAgent` instances with the game's health behavior. Dropped items and inventories are excluded. Individual [effects](EffectTypes.md) can further restrict targets through `excludedTargetTags` and conditions. Operations that require a player retain that restriction.
 
+Put [entity filters](Reactions.md#entity-filters) directly in the behavior's `properties`, alongside `targets`. They narrow the selected recipients for every grant. For example, these fields limit the emitter to hostile creatures without the `animal` tag.
+
+```json
+{
+  "targets": ["creatures"],
+  "spawnGroups": ["hostile"],
+  "excludedTags": ["animal"]
+}
+```
+
+You can also use `excludedSpawnGroups`, `tags`, `codes`, `excludedCodes`, `minGeneration` and `maxGeneration`. The filters apply to players too. A typical player has group `unknown`. Use `hostTags` to describe the emitter itself. Changes to tags or generation take effect at the next membership check. For a stationary player that can require moving to another block or a room refresh. Creature eligibility is checked on the existing one-second scan.
+
 `effects` takes one or more complete entity effect specifications. Use `duration.type: "permanent"` with the default `whileEnabled` trigger. Grants use tier 1. Instant actions, interval triggers, timed effects, item modifiers, wear and inputs requiring a stack are unsupported. Optional `properties.hostTags` describes the source for `excludedHostTags`. An incompatible entry rejects the emitter and logs an error.
 
 ## Timing and lifetime

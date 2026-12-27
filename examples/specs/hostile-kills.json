@@ -1,0 +1,12 @@
+{
+  "code": "example:hostile-kills",
+  "duration": { "type": "permanent" },
+  "trigger": {
+    "type": "onKill",
+    "spawnGroups": ["hostile"],
+    "excludedTags": ["animal"]
+  },
+  "operations": [
+    { "type": "aura:modifyHealth", "value": 2 }
+  ]
+}

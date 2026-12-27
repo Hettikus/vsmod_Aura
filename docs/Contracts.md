@@ -1,6 +1,6 @@
 # Aura v1 contracts
 
-Aura 0.5.76 established the provider API, effect JSON and save format baselines for 1.0. Aura 1.0.0-rc.6 keeps the version 1 contracts. The three contracts can evolve independently. Version 1 of the save format does not require adding a version to provider JSON.
+Aura 0.5.76 established the provider API, effect JSON and save format baselines for 1.0. Aura 1.0.0-rc.7 keeps the version 1 contracts. The three contracts can evolve independently. Version 1 of the save format does not require adding a version to provider JSON.
 
 ## First public release
 
@@ -25,6 +25,18 @@ Internal classes, Harmony hooks, HUD packets, localized display strings and comp
 Use the [effect schema](../schema/aura-effect.schema.json) and [validation guide](Validation.md). Preserve names, accepted values, units, defaults and operation order. The editor schema covers standalone specifications. Aura validates the same specifications at runtime, including provider-specific checks and combinations that depend on the target. [Area emitters](AreaEmitters.md) embed effects inside their block behavior. [HUD configuration](../examples/hud/aura-hud.json) is a separate document.
 
 A compatible addition is optional and leaves the behavior of existing input unchanged. A renamed field, different default, newly required field or reinterpretation of an existing value needs a breaking-change review. Set the minimum Aura dependency when using newly added functionality. Older libraries can reject unknown fields.
+
+### Temporal stability drain in RC.7
+
+[Temporal stability drain](EffectTypes.md#temporal-stability-drain) accepts multipliers above 1 and optional `scaling`. Existing values from 0 through 1 keep their meanings. The internal watched outputs `aura:temporalDrain` and `aura:temporalRecovery` are reserved against feedback. Read the vanilla `temporalStability` meter for scaling. The provider API and save format are unchanged.
+
+### Map visibility in RC.7
+
+The [map visibility example](../examples/specs/hide-map.json) uses the new optional `map` part of `aura:hidePlayerShape`. Earlier part names keep their meanings and bit assignments. Existing effects must explicitly add `map` to conceal their markers. The server uses vanilla tracking packets. No new provider API or save version is required.
+
+### Shared entity filters in RC.7
+
+[Entity filters](Reactions.md#entity-filters) extend participant triggers, creature highlights and area emitters. All additions are optional. Existing highlight tags, code patterns and generation bounds keep their semantics. The private HUD snapshot can carry an entity type lookup on first use. Public C# signatures and the save format remain unchanged.
 
 ### Creature highlights in 0.5.90
 

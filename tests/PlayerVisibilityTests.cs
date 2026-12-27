@@ -74,6 +74,19 @@ internal static class PlayerVisibilityTests
         effects.Apply(player,Spec("hands","'held'"),"hands",1,true);
         effects.Enable(player,"duplicate",false);
         check(Read().Mask == HiddenParts.Held && player.Rebuilds == 2,"held items and tags avoid mesh rebuilds");
+        var beforeMap=writes;
+        check(effects.Apply(player,Spec("conceal","'map'"),"map",1,true) &&
+            Read().Mask==(HiddenParts.Held|HiddenParts.Map) && player.Rebuilds==2 && writes==beforeMap+1,
+            "map concealment is independent of the model and overhead tag");
+        effects.Apply(player,Spec("second","'map'"),"othermap",1,true);
+        effects.Remove(player,"map");
+        check(Read().Hides(HiddenParts.Map) && writes==beforeMap+1,"stacked map sources share one visibility transition");
+        effects.Enable(player,"othermap",false);
+        check(Read().Mask==HiddenParts.Held && writes==beforeMap+2 && player.Rebuilds==2,
+            "suppressing the final map source leaves held visibility alone");
+        effects.Enable(player,"othermap",true);
+        check(Read().Hides(HiddenParts.Map),"resuming a map source restores concealment");
+        effects.Remove(player,"othermap");
         effects.Apply(player,Spec("wings","'wings:feathers'"),"wings",1,true);
         var original = new Shape { Elements = [Part("body",Part("leftWing",Part("feather")),Part("helmet"))] };
         var shape = original.Clone();

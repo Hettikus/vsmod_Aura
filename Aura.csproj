@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <GameDir Condition="'$(GameDir)' == ''">$(MSBuildProjectDirectory)/.refs/1.22.8/vintagestory</GameDir>
-    <Version>1.0.0-rc.6</Version>
+    <Version>1.0.0-rc.7</Version>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)' == 'Profile'">
     <Optimize>true</Optimize>

@@ -51,7 +51,7 @@ Aura provides **forty-three built-in operations**. Your mod supplies each effect
 | [`aura:heatResistCraft`](#heat-resistant-hands) | Implemented | Timed or permanent | Use hot items in the crafting grid without tongs. |
 | [`aura:modifyBodyTemperature`](#gradual-body-temperature) | Implemented | Interval | Warms or cools by a signed amount in °C up to a target. |
 | [`aura:preventFreezing`](#freeze-protection) | Implemented | Timed or permanent | Maintains normal body temperature and prevents weather frost damage. |
-| [`aura:hidePlayerShape`](#player-visibility) | Implemented, live rendering verification pending | Timed or permanent | Hides selected player parts from other players. |
+| [`aura:hidePlayerShape`](#player-visibility) | Implemented, live rendering verification pending | Timed or permanent | Hides selected model parts, the overhead name or the vanilla map marker from other players. |
 | [`aura:nightVision`](#night-vision) | Implemented | Timed or permanent | Sets a minimum strength for the vanilla goggles shader. |
 | [`aura:nightVisionProsequor`](#night-vision) | Implemented, requires Prosequor for visuals | Timed or permanent | Sets adaptive Cat Eyes capacity using the player's Perception plus a signed bonus. |
 | [`aura:modifyEntityProperty`](#entity-property-modifiers) | Implemented, off by default | Continuous | Modify one of 11 entity fields. Requires server opt-in. |
@@ -66,7 +66,7 @@ Use [`aura:shader`](VisualsandSound.md#fullscreen-shaders) on the recipient’s 
 
 ## Character animations
 
-Use [`aura:highlightEntities`](VisualsandSound.md#creature-highlights) in `presentation.whileActive` to reveal animals through grass or walls. See [hunter vision](../examples/specs/hunter-vision.json) and [hunter pulse](../examples/specs/hunter-pulse.json). These are private layers on a timed or permanent status.
+Use [`aura:highlightEntities`](VisualsandSound.md#creature-highlights) in `presentation.whileActive` to reveal animals through grass or walls. See [hunter vision](../examples/specs/hunter-vision.json), [color by spawn group](../examples/specs/hunter-groups.json) and [hunter pulse](../examples/specs/hunter-pulse.json). These are private layers on a timed or permanent status.
 
 Use [`aura:animation`](VisualsandSound.md#character-animations) in `presentation.onCast`, `onTrigger` or `whileActive` on an entity. It plays an existing animation by code and can attach frame-timed sound cues. See [rage and coughing](../examples/specs/animation-rage.json). This presentation layer is independent of [smithing speed](#action-speed).
 
@@ -807,6 +807,8 @@ Use exactly one operation. All trigger fields except `type` are optional.
 |---|---|---|
 | `attackType` | `any` | `projectile` uses an `IProjectile` source. `melee` uses a direct non-projectile agent. `any` accepts either. |
 | `damageTypes` | All attack types | Nonempty list of [damage names](#damage-resistance-and-immunity), e.g. `["PiercingAttack"]`. Healing is excluded. |
+| `spawnGroups`, `excludedSpawnGroups` | Unrestricted | [Spawn groups](Reactions.md#entity-filters) of the attacker or shooter. |
+| `tags`, `excludedTags`, `codes`, `excludedCodes` | Unrestricted | Attacker entity tags and wildcard code patterns. Exclusions win. |
 | `minGeneration`, `maxGeneration` | Unrestricted | Inclusive [generation bounds](Reactions.md#generation-filters) for the attacker or shooter. |
 | `minimumDamage`, `maximumDamage` | 0 and unbounded | Inclusive damage bounds before the health delegate chain applies shields, armor and resistances. |
 | `chance` | 1 | Probability from 0 to 1. Zero always fails and still costs an attempt. |
@@ -945,9 +947,11 @@ See the vanilla calculations in [1.22](https://github.com/anegostudios/vsessenti
 }
 ```
 
-`value` ranges from 0 to 1. Zero stops environmental loss and 1 preserves the current rate. Recovery, instantaneous stability costs and direct changes to the meter remain unchanged. The effect leaves world configuration intact.
+Use a finite, nonnegative `value` with `whileEnabled`. Zero stops environmental loss, 1 preserves the current rate and 1.5 increases loss by 50%. The multiplier only applies when stability is already draining. It leaves recovery, instantaneous costs, direct meter changes and world settings alone.
 
-Active multipliers combine multiplicatively. [Prosequor’s Adaptation patch](https://github.com/Hyomoto/prosequor/blob/308183e42da50cd068aa0ef6d577d845e6589e0e/src/Ability/TemporalStabilityRatePatch.cs) adjusts the divisor in the [vanilla tick](https://github.com/anegostudios/vssurvivalmod/blob/7870ec0f3e/Systems/TemporalStability/BehaviorTemporalStabilityAffected.cs#L331-L343). Aura scales the negative input to that calculation. A Prosequor rate of 75% and Aura value of 0.8 yield 60% of vanilla drain. Prosequor is optional.
+Optional [scaling](#scaling) and magnitude resistance adjust the difference from 1. The [exposure example](../examples/specs/temporal-stability-drain-scaled.json) uses a provider-supplied watched attribute named `exampleExposure`. At 0, 0.5 and 1 the player loses stability at 1×, 1.5× and 2× the usual rate. With 50% magnitude resistance to the effect, those rates become 1×, 1.25× and 1.5×. A fixed multiplier uses the existing stability tick without additional polling.
+
+Active multipliers multiply together. A 1.5× curse and 0.8× protection yield 1.2× drain. [Prosequor’s Adaptation patch](https://github.com/Hyomoto/prosequor/blob/308183e42da50cd068aa0ef6d577d845e6589e0e/src/Ability/TemporalStabilityRatePatch.cs) adjusts the divisor in the [vanilla tick](https://github.com/anegostudios/vssurvivalmod/blob/7870ec0f3e/Systems/TemporalStability/BehaviorTemporalStabilityAffected.cs#L331-L343). Aura scales the negative input to that calculation. A Prosequor rate of 75% and Aura value of 0.8 yield 60% of vanilla drain. Prosequor is optional.
 
 ### Temporal stability recovery
 
@@ -1134,7 +1138,7 @@ For example, this effect hides the player for 30 seconds and attempts to interru
   "code": "example:vanish",
   "duration": { "type": "time", "value": 30, "unit": "seconds" },
   "operations": [
-    { "type": "aura:hidePlayerShape", "parts": ["player", "armor", "worn", "backpack", "held", "tag"] }
+    { "type": "aura:hidePlayerShape", "parts": ["player", "armor", "worn", "backpack", "held", "tag", "map"] }
   ],
   "reactions": [
     {
@@ -1153,7 +1157,7 @@ Use `aura:hidePlayerShape` on a player with a lasting `whileEnabled` effect, inc
 { "type": "aura:hidePlayerShape", "parts": ["player", "worn", "backpack", "held", "tag"] }
 ```
 
-Supply one or more distinct, case-sensitive part names. To hide all standard parts, include `armor` as well.
+Supply one or more distinct, case-sensitive part names. To hide all standard parts in the example above, also include `armor` and `map`.
 
 | Part | Hidden from other clients |
 | --- | --- |
@@ -1162,10 +1166,19 @@ Supply one or more distinct, case-sensitive part names. To hide all standard par
 | `worn` | Clothing and accessories in regular outfit slots, including vanilla clothing painted on skin |
 | `backpack` | Visible gear from the backpack inventory |
 | `held` | Items rendered in either hand |
-| `tag` | Overhead name tag |
+| `tag` | Overhead name tag. The map marker stays visible under normal tracking rules. |
+| `map` | Vanilla map and minimap marker, including the player name shown on hover. The wearer keeps their own marker. |
 | `modid:part` | A [registered group of named elements](DEVELOPERS.md#registering-player-shape-parts) and their descendants |
 
 Aura combines parts from every active source after stack and condition resolution. If a potion hides `player` and `tag` and a ring hides `tag`, the name stays hidden when the potion expires. Give independent sources different effect codes or allow both through normal stacking rules. Multiple parts in one effect share its timer and HUD entry.
+
+Use [map concealment](../examples/specs/hide-map.json) to hide just the marker for 30 seconds.
+
+```json
+{ "type": "aura:hidePlayerShape", "parts": ["map"] }
+```
+
+The server removes the marker from other players' vanilla trackers, including players in the same group. The last active source ending restores vanilla tracking rules for distance, groups, spectators and the world's map settings. No extra polling is needed. A mod with its own position tracking can still show the player. Nearby clients still receive ordinary entity updates.
 
 The wearer sees their usual local model, including in third person. The operation leaves hitboxes, sounds, light, AI and separate renderers alone. Clothing painted directly on hidden skin disappears with it. A custom model can bake equipment into its base shape. Use a named part to hide a specific subtree on an otherwise visible model. Test appearance with the models and renderers you ship.
 
@@ -1295,7 +1308,7 @@ Each item stores a shared cumulative loss counter. Each wear-limited row stores 
 
 See [Hydrate Or Diedrate compatibility](Compatibility.md#hydrate-or-diedrate) for normal and reverse scaling using player hydration.
 
-Add `scaling` to `aura:fallGravity`, `aura:climbingSpeed`, `aura:stepHeight`, `aura:stepUpSpeed`, `aura:actionSpeed`, `aura:temporalStabilityRecovery`, `aura:modifyStat`, `aura:modifyItemStat` or a numeric `aura:modifyEntityProperty` operation. Omit it for constant strength. [Craftsmanship](../examples/specs/craftsmanship.json) grants +3 damage at a value of 75.
+Add `scaling` to `aura:fallGravity`, `aura:climbingSpeed`, `aura:stepHeight`, `aura:stepUpSpeed`, `aura:actionSpeed`, `aura:temporalStabilityDrain`, `aura:temporalStabilityRecovery`, `aura:modifyStat`, `aura:modifyItemStat` or a numeric `aura:modifyEntityProperty` operation. Omit it for constant strength. [Craftsmanship](../examples/specs/craftsmanship.json) grants +3 damage at a value of 75.
 
 ```json
 {
@@ -1318,7 +1331,7 @@ Add `scaling` to `aura:fallGravity`, `aura:climbingSpeed`, `aura:stepHeight`, `a
 | `altitude` | Recipient’s height relative to sea level from −1 to +1. Omit `key`. | **Polling-based.** One shared check every two unpaused seconds per affected entity. |
 | `watchedAttribute` | A numeric path in the recipient’s watched attributes | Aura listens for changes to the parent keys of the numerator and optional denominator. The [server setting](Server.md#deferred-watched-attributes) controls scaling deferral per root. |
 
-Attribute sources support [nested keys and ratios](#nested-attribute-paths). Item modifiers can read the three item sources. Entity stat and numeric property contributions can read all eight. An item source requires a stored item. `Apply` snapshots its value and `Link` tracks it live. Attribute keys accept integer, long, float or double values. A missing, nonnumeric or nonfinite attribute gives zero effectiveness. Missing stat inputs suppress the effect. The watched `stats` tree is reserved. A numeric zero still uses the configured curve.
+Attribute sources support [nested keys and ratios](#nested-attribute-paths). Item modifiers can read the three item sources. Entity stat and numeric property contributions can read all eight. An item source requires a stored item. `Apply` snapshots its value and `Link` tracks it live. Attribute keys accept integer, long, float or double values. A missing, nonnumeric or nonfinite attribute gives zero effectiveness. Missing stat inputs suppress the effect. The watched `stats` tree is reserved. Use `temporalStability` for the player's meter. Aura rejects its internal `aura:temporalDrain` and `aura:temporalRecovery` multipliers in both `key` and `relativeTo` to prevent feedback loops. A numeric zero still uses the configured curve.
 
 The default endpoints are 0 and 1. The endpoints must differ. Set `zeroEffectAt` above `fullEffectAt` to reverse scaling on any supported source. For example, [Unstable Fury](../examples/specs/unstable-fury.json) grants +0% melee damage at full stability, +25% at half stability and +50% at zero stability. Aura clamps `(input - zeroEffectAt) / (fullEffectAt - zeroEffectAt)` to 0–1, then raises the result to `exponent` to obtain the final factor. At factor `f`, additions use `value × f` and multipliers use `1 + (value − 1) × f`. A 0.75 multiplier becomes 0.875 at half strength. Scaling never rewrites the original value or restarts a deadline.
 

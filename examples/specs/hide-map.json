@@ -1,0 +1,7 @@
+{
+  "code": "example:hide-map",
+  "duration": { "type": "time", "value": 30, "unit": "seconds" },
+  "operations": [
+    { "type": "aura:hidePlayerShape", "parts": ["map"] }
+  ]
+}

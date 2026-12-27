@@ -2,13 +2,13 @@
 
 The [Atlas integration suite](Atlas.md) runs the automatic group and additional server scenarios. Use this guide for manual checks and individual retries.
 
-Use this guide for **Aura 1.0.0-rc.6** and **AuraTestProvider 0.1.17**. Run a separate session on each game version, **Vintage Story 1.22.8** and **1.23.0-pre.5**. Keep the server and clients on the same game version.
+Use this guide for **Aura 1.0.0-rc.7** and **AuraTestProvider 0.1.18**. Run a separate session on each game version, **Vintage Story 1.22.8** and **1.23.0-pre.5**. Keep the server and clients on the same game version.
 
 **Use a disposable Survival world and test characters.** Tests can kill or teleport a character, change health, nutrition or stability, and grant character selection. Resetting the test session cannot undo those changes.
 
 ## Install and run the first check
 
-1. Extract the outer test kit once. Leave `aura_1.0.0-rc.6.zip` and `auratestprovider_0.1.17.zip` zipped.
+1. Extract the outer test kit once. Leave `aura_1.0.0-rc.7.zip` and `auratestprovider_0.1.18.zip` zipped.
 2. With the game and server stopped, copy **both ZIPs** to the server's data directory under `Mods` and to each client's `Mods` directory. Remove duplicate versions. The usual client folders are `%APPDATA%\VintagestoryData\Mods` on Windows and `~/.config/VintagestoryData/Mods` on Linux. A custom `--dataPath` overrides the default.
 3. Start with just Aura and the provider. Look for `[AuraTest] Ready with 55 presets` in the server log. Use the server console for the first check, or run it in chat with the `auraadmin` privilege. Aura's separate `EnableTestingCommands` switch can stay off.
 4. Enter these commands one at a time. Wait for the expiry check to finish before asking for status.
@@ -138,7 +138,7 @@ Record each case manually. Compare against an unmodified attempt. Step onto a tw
 
 ### 7. Combat
 
-**1.23.0-pre.5 armor limitation.** Provider 0.1.17 uses the old body armor item codes for `armor`, `quiet-armor` and `flexibility`. In pre.5 these items have the `ArmorBitStats` behavior and Aura excludes them from coating. Use the [Atlas armor test](Atlas.md) for server-side deflection and wear on finished combined armor. The live armor presets need to be updated separately.
+**1.23.0-pre.5 armor limitation.** Provider 0.1.18 uses the old body armor item codes for `armor`, `quiet-armor` and `flexibility`. In pre.5 these items have the `ArmorBitStats` behavior and Aura excludes them from coating. Use the [Atlas armor test](Atlas.md) for server-side deflection and wear on finished combined armor. The live armor presets need to be updated separately.
 
 ```text
 /auratest start combat PlayerB

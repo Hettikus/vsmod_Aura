@@ -6,27 +6,20 @@ using Vintagestory.GameContent;
 
 namespace Aura;
 
-internal sealed class TemporalStabilityDrain : IAuraOperation
+internal sealed class TemporalStabilityRate : ScaledMultiplier
 {
-    internal double Multiplier { get; private set; }
-    public void Configure(JObject settings, bool periodic)
-    {
-        Multiplier = Definition.Number(settings, "value");
-        if (periodic || settings.Count != 2 || Multiplier is < 0 or > 1)
-            throw AuraValidationException.ForField(settings, "value", "temporalStabilityDrain requires whileEnabled and a value from 0 to 1");
-    }
-}
+    internal bool Drain { get; private set; }
 
-internal sealed class TemporalStabilityRecovery : ScaledMultiplier
-{
     public override void Configure(JObject settings, bool periodic)
     {
+        string type = (string)settings["type"]!;
+        Drain = type == "aura:temporalStabilityDrain";
         foreach (var field in settings.Properties())
             if (field.Name is not ("type" or "value" or "scaling"))
-                throw AuraValidationException.At(field.Value, "A supported temporalStabilityRecovery field");
+                throw AuraValidationException.At(field.Value, $"A supported {type} field");
         Multiplier = Definition.Number(settings, "value");
         if (periodic || Multiplier < 0)
-            throw AuraValidationException.ForField(settings, "value", "temporalStabilityRecovery requires whileEnabled and a nonnegative value");
+            throw AuraValidationException.ForField(settings, "value", $"{type} requires whileEnabled and a nonnegative value");
         Scale = Scaling.Read(settings["scaling"]);
     }
 }
@@ -53,11 +46,14 @@ internal sealed partial class EntityModifiers
     private readonly Dictionary<Entity, float> regeneration = new();
     internal float Regeneration(Entity host) => regeneration.GetValueOrDefault(host, 1f);
 
-    private const string DrainKey = "aura:temporalDrain";
+    internal const string DrainKey = "aura:temporalDrain";
+    internal const string RecoveryKey = "aura:temporalRecovery";
 
-    private const string RecoveryKey = "aura:temporalRecovery";
-
-    internal static void PublishRecovery(Entity host, double value) => PublishRate(host, RecoveryKey, value);
+    internal static void PublishStabilityRates(Entity host, double drain, double recovery)
+    {
+        PublishRate(host, DrainKey, drain);
+        PublishRate(host, RecoveryKey, recovery);
+    }
 
     private static void PublishRate(Entity host, string key, double value)
     {
@@ -76,14 +72,12 @@ internal sealed partial class EntityModifiers
         LightMix lights = new();
         HiddenParts hidden = HiddenParts.None;
         HashSet<string>? custom = null;
-        double drain = 1, regen = 1;
+        double regen = 1;
         bool holding = false, crafting = false, deprived = false, water = false;
         foreach (var effect in active)
         foreach (var operation in effect.Definition.Operations)
         {
             if (operation is EmitLight glow) lights.Include(glow, effect.Response.Magnitude);
-            if (operation is TemporalStabilityDrain stability)
-                drain *= Response.Multiply(stability.Multiplier, effect.Response.Magnitude);
             if (operation is NaturalRegenMultiplier recovery)
                 regen = Math.Min(float.MaxValue, regen * Response.Multiply(recovery.Multiplier, effect.Response.Magnitude));
             if (operation is OxygenDeprivation) deprived = true;
@@ -112,8 +106,6 @@ internal sealed partial class EntityModifiers
         }
         else if (!light.AsSpan().SequenceEqual(tree.GetBytes(LightKey)))
             tree.SetBytes(LightKey, (byte[])light.Clone());
-
-        PublishRate(host, DrainKey, drain);
     }
 
     private static HarmonyMethod Hook(string name) => new(typeof(EntityModifiers), name);

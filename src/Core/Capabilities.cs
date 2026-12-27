@@ -45,6 +45,7 @@ public sealed partial class AuraSystem
     {
         if (operation["type"]?.Type != JTokenType.String) throw new ArgumentException("Expected operation type");
         string code = (string)operation["type"]!;
+        if (code == "aura:hidePlayerShape") return Capability(code, PatchGroups.Feature(code,operation));
         if (code != "aura:modifyItemStat") return GetOperationCapability(code);
         var modifier = new ModifyItemStat();
         modifier.Configure(operation, false);
@@ -53,7 +54,7 @@ public sealed partial class AuraSystem
 
     public bool IsOperationAvailable(JObject operation) => GetOperationCapability(operation).IsAvailable;
 
-    private OperationCapability Capability(string code, string? stat)
+    private OperationCapability Capability(string code, string? feature)
     {
         if (!catalog.IsRegistered(code)) return new(code, OperationState.NotRegistered);
         if (disposed) return new(code, OperationState.NotReady, "Aura has been disposed");
@@ -68,7 +69,7 @@ public sealed partial class AuraSystem
                 ? new(code, OperationState.Available, ClientIntegration: "prosequor")
                 : new(code, OperationState.Unavailable, "Prosequor is not enabled on the server", "prosequor");
         }
-        return GameHooks.Patches.Capability(code, stat) ?? catalog.ProviderCapability(code);
+        return GameHooks.Patches.Capability(code, feature) ?? catalog.ProviderCapability(code);
     }
 }
 

@@ -16,12 +16,12 @@ internal sealed class Deflect : IAuraOperation
 }
 
 internal sealed record HitRule(string Attack, float Chance, Period? Cooldown, int? Charges, int Priority,
-    float Minimum, float Maximum, List<EnumDamageType>? Types, GenerationRange? Generation=null)
+    float Minimum, float Maximum, List<EnumDamageType>? Types, EntityFilter? Participant=null)
 {
     internal static HitRule Read(JToken trigger, JToken? charges, bool reaction = false)
     {
         if (trigger is not JObject obj || !reaction && obj.Properties().Any(p => p.Name is not
-            ("type" or "attackType" or "chance" or "cooldown" or "priority" or "minimumDamage" or "maximumDamage" or "damageTypes" or "minGeneration" or "maxGeneration")))
+            ("type" or "attackType" or "chance" or "cooldown" or "priority" or "minimumDamage" or "maximumDamage" or "damageTypes") && !EntityFilter.IsField(p.Name)))
             throw AuraValidationException.At(trigger,"Supported onHitReceived fields");
         string attack = (string?)obj["attackType"] ?? "any";
         float Number(string key, float fallback) => obj[key] is {} token ? Definition.Number(token) : fallback;
@@ -37,7 +37,7 @@ internal sealed record HitRule(string Attack, float Chance, Period? Cooldown, in
         var types = obj["damageTypes"] is JArray names ? DamageModifier.ParseTypes(names) : null;
         if (types?.Contains(EnumDamageType.Heal) == true) throw new ArgumentException("Healing is not an attack");
         return new(attack, chance, obj["cooldown"] is {} cd ? Definition.ReadPeriod(cd) : null,
-            (int?)charges, (int?)obj["priority"] ?? 0, min, max, types, GenerationRange.Read(obj));
+            (int?)charges, (int?)obj["priority"] ?? 0, min, max, types, EntityFilter.Read(obj));
     }
 
     internal bool Matches(bool projectile, float damage, EnumDamageType type) =>
@@ -208,8 +208,8 @@ internal sealed partial class Effects
         foreach (var e in ordered)
             if (e.Definition.Hit is {} rule && e.Count > 0 && e.PausedAt == null && !e.Expired(now) &&
                 e.Budget!.Until <= now && rule.Matches(projectile, damage, source.Type) &&
-                (rule.Generation is not {} range || source.GetCauseEntity() is {} other && other!=host &&
-                    other is not IProjectile && range.Matches(other)))
+                (rule.Participant is not {} filter || source.GetCauseEntity() is {} other && other!=host &&
+                    other is not IProjectile && filter.Matches(other)))
                 (list ??= []).Add(e);
         return list == null ? null : new(this, host, source, list);
     }

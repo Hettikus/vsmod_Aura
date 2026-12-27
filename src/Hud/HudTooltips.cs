@@ -27,7 +27,7 @@ internal sealed partial class ItemTooltips
         preview["operations"] = ops;
         if (data["trigger"] is JObject trigger && (string?)trigger["type"] is "onHitReceived" or "interval")
             preview["trigger"] = new JObject(trigger.Properties().Where(p => p.Name is "type" or "chance" or "attackType"
-                or "minimumDamage" or "maximumDamage" or "damageTypes" or "minGeneration" or "maxGeneration"));
+                or "minimumDamage" or "maximumDamage" or "damageTypes" || EntityFilter.IsField(p.Name)));
         if (data["conditions"] != null) preview["conditions"] = data["conditions"];
         return preview.ToString(Formatting.None);
     }
@@ -76,6 +76,9 @@ internal sealed partial class ItemTooltips
                     string attack = T((string?)trigger["attackType"] ?? "any");
                     lines.Add(T("chance",attack,100*((double?)trigger["chance"] ?? 1)));
                     if (trigger["damageTypes"] is JArray types) lines.Add(string.Join(", ",types.Values<string>()));
+                    foreach (var field in trigger.Properties())
+                        if (EntityFilter.IsField(field.Name) && field.Value is JArray { Count:>0 } values)
+                            lines.Add(T("attacker-"+field.Name,string.Join(", ",values.Values<string>())));
                     if (trigger["minGeneration"] != null || trigger["maxGeneration"] != null)
                         lines.Add(T("attacker-generation",trigger["minGeneration"]?.ToString() ?? "0",trigger["maxGeneration"]?.ToString() ?? "∞"));
                     if (trigger["minimumDamage"] != null || trigger["maximumDamage"] != null)

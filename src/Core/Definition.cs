@@ -119,8 +119,8 @@ internal sealed partial class Catalog
         Register<ModifyBodyTemperature>("aura:modifyBodyTemperature");
         Register<ModifyTemporalStabilityPercent>("aura:modifyTemporalStabilityPercent");
         Register<EmitLight>("aura:emitLight");
-        Register<TemporalStabilityDrain>("aura:temporalStabilityDrain");
-        Register<TemporalStabilityRecovery>("aura:temporalStabilityRecovery");
+        Register<TemporalStabilityRate>("aura:temporalStabilityDrain");
+        Register<TemporalStabilityRate>("aura:temporalStabilityRecovery");
         Register<Deflect>("aura:deflect");
         Register<DamageReduction>("aura:damageReduction");
         Register<DamageModifier>("aura:damageResistance");

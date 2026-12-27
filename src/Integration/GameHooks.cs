@@ -98,6 +98,7 @@ internal sealed partial class GameHooks : IDisposable
         });
         groups.Install("itemappearance", h => h.Patch(AccessTools.DeclaredMethod(item,nameof(CollectibleObject.OnBeforeRender)),
             postfix:new HarmonyMethod(typeof(GameHooks),nameof(AfterRenderInfo)) { priority=Priority.Last }));
+        groups.Install("mapvisibility", MapVisibility.Patch);
         groups.Install("lighting", EntityModifiers.PatchLighting);
         groups.Install("blocklighting", BlockLighting.Patch);
         groups.Install("oxygen", EntityModifiers.PatchOxygen);

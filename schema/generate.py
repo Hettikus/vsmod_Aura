@@ -94,13 +94,18 @@ D["duration"] = dict(oneOf=[
         "type",oneOf=either("fraction","value"))])
 damage = "Gravity Fire BluntAttack SlashingAttack PiercingAttack Suffocation Heal Poison Hunger Crushing Frost Electricity Heat Injury Acid Tearing Lava"
 attacks = arr(enum(damage.replace(" Heal "," ")))
-generationBounds=dict(minGeneration=integer(0),maxGeneration=integer(0))
+codePattern=dict(type="string",pattern=r"^[\w.*?-]+:[\w./*?-]+$")
+patterns=arr(codePattern,0)
+spawnGroups=arr(enum("hostile neutral passive unknown"))
+entityFilters=dict(spawnGroups=spawnGroups,excludedSpawnGroups=spawnGroups,
+    codes=patterns,excludedCodes=patterns,tags=tags,excludedTags=tags,
+    minGeneration=integer(0),maxGeneration=integer(0))
 D["trigger"] = dict(oneOf=[
     obj(dict(type=enum("onApply whileEnabled")),"type"),
     obj(dict(type=const("interval"),**period,missedExecution=enum("skip",default="skip")),"type value unit"),
     obj(dict(type=const("onHitReceived"),attackType=enum("any melee projectile",default="any"),
              chance=dict(unit,default=1),cooldown=ref("period"),priority=integer(),minimumDamage=number(0),
-             maximumDamage=number(0),damageTypes=attacks,**generationBounds),"type")])
+             maximumDamage=number(0),damageTypes=attacks,**entityFilters),"type")])
 D["activation"] = dict(oneOf=[
     obj(dict(location=enum("equipped hotbar backpack inventory")),"location"),
     obj(dict(location=const("held"),hand=enum("main off either both",default="either"),
@@ -149,7 +154,7 @@ op("cleanse",dict(tags=arr(tag),count=integer(1),magnitudeReduction=unit,duratio
 op("wallClimbing",dict(requireJump=dict(boolean,default=True),requireForward=dict(boolean,default=True),
     touchDistance=dict(unit,default=0.1),allowFallCatch=dict(boolean,default=False),allowHanging=dict(boolean,default=True)))
 D["terrain"] = obj(dict(layer=enum("both below inside",default="both"),
-    blocks=arr(dict(type="string",pattern=r"^[\w.*?-]+:[\w./*?-]+$")),
+    blocks=arr(codePattern),
     materials=arr(enum("Air Soil Gravel Sand Wood Leaves Stone Ore Water Snow Ice Metal Mantle Plant Glass Ceramic Cloth Lava Brick Fire Meta Other")),
     minSpeed=number(0),maxSpeed=number(0)),minProperties=1)
 ground = dict(subject=enum("self mount both",default="self"),terrain=ref("terrain"),scaling=ref("scaling"))
@@ -160,13 +165,14 @@ for name in ["fallGravity","climbingSpeed","stepUpSpeed"]:
 op("stepHeight",dict(operation=enum("add multiply",default="add"),value=number(),scaling=ref("scaling")),"value",
     **when(has("operation","multiply"),dict(properties=dict(value=number(0)))))
 op("modifyBodyTemperature",dict(value=dict(number(),**{"not":const(0)}),targetTemperature=number(31,45)),"value")
-op("temporalStabilityRecovery",dict(value=number(0),scaling=ref("scaling")),"value")
+for name in ["temporalStabilityDrain","temporalStabilityRecovery"]:
+    op(name,dict(value=number(0),scaling=ref("scaling")),"value")
 op("actionSpeed",dict(actions=arr(const("smithing"),uniqueItems=True),multiplier=pos,scaling=ref("scaling")),"actions multiplier")
 percent = dict(number(-100,100),**{"not":const(0)})
 for name, key, amount in [("modifyHealth","value",dict(number(),**{"not":const(0)})),("modifyHealthPercent","percent",percent)]:
     op(name,{key:amount,"damageTypes":attacks},key,**when(require("damageTypes"),dict(properties={key:dict(exclusiveMaximum=0)})))
 for name,key,fmt in [("modifyTemporalStabilityPercent","percent",percent),("modifyMaxHealth","value",pos),
-        ("modifyMaxHealthPercent","percent",pos),("temporalStabilityDrain","value",unit),("nightVision","strength",unit),
+        ("modifyMaxHealthPercent","percent",pos),("nightVision","strength",unit),
         ("nightVisionProsequor","perceptionBonus",integer()),("naturalRegenMultiplier","value",number(0)),
         ("healingMultiplier","value",number(0))]:
     op(name,{key:fmt},key)
@@ -176,7 +182,7 @@ op("emitLight",dict(operation=enum("set add",default="set"),value=integer(0,31),
 op("damageReduction",dict(damageTypes=arr(enum(damage)),value=dict(number(),**{"not":const(0)})),"damageTypes value")
 op("damageResistance",dict(damageTypes=arr(enum(damage)),value=number(hi=1)),"damageTypes value")
 op("damageImmunity",dict(damageTypes=arr(enum(damage))),"damageTypes")
-part = dict(oneOf=[enum("player armor worn backpack held tag"),code])
+part = dict(oneOf=[enum("player armor worn backpack held tag map"),code])
 op("hidePlayerShape",dict(parts=arr(part,uniqueItems=True)),"parts")
 op("heatResistHold")
 op("heatResistCraft")
@@ -252,15 +258,14 @@ for active in [False, True]:
           **({} if active else dict(duration=number(0,60)))),"shape",
           **when(require("attachmentPoint"),{"not":{"anyOf":[has("attachment","cast"),require("position")]}}))
     if active:
-        patterns=arr(D["terrain"]["properties"]["blocks"]["items"],0)
         layer("HighlightEntities",dict(type=const("aura:highlightEntities"),
             mode=enum("outline silhouette",default="outline"),
             occlusion=enum("visible vegetation always occluded",default="visible"),
             color=dict(type="string",pattern=r"^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$",default="#FFB347"),
             minRange=number(0,256,default=0),maxRange=number(.01,256,default=40),
             opacity=number(0,1,default=.9),thickness=integer(1,8),distanceFade=number(0,1,default=1),
-            maxTargets=integer(1,64),codes=patterns,excludedCodes=patterns,tags=tags,excludedTags=tags,
-            life=enum("alive dead both",default="alive"),includePlayers=boolean,includeMount=boolean,**generationBounds,
+            maxTargets=integer(1,64),
+            life=enum("alive dead both",default="alive"),includePlayers=boolean,includeMount=boolean,**entityFilters,
             ignoreBlocks=patterns,ignoreMaterials=arr(D["terrain"]["properties"]["materials"]["items"],0),
             pulse=obj(dict(interval=number(.1,3600,default=8),speed=number(.1,1000,default=20),
                 duration=number(.1,3600,default=3)))),
@@ -283,8 +288,8 @@ events = "onConditionMet onConditionLost onSuppress onResume"
 eventCommon = dict(chance=unit,priority=integer(),cooldown=ref("period"),allowTriggered=boolean)
 D["eventTrigger"] = dict(oneOf=[
     obj(dict(type=enum(combat),attackType=enum("any melee projectile"),minimumDamage=number(0),
-             maximumDamage=number(0),damageTypes=attacks,**generationBounds,**eventCommon),"type"),
-    obj(dict(type=dict(anyOf=[const("onHealReceived"),code]),**generationBounds,**eventCommon),"type"),
+             maximumDamage=number(0),damageTypes=attacks,**entityFilters,**eventCommon),"type"),
+    obj(dict(type=dict(anyOf=[const("onHealReceived"),code]),**entityFilters,**eventCommon),"type"),
     obj(dict(type=enum(events+" onApply"),**eventCommon),"type"),
     obj(dict(type=enum("onExpire onCleanse onDeplete"),chance=unit,priority=integer(),allowTriggered=boolean),"type"),
     obj(dict(type=const("onRemove"),reasons=arr(enum("expired cleansed depleted replaced removed")),

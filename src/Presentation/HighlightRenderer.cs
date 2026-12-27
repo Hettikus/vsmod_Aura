@@ -22,7 +22,7 @@ internal sealed class HighlightRenderer(ICoreClientAPI api,StatusHud hud) : IRen
     public double RenderOrder=>1;
     public int RenderRange=>1;
 
-    internal void SetActive(ActiveLayer[] layers,long now)=>targets.SetActive(layers,now);
+    internal void SetActive(ActiveLayer[] layers,long now,Dictionary<string,string>? groups)=>targets.SetActive(layers,now,groups);
     private bool Enabled=>!disabled && targets.Active && hud.Config.EnableContinuousEffects && hud.Config.ShowEntityHighlights;
 
     private IShaderProgram Compile(string name,string vertex,string fragment)
@@ -197,7 +197,7 @@ internal sealed class HighlightRenderer(ICoreClientAPI api,StatusHud hud) : IRen
 
     public void Dispose()
     {
-        targets.SetActive([],0);
+        targets.SetActive([],0,null);
         Reload();
     }
 }

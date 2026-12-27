@@ -38,7 +38,7 @@ internal sealed partial class Effects(Catalog catalog, Func<long> clock, Func<Ca
     private static bool SupportsTarget(Entity host, Definition definition) =>
         (definition.Hit == null || host.GetBehavior<Vintagestory.GameContent.EntityBehaviorHealth>() != null) &&
         (!definition.HasProperties || host.Properties != null) &&
-        (!definition.Operations.Any(op => op is TemporalStabilityDrain or TemporalStabilityRecovery) ||
+        (!definition.Operations.Any(op => op is TemporalStabilityRate) ||
             (host is Vintagestory.API.Common.EntityPlayer && host.GetBehavior<Vintagestory.GameContent.EntityBehaviorTemporalStabilityAffected>() != null)) &&
         (host is Vintagestory.API.Common.EntityPlayer || !definition.Operations.Any(op => op is NightVision or NightVisionProsequor or HotItemPermission or HidePlayerShape or WallClimbing or ActionSpeed)) &&
         (!definition.Operations.Any(op => op is HealthPulse or ModifyMaxHealth or NaturalRegenMultiplier) ||

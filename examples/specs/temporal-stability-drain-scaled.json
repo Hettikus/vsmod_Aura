@@ -1,0 +1,12 @@
+{
+  "code": "example:temporal-exposure",
+  "tags": ["debuff"],
+  "duration": { "type": "permanent" },
+  "operations": [
+    {
+      "type": "aura:temporalStabilityDrain",
+      "value": 2,
+      "scaling": { "source": "watchedAttribute", "key": "exampleExposure" }
+    }
+  ]
+}

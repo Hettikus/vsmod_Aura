@@ -16,6 +16,7 @@ internal sealed class AreaEmitter
     internal required BlockPos Max;
     internal required bool Players, Creatures, UsesRoom, EnclosedOnly, Column;
     internal required EffectSpec[] Specs;
+    internal EntityFilter? Filter;
     internal required EffectOrigin Origin;
     internal Room? Room;
     internal bool Registered;
@@ -93,7 +94,7 @@ internal sealed class AreaEmitter
             Source = source.Copy(), Center = center, Min = min, Max = max,
             UsesRoom = room, Column = column, EnclosedOnly = (bool?)area["enclosedOnly"] ?? false,
             Players = targets.Any(t=>(string?)t=="players"), Creatures = targets.Any(t=>(string?)t=="creatures"),
-            Specs = specs, Origin = new("block",blockCode)
+            Filter = EntityFilter.Read(data), Specs = specs, Origin = new("block",blockCode)
         };
     }
 }

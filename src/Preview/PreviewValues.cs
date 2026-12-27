@@ -67,7 +67,6 @@ internal sealed partial class Effects
                 case DamageReduction reduction: Add("value", reduction.Amount(magnitude)); break;
                 case DamageModifier damage: Add("multiplier", damage.Factor(magnitude)); break;
                 case NaturalRegenMultiplier regen: Add("multiplier", Response.Multiply(regen.Multiplier, magnitude)); break;
-                case TemporalStabilityDrain drain: Add("multiplier", Response.Multiply(drain.Multiplier, magnitude)); break;
                 case NightVision vision: Add("strength", Math.Min(1,vision.Strength * magnitude)); break;
                 case NightVisionProsequor per: Add("perceptionBonus", per.Bonus); complete = false; break;
                 case EmitLight light: Add("brightness", Math.Clamp(Math.Round(light.Light[2] * magnitude),0,31)); break;

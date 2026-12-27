@@ -61,11 +61,15 @@ internal sealed class NumericInput
         {
             if (key[0] == "stats" || relativeTo?[0] == "stats")
                 throw new ArgumentException("The watched stats tree is reserved");
-            if (key[0] is SmithingSpeed.Key or Stepping.Key or Climbing.Key or Climbing.SpeedKey or FallGravity.Key or GroundMovement.Key || relativeTo?[0] is SmithingSpeed.Key or Stepping.Key or Climbing.Key or Climbing.SpeedKey or FallGravity.Key or GroundMovement.Key)
-                throw new ArgumentException("Resolved movement and smithing modifiers cannot be used as an effect input");
+            if (IsResolvedModifier(key[0]) || IsResolvedModifier(relativeTo?[0]))
+                throw new ArgumentException("Resolved movement, smithing and temporal stability modifiers cannot be used as an effect input");
             WatchKeys = relativeTo != null && relativeTo[0] != key[0] ? [key[0], relativeTo[0]] : [key[0]];
         }
     }
+
+    private static bool IsResolvedModifier(string? root) => root is SmithingSpeed.Key or Stepping.Key
+        or Climbing.Key or Climbing.SpeedKey or FallGravity.Key or GroundMovement.Key
+        or EntityModifiers.DrainKey or EntityModifiers.RecoveryKey;
 
     internal static string[] ParsePath(string path)
     {

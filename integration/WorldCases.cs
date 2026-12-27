@@ -47,6 +47,46 @@ public partial class Scenarios
     }
 
     [AtlasScenario]
+    public async Task D_FilteredAreaAndKillCredit()
+    {
+        var site=World.Spawn.AddCopy(0,1,0);
+        const string reward="integration:monster-kill";
+        var rule=EffectSpec.Parse("""
+            {"code":"integration:monster-kill","duration":{"type":"permanent"},"charges":3,
+             "trigger":{"type":"onKill","spawnGroups":["hostile"],"excludedTags":["animal"],
+                        "cooldown":{"value":15,"unit":"seconds"}},
+             "operations":[{"type":"aura:modifyHealth","value":2}]}
+            """);
+        var bird=World.SpawnEntity("game:chicken-rooster",site.AddCopy(-1,0,0));
+        var wolf=World.SpawnEntity("game:wolf-eurasian-adult-male",site.AddCopy(1,0,0));
+        var drifter=World.SpawnEntity("game:drifter-normal",site.AddCopy(0,0,1));
+        EffectStatus Status()=>Assert.Single(Aura.GetActiveEffects(a.Entity),e=>e.Code==reward);
+        bool Slowed(Entity e)=>Aura.HasEffect(e,"aurafixture:slowed");
+        var source=new DamageSource {Source=EnumDamageSource.Player,SourceEntity=a.Entity,Type=EnumDamageType.BluntAttack};
+        try
+        {
+            World.SetBlock("aurafixture:ward",site);
+            await World.Until(()=>Slowed(drifter),180);
+            Assert.False(Slowed(bird));
+            Assert.False(Slowed(wolf));
+            Assert.True(Aura.ApplyDirect(a.Entity,rule,Source).Success);
+            bird.Die(EnumDespawnReason.Death,source);
+            wolf.Die(EnumDespawnReason.Death,source);
+            Assert.Equal(3,Status().RemainingCharges);
+            drifter.Die(EnumDespawnReason.Death,source);
+            Assert.Equal(2,Status().RemainingCharges);
+            Assert.False(Slowed(drifter));
+        }
+        finally
+        {
+            Aura.RemoveBySource(a.Entity,Source);
+            World.SetBlock("game:air",site);
+            foreach (var e in new[]{bird,wolf,drifter})
+                if (e.Alive) e.Die(EnumDespawnReason.Removed);
+        }
+    }
+
+    [AtlasScenario]
     public async Task E_Room()
     {
         var center=World.Spawn.AddCopy(-8,0,0);

@@ -315,7 +315,7 @@ internal sealed partial class Effects
         if (host is EntityPlayer && !active.ContainsKey(host))
         {
             SmithingSpeed.Publish(host, 1);
-            EntityModifiers.PublishRecovery(host, 1);
+            EntityModifiers.PublishStabilityRates(host, 1, 1);
         }
         if (!propertyStates.ContainsKey(host)) PropertyOverrides.ClearSaved(host);
     }

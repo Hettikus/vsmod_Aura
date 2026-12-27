@@ -2,8 +2,8 @@
   "type": "code",
   "modid": "aurashowcase",
   "name": "Aura Showcase",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Optional timed recording scenes for Aura. Use /aurashow in player chat.",
   "side": "Universal",
-  "dependencies": { "game": "1.22.8", "aura": "1.0.0-rc.6" }
+  "dependencies": { "game": "1.22.8", "aura": "1.0.0-rc.7" }
 }

@@ -72,7 +72,7 @@ internal sealed partial class Effects
         foreach (var (e,rule) in listeners)
         {
             if (!Present(e) || e.Count == 0 || !ReferenceEquals(e.Definition.Reactions.ElementAtOrDefault(rule.Index),rule)) continue;
-            if (rule.Filter.Generation?.Matches(data.Other)==false) continue;
+            if (rule.Filter.Participant?.Matches(data.Other)==false) continue;
             if (Reaction.Damage(kind))
             {
                 if (kind is "onDamageReceived" or "onDeflect" && e.Link?.Worn == true &&

@@ -104,7 +104,7 @@ internal sealed partial class Effects
         if (host is Vintagestory.API.Common.EntityPlayer)
         {
             SmithingSpeed.Publish(host, 1);
-            EntityModifiers.PublishRecovery(host, 1);
+            EntityModifiers.PublishStabilityRates(host, 1, 1);
         }
         reactions.Remove(host);
         eventIndex.Remove(host);

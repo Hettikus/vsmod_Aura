@@ -22,6 +22,8 @@ internal sealed class HudSnapshot
     [ProtoMember(5)] public long Generation { get; set; }
     [ProtoMember(7)] public string[] Active { get; set; } = [];
     [ProtoMember(8)] public int NearbyRange { get; set; } = 50;
+    [ProtoMember(9)] public Dictionary<string,string>? SpawnGroups { get; set; }
+    internal bool NeedsSpawnGroups;
     [ProtoMember(6)] public List<VisionContribution> VisionFactors { get; set; } = [];
 }
 

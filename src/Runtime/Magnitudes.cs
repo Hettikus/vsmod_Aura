@@ -45,7 +45,6 @@ internal sealed partial class Effect
                 NightVision vision => vision.Strength != 0,
                 ScaledMultiplier multiplier => multiplier.Multiplier != 1,
                 NaturalRegenMultiplier regen => regen.Multiplier != 1,
-                TemporalStabilityDrain drain => drain.Multiplier != 1,
                 ModifyMaxHealth or HealthPulse or ModifyBodyTemperature or DamageReduction or NightVisionProsequor or IMagnitudeOperation => true,
                 _ => false
             }) return true;

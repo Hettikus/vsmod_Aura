@@ -34,19 +34,24 @@ internal sealed partial class Effects
         SyncMovement(host);
         if (host is not EntityPlayer) return;
         // Sum logs so large opposing contributions cancel before the final clamp.
-        double smithing = 0, recovery = 0;
+        double smithing = 0, drain = 0, recovery = 0;
         if (active.TryGetValue(host, out var map))
             foreach (var effect in map.Values)
             {
                 if (effect.Count == 0 || effect.MultiplierValues == null) continue;
                 foreach (var (op, factor) in effect.MultiplierValues)
                 {
-                    if (op is TemporalStabilityRecovery) recovery += Math.Log(factor);
+                    if (op is TemporalStabilityRate rate)
+                    {
+                        if (rate.Drain) drain += Math.Log(factor);
+                        else recovery += Math.Log(factor);
+                    }
                     else if (actionSpeedEnabled && op is ActionSpeed speed && (speed.Actions & SpeedAction.Smithing) != 0)
                         smithing += Math.Log(factor);
                 }
             }
         SmithingSpeed.Publish(host, (float)Math.Clamp(Math.Exp(smithing), 0.5, 2));
-        EntityModifiers.PublishRecovery(host, Math.Min(float.MaxValue, Math.Exp(recovery)));
+        EntityModifiers.PublishStabilityRates(host, Math.Min(float.MaxValue, Math.Exp(drain)),
+            Math.Min(float.MaxValue, Math.Exp(recovery)));
     }
 }

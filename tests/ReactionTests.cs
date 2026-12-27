@@ -43,6 +43,33 @@ internal static class ReactionTests
         bool Give(Entity target,string name,string rules,string extra="") => runtime.Apply(target,
             Build("{code:'test:"+name+"',duration:{type:'permanent'},"+extra+"reactions:["+rules+"]}"),name,1,false);
         string Rule(string name, string extra="", string op=add) => "{trigger:{type:'"+name+"'"+extra+"},operations:["+op+"]}";
+        var slayer=new Fighter();
+        var wild=new Fighter { Code=new("game:wolf-eurasian-adult-male") };
+        var monster=new Fighter { Code=new("game:drifter-normal") };
+        foreach (var target in new[]{wild,monster})
+            target.Properties.Server=new([],new()){SpawnConditions=new(){Runtime=new(){Group="hostile"}}};
+        var killingBlow=new DamageSource { SourceEntity=slayer,Source=EnumDamageSource.Entity,Type=EnumDamageType.BluntAttack };
+        check(Give(slayer,"bounty",Rule("onKill",",spawnGroups:['hostile'],codes:['game:*'],excludedCodes:['*:wolf-*'],cooldown:{value:1,unit:'seconds'}"),"charges:2,"),
+            "register spawn group kill reward");
+        runtime.CombatDeath(wild,killingBlow);
+        runtime.CombatDeath(new Fighter(),killingBlow);
+        check(slayer.Counter==0 && runtime.List(slayer,true).Single().RemainingCharges==2,
+            "excluded victim and unclassified victim preserve charges");
+        runtime.CombatDeath(monster,killingBlow);
+        runtime.CombatDeath(monster,killingBlow);
+        check(slayer.Counter==1 && runtime.List(slayer,true).Single().RemainingCharges==1,
+            "eligible victim alone starts cooldown and spends one charge");
+        check(Give(slayer,"custom",Rule("test:drink",",excludedSpawnGroups:['hostile']")) &&
+            runtime.Fire(slayer,"test:drink",default)==0 && runtime.Fire(slayer,"test:drink",new(wild))==0 &&
+            runtime.Fire(slayer,"test:drink",new(new Fighter()))==1,"exclusion requires an actual participant");
+        check(runtime.Apply(slayer,Build("{code:'test:monsterdefense',duration:{type:'permanent'},trigger:{type:'onHitReceived',spawnGroups:['hostile'],codes:['game:drifter-*']},operations:[{type:'aura:deflect'}]}"),"ward",1,false),
+            "register filtered deflection");
+        var incoming=new DamageSource { SourceEntity=wild,Source=EnumDamageSource.Entity,Type=EnumDamageType.BluntAttack };
+        check(runtime.BeginHit(slayer,incoming,1)==null,"deflection ignores excluded attacker");
+        incoming.SourceEntity=monster;
+        check(runtime.BeginHit(slayer,incoming,1)!=null,"deflection uses the attacker");
+        runtime.Detach(slayer);
+
         var hunter=new Fighter();
         var prey=new Fighter();
         check(Give(hunter,"hunt",Rule("onAttack",",minGeneration:1,maxGeneration:2"),"charges:3,") &&

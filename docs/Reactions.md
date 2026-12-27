@@ -25,16 +25,44 @@ Aura 0.5.79 adds server-side reactions to lasting entity effects, including item
 
 For damage events, `attackType` accepts `any`, `melee` or `projectile`. Omit it to include environmental damage on the recipient. `damageTypes` filters by a nonempty array of vanilla damage names excluding Heal. `minimumDamage` and `maximumDamage` are inclusive and use incoming damage. Healing has its own event. The existing `onHitReceived` filters retain their [direct attack rules](EffectTypes.md#hit-deflection).
 
-### Generation filters
+### Entity filters
 
-`minGeneration` and `maxGeneration` on a trigger are optional, inclusive nonnegative integers. They check the **other participant** before rolling, spending charges or starting cooldowns. An entity missing the watched `generation` key counts as zero. A missing participant fails a configured filter. A generation check alone can include players and wild animals kept in pens.
+A trigger checks the **other participant** before rolling, spending a charge or starting a cooldown. A missing participant fails any configured restriction, including an exclusion. The same fields select recipients in [area emitters](AreaEmitters.md#choose-recipients-and-effects) and candidates for [hunter vision](VisualsandSound.md#creature-highlights). Omit a field to leave it unrestricted.
 
-| Event | Whose generation is checked |
+| Event | Participant checked |
 | --- | --- |
 | `onAttack`, `onDamageDealt`, `onKill` | Victim |
 | `onHitReceived`, `onDamageReceived`, `onBlock`, `onDeflect`, `onDeath` | Attacker, shooter or killer |
 | `onHealReceived` | Other entity responsible for healing, if supplied |
 | Provider event | The provider’s `other` entity |
+
+All supplied filters must pass. Within each inclusion list any one match is enough. An exclusion always wins.
+
+| Fields | Match |
+| --- | --- |
+| `spawnGroups`, `excludedSpawnGroups` | Nonempty arrays of `hostile`, `neutral`, `passive` or `unknown`. |
+| `tags`, `excludedTags` | Game entity tags such as `animal`, `ferocious` and `rust-creature`. The top-level effect's `tags` still control Aura stacking and classification. |
+| `codes`, `excludedCodes` | Case-insensitive `domain:code` patterns. Use `*` for any sequence and `?` for one character, for example `["game:drifter-*","othermod:guard-?"]`. |
+| `minGeneration`, `maxGeneration` | Inclusive generation bounds. |
+
+The server reads the type's `server.spawnConditions.runtime.group`. The [vanilla group](https://apidocs.vintagestory.at/api/Vintagestory.API.Common.Entities.BaseSpawnConditions.html) describes spawning. A wolf still counts as hostile while idle and a provoked boar still counts as neutral. A missing or nonstandard group counts as `unknown`, including for most players and many modded creatures. Use tags or codes for exceptions. Aura never queries AI targets for these filters.
+
+The [hostile kill example](../examples/specs/hostile-kills.json) heals the killer by 2 HP for a drifter. It skips neutral animals and hostile animals such as wolves. Remove `excludedTags` to count wolves too.
+
+```json
+{
+  "trigger": {
+    "type": "onKill",
+    "spawnGroups": ["hostile"],
+    "excludedTags": ["animal"]
+  },
+  "operations": [{ "type": "aura:modifyHealth", "value": 2 }]
+}
+```
+
+### Generation filters
+
+`minGeneration` and `maxGeneration` are optional, inclusive nonnegative integers. An entity missing the watched `generation` key counts as zero. A generation check alone can include players and wild animals kept in pens.
 
 For example, `"trigger": {"type":"onKill","maxGeneration":0}` skips kills of bred animals. Use `"conditions":[{"source":"generation","min":1,"max":3}]` on a parent to restrict the host itself. This also works for interval and continuous effects. [Creature highlights](VisualsandSound.md#creature-highlights) apply the same bounds to each candidate.
 

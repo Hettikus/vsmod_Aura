@@ -9,6 +9,8 @@ public sealed partial class AuraSystem
     private const string Channel = "aura-status";
     private IServerNetworkChannel? hudChannel;
     private readonly HashSet<EntityPlayer> pendingHud = new();
+    private readonly HashSet<EntityPlayer> sentSpawnGroups = new();
+    private Dictionary<string,string>? spawnGroups;
     private StatusHud? hud;
     private VisionRenderer? vision;
 
@@ -38,7 +40,10 @@ public sealed partial class AuraSystem
                 recipient.Entity != player) return;
             var snapshot = runtime.ClientSnapshot(player);
             snapshot.NearbyRange = nearbyRange;
+            if (snapshot.NeedsSpawnGroups && !sentSpawnGroups.Contains(player))
+                snapshot.SpawnGroups = spawnGroups ??= EntityFilter.GroupTable(server.World.EntityTypes);
             hudChannel!.SendPacket(snapshot, recipient);
+            if (snapshot.SpawnGroups!=null) sentSpawnGroups.Add(player);
         }, "aura-send-status");
     }
 

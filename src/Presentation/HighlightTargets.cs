@@ -1,7 +1,6 @@
 using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
-using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
 using Vintagestory.GameContent;
 
@@ -18,37 +17,14 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
         internal readonly string Json=json;
         internal readonly long Start=start;
         internal int Used;
-        private TagSetFast tags,excluded;
-        private bool resolved;
-        private readonly Dictionary<AssetLocation,bool> codes=[];
         private readonly Dictionary<Block,bool> blockers=[];
         internal readonly Dictionary<long,(long Checked,bool Clear)> Sight=[];
 
-        internal bool Matches(ICoreClientAPI api,EntityPlayer self,Entity e)
+        internal bool Matches(EntityPlayer self,Entity e,IReadOnlyDictionary<AssetLocation,string> groups)
         {
             if (!Layer.IncludePlayers && e is EntityPlayer || !Layer.IncludeMount && self.MountedOn?.Entity==e ||
-                Layer.Life!="both" && e.Alive!=(Layer.Life=="alive") || Layer.Generation?.Matches(e)==false) return false;
-            if (!resolved)
-            {
-                TagSetFast Resolve(string[] names)
-                {
-                    TagSetFast result=default;
-                    foreach (var name in names)
-                    {
-                        api.EntityTagRegistry.TryCreateTagSet(out var tag,name);
-                        result|=tag;
-                    }
-                    return result;
-                }
-                tags=Resolve(Layer.Tags);
-                excluded=Resolve(Layer.ExcludedTags);
-                resolved=true;
-            }
-            if (Layer.Tags.Length>0 && !e.Tags.Overlaps(tags) || e.Tags.Overlaps(excluded)) return false;
-            if (Layer.Codes.Length+Layer.ExcludedCodes.Length==0) return true;
-            if (e.Code==null) return false;
-            if (!codes.TryGetValue(e.Code,out bool ok)) codes[e.Code]=ok=Layer.MatchesCode(e.Code.ToString());
-            return ok;
+                Layer.Life!="both" && e.Alive!=(Layer.Life=="alive")) return false;
+            return Layer.Filter?.Matches(e,groups)!=false;
         }
 
         internal bool Blocks(BlockPos pos,Block block)
@@ -61,6 +37,7 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
     }
 
     private List<Entry> active=[];
+    private readonly Dictionary<AssetLocation,string> groups=new();
     private readonly List<(Entity Entity,double D2)> nearby=[];
     private readonly Vec3d center=new();
     private AABBIntersectionTest? test;
@@ -70,8 +47,13 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
     internal bool Active=>active.Count>0;
     internal readonly List<Target> Selected=[];
 
-    internal void SetActive(ActiveLayer[] layers,long now)
+    internal void SetActive(ActiveLayer[] layers,long now,Dictionary<string,string>? groupTable)
     {
+        if (groupTable!=null)
+        {
+            groups.Clear();
+            foreach (var (code,group) in groupTable) groups[new AssetLocation(code)]=group;
+        }
         if (!Active && !Array.Exists(layers,static l=>l.Visual is HighlightLayer)) return;
         List<Entry> updated=[];
         radius=0;
@@ -162,7 +144,7 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
                 var layer=entry.Layer;
                 if (entry.Used>=layer.MaxTargets) continue;
                 float alpha=layer.Gain(now-entry.Start,distance);
-                if (alpha<=0 || !entry.Matches(api,self,e)) continue;
+                if (alpha<=0 || !entry.Matches(self,e,groups)) continue;
                 if (layer.Occlusion=="vegetation")
                 {
                     bool known=entry.Sight.TryGetValue(e.EntityId,out var sight);

@@ -1,0 +1,33 @@
+{
+  "code": "example:hunter-groups",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "presentation": {
+    "whileActive": [
+      {
+        "type": "aura:highlightEntities",
+        "spawnGroups": ["hostile"],
+        "color": "#FF3030",
+        "maxRange": 50,
+        "mode": "outline",
+        "occlusion": "vegetation"
+      },
+      {
+        "type": "aura:highlightEntities",
+        "spawnGroups": ["neutral"],
+        "color": "#FFCC00",
+        "maxRange": 50,
+        "mode": "outline",
+        "occlusion": "vegetation"
+      },
+      {
+        "type": "aura:highlightEntities",
+        "spawnGroups": ["passive"],
+        "color": "#50FF50",
+        "maxRange": 50,
+        "mode": "outline",
+        "occlusion": "vegetation"
+      }
+    ]
+  }
+}

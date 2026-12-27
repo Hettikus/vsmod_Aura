@@ -6,7 +6,7 @@ Aura supports `presentation.onCast`, `presentation.onTrigger` and [`presentation
 
 For [hit deflection](EffectTypes.md#hit-deflection), `presentation.onTrigger` accepts the same layers and audience rules as `onCast`. It plays once on a successful deflection, including the last charge. Failed rolls and blocked hits are silent. See [arrow catch](../examples/specs/arrow-catch.json).
 
-For selective invisibility, add [`aura:hidePlayerShape`](EffectTypes.md#player-visibility) to `operations`. The [ghost armor example](../examples/specs/ghost-armor.json) keeps armor visible on a hidden player. Visibility applies to observers even when continuous particles and sounds are disabled.
+For selective invisibility, add [`aura:hidePlayerShape`](EffectTypes.md#player-visibility) to `operations`. The [ghost armor example](../examples/specs/ghost-armor.json) keeps armor visible on a hidden player. Add `map` to the parts list to hide the vanilla map marker and hover name. The [map example](../examples/specs/hide-map.json) leaves the model visible. Visibility applies to observers even when continuous particles and sounds are disabled.
 
 ## A complete cast
 
@@ -324,6 +324,8 @@ Use `aura:highlightEntities` in `presentation.whileActive` to outline or fill cr
 }
 ```
 
+[Hunter vision by spawn group](../examples/specs/hunter-groups.json) uses three layers in one permanent status. Hostile creatures get red outlines, neutral creatures yellow and passive creatures green. All three share the same 50-block range, vegetation visibility and nearby search. Unclassified creatures have no outline in this example. Put a more specific layer first if it should take priority. For example, a layer matching `tags: ["animal"]` before the hostile layer gives wolves the animal color.
+
 [Hunter vision](../examples/specs/hunter-vision.json) combines three adjacent bands. Distance is the straight-line distance between entity origins in blocks, including height. **The lower bound is inclusive and the upper bound is exclusive.** At exactly 10 blocks the second band takes over. At 50 the effect disappears.
 
 | Range | Occlusion | Result in the example |
@@ -345,6 +347,7 @@ The fourth option, `occluded`, shows only surfaces hidden by the world depth buf
 | `distanceFade` | 1 disables fading. A value from 0 to 1 sets the fraction of the band where linear fading begins. |
 | `maxTargets` | 24 per layer, integer 1–64. The client's overall cap also applies. |
 | `life` | `alive` (default), `dead` or `both`. Only loaded creature entities with a usable model qualify. |
+| `spawnGroups`, `excludedSpawnGroups` | [Runtime spawn classification](Reactions.md#entity-filters) from the server. Use `hostile`, `neutral`, `passive` or `unknown`. Aggression toward the viewer has no effect. |
 | `tags`, `excludedTags` | Vanilla entity tags. Any included tag qualifies. Any exclusion vetoes the match. Omit for all. |
 | `codes`, `excludedCodes` | Arrays of case-insensitive domain and path patterns, e.g. `["game:hare-*", "game:deer-*"]`. Supports `*` and `?`. Code and tag filters must both pass when supplied. |
 | `minGeneration`, `maxGeneration` | Optional nonnegative integer bounds, **both inclusive**. Missing generation counts as 0. Use `"maxGeneration": 0` with `"tags": ["animal"]` to skip bred animals. Captured wild animals can still qualify. |
@@ -357,7 +360,7 @@ A pulse starts when the layer appears on the client. A target at 20 blocks with 
 
 ### Visibility and cost
 
-The server sends the active layer privately. Discovery, filtering and drawing use creatures already sent to the viewer. Aura performs one shared client partition query every 250 ms of unpaused time while enabled. It sorts by proximity, skips offscreen creatures and checks filters before spending the target budget. The first eligible layer wins for a creature. Use adjacent bands for predictable priority. Depth tests occur during drawing, so a fully hidden model in `visible` mode can still occupy a slot.
+The server sends the active layer privately. The first active layer using spawn groups also receives a table mapping entity type codes to their known groups. The client reuses this table for later layers during the same connection. Discovery, filtering and drawing use creatures already sent to the viewer. Aura performs one shared client partition query every 250 ms of unpaused time while enabled. It sorts by proximity, skips offscreen creatures and checks filters before spending the target budget. The first eligible layer wins for a creature. Use adjacent bands for predictable priority. Depth tests occur during drawing, so a fully hidden model in `visible` mode can still occupy a slot.
 
 Only `vegetation` uses block selection rays. Aura checks the middle, upper and lower body from the player's current eye position, stopping at the first clear sample. The origin follows changes in posture and mount position. In third person, moving the camera around a wall cannot reveal an animal hidden from the player's eyes. It processes up to four creature checks per frame and caches the result briefly. If one sample passes, the entire model is eligible. A head above a low wall can therefore reveal the body. Fast movement, tiny openings, blocks with unusual selection boxes and transparent surfaces can produce different results from a pixel-perfect depth test.
 

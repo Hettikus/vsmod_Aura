@@ -4,7 +4,7 @@ Start with [Aura Sample](MinimalProvider.md) for a complete custom operation. Fo
 
 The optional [AuraTestProvider](AuraTestProvider.md) demonstrates [custom operation registration](../testprovider/Provider.cs), [stored and direct effects](../testprovider/Live.cs) and [50 presets](../testprovider/presets.json). Run `python3 testprovider/build.py` after building and packaging Aura. The provider and test kit are separate ZIPs in `dist`.
 
-Aura manages effect state on the server and renders visuals on the client. Add `"aura": "1.0.0-rc.6"` to your mod's dependencies and reference Aura.dll, VintagestoryAPI.dll and Newtonsoft.Json.dll when compiling. Install the same Aura ZIP on server and clients. Use the server thread for every mutation. Register operation types in your server-side `Start` before assets load. Apply effects once the world and recipient are ready.
+Aura manages effect state on the server and renders visuals on the client. Add `"aura": "1.0.0-rc.7"` to your mod's dependencies and reference Aura.dll, VintagestoryAPI.dll and Newtonsoft.Json.dll when compiling. Install the same Aura ZIP on server and clients. Use the server thread for every mutation. Register operation types in your server-side `Start` before assets load. Apply effects once the world and recipient are ready.
 
 ```csharp
 using Aura;
@@ -127,7 +127,7 @@ Keep `Configure`, preview methods and public property getters free of side effec
 
 ## Continuous presentation
 
-A private [creature highlight](VisualsandSound.md#creature-highlights) works on a timed or permanent status with `whileEnabled` and no operations. See [hunter vision](../examples/specs/hunter-vision.json). Use `minRange` inclusive and `maxRange` exclusive for adjacent bands. The optional [generation filters](Reactions.md#generation-filters) on highlights and participant events include both endpoints.
+A private [creature highlight](VisualsandSound.md#creature-highlights) works on a timed or permanent status with `whileEnabled` and no operations. See [hunter vision](../examples/specs/hunter-vision.json). Use `minRange` inclusive and `maxRange` exclusive for adjacent bands. Highlights, participant events and area emitters share [entity filters](Reactions.md#entity-filters) for spawn groups, tags, code patterns and inclusive generation bounds. See [colored highlights](../examples/specs/hunter-groups.json) and [kill rewards](../examples/specs/hostile-kills.json).
 
 Use [`presentation.whileActive`](VisualsandSound.md#continuous-presentations) for recurring particles, lasting screen layers and looping or repeated sounds. See [active halo](../examples/specs/active-halo.json) and [dripping spear](../examples/specs/dripping-spear.json). Static held items use [logical anchors](VisualsandSound.md#tool-anchors). [`aura:itemAppearance`](VisualsandSound.md#item-appearance) replaces textures and sets native face glow on active item modifiers. See the [gilded spear](../examples/specs/gilded-spear.json). Client IMM settings control ongoing playback, particles per second and LOD start distance.
 
@@ -703,7 +703,7 @@ else
 | `NotReady` | Yes | No | No | World startup is incomplete or Aura has been disposed |
 | `Disabled` | Yes | No | No | `EnableSteppingEffects` is off or Aura has been uninstalled from the world |
 | `Unavailable` | Yes | Yes | No | A required integration is missing or the provider's check failed |
-| `PartiallyAvailable` | Yes | Yes | No | Some item stats still work. Query the selected stat below. |
+| `PartiallyAvailable` | Yes | Yes | No | Only some item stats or visibility parts work. Query the specific operation below. |
 | `Available` | Yes | Yes | Yes | The server knows of no operation-wide blocker |
 
 Use the enum for branching. `Reason` is a diagnostic string that can include the blocking setting. Look up one snapshot when you need several flags. Run queries on the server thread. Registration takes place during startup and closes in server `AssetsLoaded`. Check availability once the world is running. Recheck when making a decision because server configuration and provider state can change. Aura adds no polling, client traffic or effect instances for discovery.
@@ -719,7 +719,7 @@ Use the enum for branching. `Reason` is a diagnostic string that can include the
 
 Discovery describes a type. Use `Validate` for the specification, [preview](#application-previews) for a particular recipient and [the returned result](#application-results) for the actual outcome. An operation-wide check cannot guarantee a particular item stat, target, external property, client renderer or mod interaction.
 
-For `modifyItemStat`, pass a complete operation object to check the selected stat. A type-wide `IsOperationAvailable` returns false for partial availability. Other operation types use the object's `type` for discovery. A duration or wearer effect can introduce additional requirements, so use preview to check the whole application.
+For `modifyItemStat` and `hidePlayerShape`, pass a complete operation object to check the selected stat or visibility parts. A type-wide `IsOperationAvailable` returns false for partial availability. Other operation types use the object's `type` for discovery. A duration or wearer effect can introduce additional requirements, so use preview to check the whole application.
 
 ```csharp
 var operation = JObject.Parse("""
@@ -1000,6 +1000,7 @@ Each group installs once under `aura.<group>`. Aura logs each installation failu
 | Group | Gameplay dependency or fallback |
 |---|---|
 | `reactions` | Health pipeline observation for [combat and healing events](Reactions.md#combat-events) |
+| `mapvisibility` | [Player map concealment](EffectTypes.md#player-visibility). A failed hook blocks effects requesting `map`. Other visibility parts remain available on their own. |
 | `shieldreaction` | Vanilla shield protection for `onBlock` |
 | `deflection` | `deflect` and armor hit identification, independent of wear modification |
 | `smithing` | `actionSpeed` |

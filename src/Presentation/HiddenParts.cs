@@ -8,7 +8,7 @@ namespace Aura;
 [Flags]
 internal enum HiddenParts
 {
-    None = 0, Player = 1, Armor = 2, Worn = 4, Backpack = 8, Held = 16, Tag = 32,
+    None = 0, Player = 1, Armor = 2, Worn = 4, Backpack = 8, Held = 16, Tag = 32, Map = 64,
     Mesh = Player | Armor | Worn | Backpack
 }
 
@@ -27,6 +27,7 @@ internal sealed class HidePlayerShape : IAuraOperation
         "backpack" => HiddenParts.Backpack,
         "held" => HiddenParts.Held,
         "tag" => HiddenParts.Tag,
+        "map" => HiddenParts.Map,
         _ => HiddenParts.None
     };
 
@@ -42,7 +43,7 @@ internal sealed class HidePlayerShape : IAuraOperation
             string part = (string)token!;
             var flag = Builtin(part);
             if (flag == HiddenParts.None && (!part.Contains(':') || !Definition.ValidTag(part)))
-                throw AuraValidationException.At(token, "player, armor, worn, backpack, held, tag or a registered mod:part");
+                throw AuraValidationException.At(token, "player, armor, worn, backpack, held, tag, map or a registered mod:part");
             Mask |= flag;
         }
         Custom = seen.Where(s => Builtin(s) == HiddenParts.None).ToArray();
@@ -55,13 +56,15 @@ internal sealed class HidePlayerShape : IAuraOperation
     {
         var attrs = player.WatchedAttributes;
         var old = attrs.GetTreeAttribute(Key);
-        if (Read(old) == mask && (names?.SetEquals(Names(old)) ?? Names(old).Length == 0)) return;
+        var previous = Read(old);
+        if (previous == mask && (names?.SetEquals(Names(old)) ?? Names(old).Length == 0)) return;
 
         // A single watched write even for mixed effects. Clearing by replacement avoids dirtying the whole tree.
         var next = new TreeAttribute();
         next.SetInt("mask", (int)mask);
         if (names != null) next.SetStringArray("parts", names.Order(StringComparer.Ordinal).ToArray());
         attrs.SetAttribute(Key, next);
+        if (((previous ^ mask) & HiddenParts.Map) != 0) MapVisibility.Refresh(player);
     }
 }
 

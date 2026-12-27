@@ -119,6 +119,7 @@ public sealed partial class AuraSystem : ModSystem
         if (host is EntityPlayer player && online.Remove(player))
         {
             pendingHud.Remove(player);
+            sentSpawnGroups.Remove(player);
             if (equipment.Remove(player, out var gear)) gear.Dispose();
             Stamp(player, Now());
         }
@@ -168,6 +169,8 @@ public sealed partial class AuraSystem : ModSystem
         hud?.Dispose();
         hud = null;
         pendingHud.Clear();
+        sentSpawnGroups.Clear();
+        spawnGroups = null;
         pendingBlocks.Clear();
         blockModels.Clear();
         if (server == null) return;
