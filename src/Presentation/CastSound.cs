@@ -41,9 +41,11 @@ internal sealed partial class StatusHud
 {
     private readonly HashSet<long> delayedSounds = new();
     private readonly HashSet<string> soundWarnings = new(StringComparer.Ordinal);
+    private readonly VoicePlayback voices = new();
 
     private void ClearSounds()
     {
+        voices.Clear();
         foreach (long id in delayedSounds) capi.Event.UnregisterCallback(id);
         delayedSounds.Clear();
         soundWarnings.Clear();

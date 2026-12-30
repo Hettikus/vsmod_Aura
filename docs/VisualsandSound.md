@@ -71,6 +71,46 @@ A cast signals that Aura accepted the application. For example, an accepted heal
 
 Cast layers use the recipient as their origin. The server selects listeners at cast time. The client handles rendering and playback. A long gameplay duration does not extend or repeat the presentation.
 
+## Player voices
+
+`aura:voice` uses the recipient’s current instrument and pitch. Choose one vanilla `response` or supply `notes`. A voice can play in `onCast`, `onTrigger` or on a `whileActive` interval. The speaker must be a loaded player with a standard single-sample voice. Other recipients skip the voice and still receive the other layers. Use [sound](#sound) for a fixed OGG or an animation sound cue.
+
+```json
+{ "type": "aura:voice", "response": "Laugh", "pitchVariation": 0.04 }
+```
+
+The supported names are `Meet`, `Idle`, `IdleShort`, `Hurt`, `Hurt2`, `Smallhurt`, `Death`, `Purchase`, `Complain`, `Goodbye`, `Laugh`, `Thrust` and `Shrug`. The [laughter example](../examples/specs/voice-laugh.json) also plays a private response every ten seconds. Aura reproduces the vanilla response patterns in its own player. Normal speech continues independently. One server seed per event gives clients the same random choices. Playback begins on receipt, so network latency can shift the start time.
+
+The [sigh example](../examples/specs/voice-sigh.json) uses two notes. Time is in seconds.
+
+```json
+{
+  "type": "aura:voice",
+  "delay": 0.2,
+  "volume": 0.8,
+  "notes": [
+    { "duration": 0.15, "pitch": [0.8, 1.2], "volume": [0.3, 0.8] },
+    { "duration": 0.65, "pitch": [1.2, 0.65], "volume": [0.8, 0.1],
+      "vibrato": { "frequency": 5, "amplitude": 0.03 } }
+  ]
+}
+```
+
+| Layer field | Meaning |
+| --- | --- |
+| `response` or `notes` | Exactly one. Use the case-sensitive response name or 1–32 notes. |
+| `pitch` | 0.1–4, default 1. Multiplies the player’s pitch and each note’s pitch. |
+| `volume` | 0–1, default 1. Scales the voice before the client’s Aura sound volume. |
+| `speed` | 0.1–4, default 1. At 2, note times and lengths halve. Delay and interval stay unchanged. |
+| `pitchVariation` | 0–1, default 0. Each note gets a random factor within this fraction of 1. Both endpoints share the factor. |
+| `delay` | 0–60 seconds for casts and triggers. Defaults to 0. |
+| `interval` | Required for `whileActive`, 0.05–60 seconds. The first phrase waits one interval. Missed repetitions are skipped. Suppression and expiry cancel future repetitions. |
+| `audience`, `rangeMultiplier` | Standard nearby, self or others audience. Range multiplier 0.01–10, default 1. |
+
+Every note needs `duration` (0.01–10). An omitted `start` follows the preceding note’s end, starting at zero. An explicit `start` (0–60) sets an absolute offset in the phrase, allowing overlaps and pauses. The optional `pitch` (0.1–4) and `volume` (0–1) default to 1. A single value stays fixed. A pair glides linearly from the first value to the second, including downward glides. Optional `vibrato` adds a sine wave in pitch units with `frequency` (0.1–30 Hz, default 5) and `amplitude` (0–1, default 0). Final pitch stays within 0.1–4.
+
+Custom notes repeat the instrument sample for the requested duration. Playback follows the speaker’s head and stops on unload, dimension change or mute. Periodic voices also respect the continuous effects switch. The client limits queued phrases and simultaneous notes to 32 each. It skips missed notes after long frames. There is no persistent voice state.
+
 ## Character animations
 
 Use `aura:animation` on an entity presentation. It plays an animation the recipient’s model already supports. The [rage example](../examples/specs/animation-rage.json) starts a gesture with a stag roar and schedules a cough every five seconds. The [test provider](AuraTestProvider.md#try-a-single-preset) includes the same example.
@@ -326,6 +366,8 @@ Use `aura:highlightEntities` in `presentation.whileActive` to outline or fill cr
 }
 ```
 
+[Wounded animals](../examples/specs/wounded-animals.json) outlines animals in red within 50 blocks when they have half their maximum HP or less. Set `conditions` on the highlight layer to check each animal. A root condition on the effect would check the viewer. To use different colors for wounded and healthy creatures, put the wounded layer first and a general layer second.
+
 [Hunter vision by spawn group](../examples/specs/hunter-groups.json) uses three layers in one permanent status. Hostile creatures get red outlines, neutral creatures yellow and passive creatures green. All three share the same 50-block range, vegetation visibility and nearby search. Unclassified creatures have no outline in this example. Put a more specific layer first if it should take priority. For example, a layer matching `tags: ["animal"]` before the hostile layer gives wolves the animal color.
 
 [Hunter vision](../examples/specs/hunter-vision.json) combines three adjacent bands. Distance is the straight-line distance between entity origins in blocks, including height. **The lower bound is inclusive and the upper bound is exclusive.** At exactly 10 blocks the second band takes over. At 50 the effect disappears.
@@ -353,6 +395,7 @@ The fourth option, `occluded`, shows only surfaces hidden by the world depth buf
 | `tags`, `excludedTags` | Vanilla entity tags. Any included tag qualifies. Any exclusion vetoes the match. Omit for all. |
 | `codes`, `excludedCodes` | Arrays of case-insensitive domain and path patterns, e.g. `["game:hare-*", "game:deer-*"]`. Supports `*` and `?`. Code and tag filters must both pass when supplied. |
 | `minGeneration`, `maxGeneration` | Optional nonnegative integer bounds, **both inclusive**. Missing generation counts as 0. Use `"maxGeneration": 0` with `"tags": ["animal"]` to skip bred animals. Captured wild animals can still qualify. |
+| `conditions` | [Watched entity conditions](Reactions.md#watched-entity-conditions) for each candidate. For example, `[{"source":"healthPercent","max":50}]`. |
 | `includePlayers`, `includeMount` | Both false. Allow other players or the viewer’s mount through the normal filters. Self and spectators stay excluded. |
 | `ignoreBlocks` | Only for `vegetation`. Replaces the default `["game:tallgrass-*","game:flower-*","game:crop-*"]`. Supply `[]` to clear it. |
 | `ignoreMaterials` | Only for `vegetation`. Additional vanilla material names such as `["Leaves","Plant"]`. Empty by default. Broad selections can reveal animals behind hedges. |
@@ -363,6 +406,8 @@ A pulse starts when the layer appears on the client. A target at 20 blocks with 
 ### Visibility and cost
 
 The server sends the active layer privately. The first active layer using spawn groups also receives a table mapping entity type codes to their known groups. The client reuses this table for later layers during the same connection. Discovery, filtering and drawing use creatures already sent to the viewer. Aura performs one shared client partition query every 250 ms of unpaused time while enabled. It sorts by proximity, skips offscreen creatures and checks filters before spending the target budget. The first eligible layer wins for a creature. Use adjacent bands for predictable priority. Depth tests occur during drawing, so a fully hidden model in `visible` mode can still occupy a slot.
+
+Layers with conditions cache accepted and rejected candidates separately for each layer until the next nearby scan. The client reads the watched attributes it already has. Aura adds no per-creature packets or subscriptions. A mod supplying a custom key must synchronize it to observers and mark changes dirty. An unsynchronized value can be missing or stale, so use server-side trigger or emitter conditions for gameplay decisions.
 
 Only `vegetation` uses block selection rays. Aura checks the middle, upper and lower body from the player's current eye position, stopping at the first clear sample. The origin follows changes in posture and mount position. In third person, moving the camera around a wall cannot reveal an animal hidden from the player's eyes. It processes up to four creature checks per frame and caches the result briefly. If one sample passes, the entire model is eligible. A head above a low wall can therefore reveal the body. Fast movement, tiny openings, blocks with unusual selection boxes and transparent surfaces can produce different results from a pixel-perfect depth test.
 

@@ -8,7 +8,7 @@ Aura provides **forty-three built-in operations**. Your mod supplies each effect
 
 [Event reactions](Reactions.md) add triggers, event targets, dynamic health amounts and the reaction-only action `aura:applyEffect`. Use the latter to apply a complete independent child effect. It is validated inside a reaction and does not appear in the standalone operation registry.
 
-**Looking for `aura:modifyStat` values?** [Jump to the 28 vanilla stat keys](#vanilla-stat-keys).
+**Looking for `aura:modifyStat` values?** See the [28 vanilla stat keys](#vanilla-stat-keys) and Aura's [arrow breakage reduction](#arrow-breakage-reduction).
 
 [Watched attributes](#watched-attributes) · [Stack attributes](#stack-attributes) · [Entity attributes](#entity-attributes) · [Collectible attributes](#collectible-attributes)
 
@@ -561,6 +561,8 @@ Add `"negate": true` to a leaf to invert a valid result, including a range or a 
 [Scout stride](../examples/specs/scout-stride.json) combines a nested skill flag, a stance and additional traits. Reading `extraTraits` only checks the stored array. Use the dedicated `trait` source to include class traits. [Tempered blade](../examples/specs/tempered-blade.json) combines the collectible's material with marks and a missing damage flag on the individual stack. Providers supply the `example:` attributes. Both examples run in [attribute tests](../tests/AttributeTests.cs).
 
 ## Numerical activation conditions
+
+**Whose values are checked?** Top-level conditions check the recipient. [Watched entity conditions](Reactions.md#watched-entity-conditions) on a trigger, highlight layer or area emitter check the other participant, highlighted candidate or prospective area member. You can combine both scopes in the same effect.
 
 Add a top-level `conditions` array. Attribute conditions support [nested keys and ratios](#nested-attribute-paths). The top level requires every entry to pass. Use [condition groups](#condition-groups) for alternatives. Each numeric entry takes a `source` and at least one finite, inclusive `min` or `max`. Use both bounds with the same value for equality. Missing or nonnumeric inputs fail. Omit the array for unconditional effects.
 
@@ -1336,6 +1338,7 @@ Use a finite numeric `value` with `add` (default) or `multiply`. Keys are case-s
 | Item stat | Behavior |
 |---|---|
 | `attackPower` | Melee attack power before the attacker's damage multipliers. Vanilla attack modes in 1.23 call this getter. |
+| `arrowBreakageReduction` | Add only. A value of `0.05` on the ammunition reduces the break chance by five percentage points. [Combines with the shooter's bonus](#arrow-breakage-reduction). |
 | `walkSpeed` | Signed modifier on this wearable. No Aura contribution on broken armor. The entity stat is spelled `walkspeed`. |
 | `rangedWeaponsSpeed` | Signed aiming speed modifier on the wearable. Projectile velocity is unchanged. |
 | `rangedWeaponsAcc` | Signed ranged accuracy modifier on the wearable. |
@@ -1354,6 +1357,23 @@ The five signed wearable modifiers follow the same rules as `walkSpeed`. Aura sk
 Use the vanilla spelling `healingeffectivness`. Both [1.22.7](https://github.com/anegostudios/vssurvivalmod/blob/849fa8cad9/CollectibleBehavior/CollectibleBehaviorHealingItem.cs#L206-L227) and [1.23](https://github.com/anegostudios/vssurvivalmod/blob/7870ec0f3e/CollectibleBehavior/CollectibleBehaviorHealingItem.cs#L206-L227) read the user's stat for application time. [Legacy poultices](https://github.com/anegostudios/vssurvivalmod/blob/7870ec0f3e/Legacy/Item/ItemPoultice.cs#L61-L62) read the recipient’s stat for healing amount. Use `aura:healingMultiplier` for general incoming healing.
 
 For example, `{"type":"aura:modifyItemStat","stat":"warmth","operation":"add","value":2}` raises a 4°C garment to 6°C. At 25% condition that yields 3°C. Full warmth starts at 50% condition. Explicit durability scaling compounds with this curve. Vanilla also uses maximum warmth for condition initialization and repair eligibility.
+
+### Arrow breakage reduction
+
+The Aura stat `arrowBreakageReduction` works on both the shooter and the ammunition. Use `add` or omit `operation`. Positive values reduce breakage. Negative values increase it.
+
+| Source | Operation | Example | Break chance for a flint arrow |
+|---|---|---|---|
+| Plain arrow | None | — | 25% |
+| [Shooter talent](../examples/specs/arrow-recovery.json) | `aura:modifyStat` | `0.10` | 15% |
+| [Reinforced arrows](../examples/specs/reinforced-arrows.json) | `aura:modifyItemStat` | `0.05` | 20% |
+| Both together | Both contributions | `0.10 + 0.05` | 10% |
+
+At launch the server adds the active bonuses to the projectile's existing `DropOnImpactChance` and clamps the result to 0–1. For example, an arrow with 7% base breakage and a 10 percentage point bonus has 0% breakage. The shooter's blended stat starts at 1, so only the difference from 1 contributes. Later changes to the shooter or the remaining stack have no effect on that shot.
+
+The [vanilla bow](https://github.com/anegostudios/vssurvivalmod/blob/849fa8cad9/Item/ItemBow.cs#L189-L204) derives the initial chance from the arrow's `breakChanceOnImpact`. Aura leaves that shared definition and the vanilla tooltip's base value intact. Aura's item tooltip shows the stack bonus separately. The change applies to the [entity impact roll](https://github.com/anegostudios/vsessentialsmod/blob/06673b6731/Entities/EntityProjectileBase.cs#L234-L247). It does not change block collisions, durability damage or pickup rules.
+
+Put the item modifier on the [crafted arrows](DEVELOPERS.md#crafted-arrows). For a bow-specific bonus, give its holder a `modifyStat` wearer effect while the bow is in hand. The server recognizes `ItemArrow`, `arrow-*` ammunition and ammunition launched by `ItemBow`, including tagged ammunition in 1.23. Vanilla thrown spears and sling stones are unaffected.
 
 ### Silent armor
 

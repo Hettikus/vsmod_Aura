@@ -42,6 +42,10 @@ internal static class ValidationTests
         check(Reject("{code:'test:x',operations:[{type:'aura:missing'}]}").Path=="operations[0].type","unknown type diagnostic");
         check(Reject("{code:'test:x',operations:[{type:'aura:modifyHealth',value:2}],conditions:[{any:[{source:'light',min:'x'}]}]}").Path==
             "conditions[0].any[0].min","condition group path");
+        check(Reject("""
+            {code:'test:x',duration:{type:'permanent'},presentation:{whileActive:[
+              {type:'aura:highlightEntities',conditions:[{any:[{source:'stat',key:'walkspeed',min:0}]}]}]}}
+            """).Path=="presentation.whileActive[0].conditions[0].any[0].source","nested highlight source diagnostic");
         check(Reject("{code:'test:x',presentation:{whileActive:[{type:'aura:tint',opacity:2}]}}").Path==
             "presentation.whileActive[0].opacity","early presentation path");
         check(Reject("{code:'test:x',code:'test:y'}","fixture").Provider=="fixture","syntax error provider");

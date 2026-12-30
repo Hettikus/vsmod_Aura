@@ -137,13 +137,14 @@ internal sealed partial class ItemTooltips(Func<string,string?> lookup, Calendar
         if (!type.StartsWith("aura:",StringComparison.Ordinal)) return label;
         string List(string key) => op[key] is JArray a ? string.Join(", ",a.Select(t=>Clean(t.ToString()))) : "";
         string Signed(JToken? value) => ((double?)value ?? 0).ToString("+0.####;-0.####;0");
+        string stat = (string?)op["stat"] ?? (string?)op["property"] ?? "";
         string Amount(JToken? amount) => amount?.Type == JTokenType.Boolean
             ? T((bool)amount ? "yes" : "no")
+            : stat == Effects.ArrowBreakageStat ? T("percentage-points", ((double?)amount ?? 0) * 100)
             : (string?)op["operation"] == "multiply" ? "×"+amount : Signed(amount);
         string Numeric() => op["valueByTier"] is JObject tiers
             ? string.Join(", ",tiers.Properties().Select(p=>T("tier",Clean(p.Name),Amount(p.Value))))
             : Amount(op["value"]);
-        string stat = (string?)op["stat"] ?? (string?)op["property"] ?? "";
         string value = type switch
         {
             "aura:teleport" => Human((string?)op["destination"] ?? ""),

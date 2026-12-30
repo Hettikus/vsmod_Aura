@@ -62,6 +62,7 @@ After completing each step of an agreed checklist, update the checklist Markdown
 | Smithing speed and per-swing snapshots | `src/Movement/ActionSpeed.cs`, `src/Scaling/Scaling.cs`, `tests/ActionSpeedTests.cs`, [sample](../examples/specs/master-smith.json) |
 | Client item tooltips and provider localization | `src/Hud/ItemTooltips.cs`, `src/Integration/GameHooks.cs`, `tests/TooltipTests.cs`, [guide](DEVELOPERS.md#item-tooltips) |
 | Item modifiers, wear, equipped expiry and scaling | `src/Storage/ItemModifiers.cs`, `src/Integration/ItemStatHooks.cs`, `src/Integration/DurabilityHooks.cs`, `src/Storage/GearTimers.cs`, `src/Scaling/Scaling.cs`, `tests/ItemTests.cs` |
+| [Arrow breakage](EffectTypes.md#arrow-breakage-reduction) | `src/Gameplay/ArrowBreakage.cs`, `src/Core/AuraSystem.cs`, `tests/ItemTests.cs`, Atlas `C_ArrowBreakage`. Apply shooter and ammunition bonuses only on server spawn. |
 | Effect immunity, resistance and cycle handling | `src/Stacking/EffectDefense.cs`, `src/Stacking/StackResolution.cs`, `tests/DefenseTests.cs` |
 | Partial cleansing and per-instance magnitude | `src/Stacking/Cleansing.cs`, `src/Runtime/Magnitudes.cs`, `tests/PartialCleanseTests.cs`, [sample](../examples/specs/partial-antidote.json) |
 | Explicit duration edits and shared storage deadlines | `src/Runtime/Durations.cs`, `tests/DurationTests.cs` |
@@ -125,6 +126,8 @@ var listener = Positions.Subscribe(host, clock(), 2000,
 Include dimension changes for spatial consumers. Chunk changes cover all three axes. Use `EverySample` only for inputs that can change while stationary. See [tracker checks](../tests/PositionTrackerTests.cs) and [altitude lifecycle checks](../tests/AltitudeTests.cs).
 
 ## Build and verification
+
+For Linux Stratum Atlas runs, check [local Unix socket access](Atlas.md#stratum-metrics-pipe-on-linux) first. If the sandbox denies socket creation, request permission to run the affected tests with socket access. Check the log for pipe failures and verify server shutdown separately.
 
 For every new or changed function, assess whether [Atlas](Atlas.md) can test it usefully. Add or extend a scenario when the behavior depends on a real server, mod loading, persistence, inventory events, combat or multiplayer packet delivery. Keep isolated math in functional tests and actual rendering or input in the live checklist.
 

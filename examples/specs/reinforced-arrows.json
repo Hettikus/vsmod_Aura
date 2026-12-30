@@ -1,0 +1,7 @@
+{
+  "code": "example:reinforced-arrows",
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:modifyItemStat", "stat": "arrowBreakageReduction", "operation": "add", "value": 0.05 }
+  ]
+}

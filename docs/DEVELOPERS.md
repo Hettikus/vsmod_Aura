@@ -1,6 +1,6 @@
 # Developing with Aura
 
-See [combat observers and custom presentations](ProviderEvents.md) for per-entity subscriptions, combat reaction actions and lifecycle callbacks on client entities and placed blocks. These APIs and [custom item and block operations](HostOperations.md) require RC.8 or later.
+See [combat observers and custom presentations](ProviderEvents.md) for per-entity subscriptions, combat reaction actions and lifecycle callbacks on client entities and placed blocks. These APIs and [custom item and block operations](HostOperations.md) require RC.8 or later. [Player voices](VisualsandSound.md#player-voices), [arrow breakage reduction](EffectTypes.md#arrow-breakage-reduction) and [watched entity filters](Reactions.md#watched-entity-conditions) require RC.9 or later.
 
 [Aura Designer](https://hettikus.github.io/vsmod_Aura/) lets you edit examples or import an existing effect, check its structure and export JSON and an optional icon. See the [editor guide](../designer/README.md) for offline use.
 
@@ -8,7 +8,7 @@ Start with [Aura Sample](MinimalProvider.md) for a complete custom operation. Fo
 
 The optional [AuraTestProvider](AuraTestProvider.md) demonstrates [custom operation registration](../testprovider/Provider.cs), [stored and direct effects](../testprovider/Live.cs) and [55 presets](../testprovider/presets.json). Run `python3 testprovider/build.py` after building and packaging Aura. The provider and test kit are separate ZIPs in `dist`.
 
-Aura manages effect state on the server and renders visuals on the client. Add `"aura": "1.0.0-rc.8"` to your mod's dependencies and reference Aura.dll, VintagestoryAPI.dll and Newtonsoft.Json.dll when compiling. Install the same Aura ZIP on server and clients. Use the server thread for every mutation. Register operation types in your server-side `Start` before assets load. Apply effects once the world and recipient are ready.
+Aura manages effect state on the server and renders visuals on the client. Add `"aura": "1.0.0-rc.9"` to your mod's dependencies and reference Aura.dll, VintagestoryAPI.dll and Newtonsoft.Json.dll when compiling. Install the same Aura ZIP on server and clients. Use the server thread for every mutation. Register operation types in your server-side `Start` before assets load. Apply effects once the world and recipient are ready.
 
 ```csharp
 using Aura;
@@ -131,7 +131,17 @@ Keep `Configure`, preview methods and public property getters free of side effec
 
 ## Continuous presentation
 
-A private [creature highlight](VisualsandSound.md#creature-highlights) works on a timed or permanent status with `whileEnabled` and no operations. See [hunter vision](../examples/specs/hunter-vision.json). Use `minRange` inclusive and `maxRange` exclusive for adjacent bands. Highlights, participant events and area emitters share [entity filters](Reactions.md#entity-filters) for spawn groups, tags, code patterns and inclusive generation bounds. See [colored highlights](../examples/specs/hunter-groups.json) and [kill rewards](../examples/specs/hostile-kills.json).
+A private [creature highlight](VisualsandSound.md#creature-highlights) works on a timed or permanent status with `whileEnabled` and no operations. See [hunter vision](../examples/specs/hunter-vision.json). Use `minRange` inclusive and `maxRange` exclusive for adjacent bands. Highlights, participant events and area emitters share [entity filters](Reactions.md#entity-filters) for spawn groups, tags, code patterns, inclusive generation bounds and [watched values on each candidate](Reactions.md#watched-entity-conditions). See [wounded animals](../examples/specs/wounded-animals.json), [colored highlights](../examples/specs/hunter-groups.json) and [kill rewards](../examples/specs/hostile-kills.json).
+
+A provider can publish a boolean mark on the server for highlights, event triggers and area emitters to share. For a nested value, mark the parent dirty after changing the child.
+
+```cs
+var tracking = entity.WatchedAttributes.GetOrAddTreeAttribute("tracker");
+tracking.SetBool("marked", true);
+entity.WatchedAttributes.MarkPathDirty("tracker");
+```
+
+Add `"conditions":[{"source":"watchedAttribute","key":"tracker.marked","equals":true}]` to the layer, trigger or emitter properties. Write the mark when it changes. A watched mark is visible to clients tracking that entity, so keep private data out of it. Visibility of the highlight itself still depends on the viewer's active layers.
 
 Use [`presentation.whileActive`](VisualsandSound.md#continuous-presentations) for recurring particles, lasting screen layers and looping or repeated sounds. See [active halo](../examples/specs/active-halo.json) and [dripping spear](../examples/specs/dripping-spear.json). Static held items use [logical anchors](VisualsandSound.md#tool-anchors). [`aura:itemAppearance`](VisualsandSound.md#item-appearance) replaces textures and sets native face glow on active item modifiers. See the [gilded spear](../examples/specs/gilded-spear.json). Client IMM settings control ongoing playback, particles per second and LOD start distance.
 
@@ -217,6 +227,20 @@ if (accepted)
 ```
 
 `Apply` snapshots the current stored values. Removing the bottle leaves the applied effect intact. A rejected application has `Success == false`. Invalid configuration can throw during validation or application. Handle errors at your mod's input boundary. Aura never takes an inventory item. Charges live on the supplied stack, so split a single portion before changing per-item state in a multi-item stack.
+
+### Crafted arrows
+
+To reward a particular crafter, check their talent when creating the finished output on the server. Store the bonus on the produced `ItemStack` before it enters inventory. The crafter's mod chooses the value. Aura reads it once from the arrow consumed by the bow.
+
+```csharp
+// reinforcedJson contains the reinforced-arrows example. Use a fresh output stack.
+if (crafterHasFletchingTalent)
+{
+    aura.Storage(output).Add("example:fletching", EffectSpec.Parse(reinforcedJson));
+}
+```
+
+The [item spec](../examples/specs/reinforced-arrows.json) grants five percentage points of [arrow breakage reduction](EffectTypes.md#arrow-breakage-reduction) to any shooter using those arrows. The bonus follows ordinary splits and trades. Use the same storage ID for equivalent output. Stacks with different stored bonuses remain separate. Changing the crafter's talent later only affects new output. If a shooter should also have a personal bonus, grant [this entity spec](../examples/specs/arrow-recovery.json) separately.
 
 ## Normal-world recall
 
@@ -1121,6 +1145,12 @@ To test [movement conditions](EffectTypes.md#movement-conditions) with only Aura
 ```
 
 Stand still and crouch. Only your client should display the animal outline. Stand up to clear it and crouch again to reactivate it. The original minute keeps counting down throughout. The [permanent example](../examples/specs/sneaking-hunter.json) also requires the player to stay still.
+
+To test [watched entity conditions](Reactions.md#watched-entity-conditions), keep two animals of the same type within 50 blocks and reduce one to half health or below. Only the injured animal should have a red outline. Heal it above half health and the outline should disappear. The command expires after one minute.
+
+```text
+/aura applyjson {"code":"test:wounded","duration":{"type":"time","value":60,"unit":"seconds"},"presentation":{"whileActive":[{"type":"aura:highlightEntities","tags":["animal"],"color":"#FF4040","maxRange":50,"occlusion":"vegetation","conditions":[{"source":"healthPercent","max":50}]}]}}
+```
 
 ### Watched attribute diagnostics
 

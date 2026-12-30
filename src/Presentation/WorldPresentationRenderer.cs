@@ -45,5 +45,6 @@ internal sealed partial class StatusHud
         sessions.CheckRanges(PresentationNow,nearby);
         UpdateContinuous();
         UpdateCastParticles();
+        if (voices.Count>0) voices.Update(capi,clock,config.SoundVolume,config.EnableContinuousEffects);
     }
 }

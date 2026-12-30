@@ -53,7 +53,7 @@ public sealed partial class AuraSystem : ModSystem
         events.SaveGameCreated += StartClock;
         events.GameWorldSave += Checkpoint;
         events.OnEntityLoaded += Load;
-        events.OnEntitySpawn += Load;
+        events.OnEntitySpawn += Spawn;
         events.OnEntityDespawn += Despawn;
         events.AfterActiveSlotChanged += SelectionChanged;
         events.PlayerReady += Ready;
@@ -65,6 +65,13 @@ public sealed partial class AuraSystem : ModSystem
         events.ChunkColumnLoaded += AreaLoaded;
         events.ChunkColumnUnloaded += AreaUnloaded;
         Commands();
+    }
+
+    private void Spawn(Entity entity)
+    {
+        Load(entity);
+        // OnEntityLoaded also runs for new entities. Apply the launch bonus only here.
+        if (entity is IProjectile projectile) runtime.ApplyArrowBreakage(projectile);
     }
 
     private void Load(Entity entity)
@@ -187,7 +194,7 @@ public sealed partial class AuraSystem : ModSystem
         events.SaveGameCreated -= StartClock;
         events.GameWorldSave -= Checkpoint;
         events.OnEntityLoaded -= Load;
-        events.OnEntitySpawn -= Load;
+        events.OnEntitySpawn -= Spawn;
         events.OnEntityDespawn -= Despawn;
         events.AfterActiveSlotChanged -= SelectionChanged;
         events.PlayerReady -= Ready;

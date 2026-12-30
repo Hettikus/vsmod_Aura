@@ -129,6 +129,22 @@ async function test(page){
     await valid()
   }
   const active=async()=>(await get()).presentation.whileActive.at(-1)
+  await layer('Voice response')
+  assert.equal((await active()).response,'Laugh')
+  await layer('Voice sequence')
+  assert.equal((await active()).interval,10)
+  const point=page.locator('[data-point="Note 1 pitch start"]')
+  await point.scrollIntoViewIfNeeded()
+  const pos=await point.boundingBox()
+  await page.mouse.move(pos.x+pos.width/2,pos.y+pos.height/2)
+  await page.mouse.down()
+  await page.mouse.move(pos.x+pos.width/2+12,pos.y+pos.height/2-9,{steps:4})
+  await page.mouse.up()
+  const moved=(await active()).notes[0]
+  assert(moved.pitch[0]>.8 && moved.start>0)
+  await valid()
+  await button('Undo').click()
+  assert.equal((await active()).notes[0].pitch[0],.8)
   await layer('icy edges')
   assert.match(await hints(),/icy edges/)
   assert.deepEqual(await active(),{type:'aura:frost',color:'#C6E9FF',opacity:.35})
@@ -145,6 +161,13 @@ async function test(page){
   await layer('Highlight entities')
   await page.getByLabel('Add field').selectOption('ignoreMaterials')
   assert.equal((await active()).occlusion,'vegetation')
+  await page.getByLabel('Add field').first().selectOption('conditions')
+  const targetCondition=page.getByLabel('Condition',{exact:true})
+  await targetCondition.first().selectOption({label:'Any of'})
+  assert.deepEqual((await active()).conditions,[{any:[{source:'healthPercent',max:50}]}])
+  assert.equal(await targetCondition.last().locator('option').getByText('Movement').count(),0)
+  await targetCondition.last().selectOption({label:'Watched attribute · Compare'})
+  assert.equal((await active()).conditions[0].any[0].source,'watchedAttribute')
   await valid()
   await layer('Item particles','quiet-armor')
   await page.getByLabel('Add field').selectOption('distribution')
@@ -167,6 +190,12 @@ async function test(page){
   await page.evaluate(()=>loadSpec({...starter,operations:[makeOp('aura:modifyItemStat','item')]}))
   await page.getByLabel('Stat',{exact:true}).selectOption('durabilityLoss')
   assert.equal((await get()).operations[0].operation,'multiply')
+  await valid()
+  await page.getByLabel('Stat',{exact:true}).selectOption('arrowBreakageReduction')
+  assert.equal((await get()).operations[0].operation,'add')
+  await valid()
+  await page.evaluate(()=>loadSpec(starter))
+  await page.getByLabel('Stat',{exact:true}).selectOption('arrowBreakageReduction')
   await valid()
   await page.evaluate(()=>loadSpec(starter))
   assert.equal(await button('Remove Value').count(),0)
@@ -197,6 +226,10 @@ async function test(page){
       const condition=c.make()
       if(condition.source&&!sourceNotes[condition.source])throw Error('Missing help for '+c.title)
       check({...starter,conditions:[condition]},c.title)
+    }
+    for(const c of entityConditionOptions){
+      const trigger={type:'onKill',conditions:[c.make()]}
+      check({...starter,reactions:[{trigger,operations:[{type:'aura:modifyHealth',value:1}]}]},'participant '+c.title)
     }
     for(const group of ['onCast','whileActive','onTrigger','block']){
       const base=group==='block'?examples['block-forge']:group==='onTrigger'?examples['arrow-catch']:starter

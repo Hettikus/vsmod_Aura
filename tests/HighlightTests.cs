@@ -44,6 +44,52 @@ internal static class HighlightTests
         var received=Serializer.DeepClone(privateView);
         var groups=received.SpawnGroups!.ToDictionary(pair=>new AssetLocation(pair.Key),pair=>pair.Value);
         var layers=received.Active.Select(json=>((HighlightLayer)ActiveLayer.ReadOne(JObject.Parse(json)).Visual).Filter!).ToArray();
+        var wounded=HighlightLayer.Read(JObject.Parse("""
+            {conditions:[{source:'healthPercent',max:50},
+              {any:[{source:'watchedAttribute',key:'tracking.mark',equals:true},
+                    {all:[{source:'generation',min:1},{source:'watchedAttribute',key:'tracking.state',oneOf:['hurt','lost']}]}]}]}
+            """));
+        var entry=new HighlightTargets.Entry(wounded,"",0);
+        var first=new EntityAgent { Code=new("game:hare") };
+        var second=new EntityAgent { Code=first.Code };
+        var health=first.WatchedAttributes.GetOrAddTreeAttribute("health");
+        health.SetFloat("currenthealth",5);
+        health.SetFloat("maxhealth",10);
+        check(!entry.Matches(viewer,first,groups),"all top-level target conditions are required");
+        first.WatchedAttributes.GetOrAddTreeAttribute("tracking").SetBool("mark",true);
+        check(!entry.Matches(viewer,first,groups),"cache rejected targets until next scan");
+        entry.BeginScan();
+        check(entry.Matches(viewer,first,groups) && !entry.Matches(viewer,second,groups),
+            "inclusive health boundary works per individual, even with identical codes and IDs");
+        health.SetFloat("currenthealth",6);
+        check(entry.Matches(viewer,first,groups),"cache accepted targets until next scan");
+        entry.BeginScan();
+        check(!entry.Matches(viewer,first,groups),"recovering creature leaves the layer on next scan");
+        health.SetFloat("currenthealth",4);
+        first.WatchedAttributes.RemoveAttribute("tracking");
+        first.WatchedAttributes.GetOrAddTreeAttribute("tracking").SetString("state","hurt");
+        first.WatchedAttributes.SetInt("generation",1);
+        check(wounded.Filter!.Matches(first),"nested group reads the candidate's generation and watched string");
+        var ratio=EntityFilter.Read(JObject.Parse("""
+            {conditions:[{source:'watchedAttribute',key:'health.currenthealth',relativeTo:'health.maxhealth',max:0.4},
+                         {source:'watchedAttribute',key:'tracking.mark',exists:false}]}
+            """))!;
+        check(ratio.Matches(first),"raw watched ratios use fractions and can combine with missing-path tests");
+        health.SetFloat("maxhealth",0);
+        check(!ratio.Matches(first) && !wounded.Filter.Matches(first),"invalid health denominator fails closed");
+        var absent=EntityFilter.Read(JObject.Parse("{conditions:[{source:'watchedAttribute',key:'hidden',equals:true,negate:true}]}"))!;
+        first.Attributes.SetBool("hidden",false);
+        check(!absent.Matches(first) && !absent.Matches(null),"negation never exposes server-only attributes or matches a missing participant");
+        var example=Sample("wounded-animals").ToJson();
+        example["conditions"]=JArray.Parse("[{source:'watchedAttribute',key:'hunting',equals:true}]");
+        var hunter=new EntityPlayer();
+        check(effects.Apply(hunter,catalog.Compile(new(example)),"tracking",1,false) &&
+              effects.ClientSnapshot(hunter).Active.Length==0,"viewer condition can suspend an independently filtered layer");
+        hunter.WatchedAttributes.SetBool("hunting",true);
+        hunter.WatchedAttributes.MarkPathDirty("hunting");
+        var visual=effects.ClientSnapshot(hunter).Active.Single();
+        check(visual.Contains("healthPercent") && !visual.Contains("hunting"),"private layer keeps candidate criteria separate from viewer conditions");
+        effects.Detach(hunter);
         check(groups.Count==3,"only known spawn groups cross the wire");
         foreach (var (code,index) in new[]{("game:wolf",0),("game:goat",1),("game:fish",2)})
         {

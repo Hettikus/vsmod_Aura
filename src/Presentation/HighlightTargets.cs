@@ -11,7 +11,7 @@ namespace Aura;
 internal sealed class HighlightTargets(ICoreClientAPI api)
 {
     internal readonly record struct Target(Entity Entity,HighlightLayer Layer,float Alpha);
-    private sealed class Entry(HighlightLayer layer,string json,long start)
+    internal sealed class Entry(HighlightLayer layer,string json,long start)
     {
         internal readonly HighlightLayer Layer=layer;
         internal readonly string Json=json;
@@ -20,11 +20,18 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
         private readonly Dictionary<Block,bool> blockers=[];
         internal readonly Dictionary<long,(long Checked,bool Clear)> Sight=[];
 
+        // Cache both hits and misses per entity for one nearby scan. Attribute
+        // changes never require per-frame tree reads or per-creature subscriptions.
+        private readonly Dictionary<Entity,bool>? matches=layer.Filter?.HasConditions==true ? new() : null;
+        internal void BeginScan() => matches?.Clear();
+
         internal bool Matches(EntityPlayer self,Entity e,IReadOnlyDictionary<AssetLocation,string> groups)
         {
             if (!Layer.IncludePlayers && e is EntityPlayer || !Layer.IncludeMount && self.MountedOn?.Entity==e ||
                 Layer.Life!="both" && e.Alive!=(Layer.Life=="alive")) return false;
-            return Layer.Filter?.Matches(e,groups)!=false;
+            if (matches==null) return Layer.Filter?.Matches(e,groups)!=false;
+            if (!matches.TryGetValue(e,out bool match)) matches[e]=match=Layer.Filter!.Matches(e,groups);
+            return match;
         }
 
         internal bool Blocks(BlockPos pos,Block block)
@@ -77,7 +84,7 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
         test=null;
         partitions=null;
         next=0;
-        foreach (var entry in active) entry.Sight.Clear();
+        foreach (var entry in active) { entry.Sight.Clear(); entry.BeginScan(); }
     }
 
     internal static bool ClearSight(AABBIntersectionTest test,BlockFilter blocks,EntityPlayer viewer,Entity e)
@@ -125,8 +132,11 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
             partitions.WalkEntities(center,radius,Visit,EnumEntitySearchType.Creatures);
             nearby.Sort(static (a,b)=>a.D2.CompareTo(b.D2));
             foreach (var entry in active)
+            {
+                entry.BeginScan();
                 foreach (var (id,sight) in entry.Sight)
                     if (now-sight.Checked>1000) entry.Sight.Remove(id);
+            }
         }
         foreach (var entry in active) entry.Used=0;
         int budget=4;

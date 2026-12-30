@@ -33,7 +33,7 @@ const sourceNotes={
   stackAttribute:'Read an attribute on the individual item stack, such as a crafting mark.',
   collectibleAttribute:'Read an attribute from the shared item or block definition, such as its material.',
   entityAttribute:'Read a recipient attribute by its path. Separate nested keys with dots.',
-  watchedAttribute:'Read a synchronized recipient attribute by path, such as health.currenthealth.',
+  watchedAttribute:'Read a synchronized attribute on the entity being checked by path, such as health.currenthealth.',
   effectCount:'Count other active instances with this exact effect code, such as example:exhausted.',
   effectTagCount:'Count other active instances with this descriptive tag, such as debuff. Each copy counts.',
   stat:'Read the combined value of an entity stat. Enter the exact stat key, such as walkspeed.',
@@ -154,6 +154,11 @@ const layerNotes={
 }
 function layerHelp(id,type,group,layer){
   const kind=id.replace(/^(active|cast)/,'')
+  if(kind==='VoiceResponse'||kind==='VoiceSequence'){
+    const text=kind==='VoiceResponse'?'Play a vanilla response using the player’s voice and pitch.':
+      'Compose notes in the player’s voice. Pitch and volume pairs glide from start to end. Omit Start to follow the previous note.'
+    return text+(group==='whileActive'?' Interval sets seconds between phrases.':' Delay sets seconds before the phrase.')
+  }
   if(kind==='Screen')return screenNotes[type]+' Opacity ranges from 0 to 1. Fade times are in seconds.'
   if(kind==='Sound')return 'Use a sound path without its extension. '+(group==='whileActive'
     ? 'Leave Interval out to loop, or set seconds between plays.'

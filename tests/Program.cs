@@ -151,6 +151,7 @@ ContinuousTests.Run(Check);
 AppearanceTests.Run(Check);
 SoundTests.Run(Check);
 AnimationTests.Run(Check);
+VoiceTests.Run(Check);
 ShaderTests.Run(Check);
 HighlightTests.Run(Check);
 TooltipTests.Run(Check);

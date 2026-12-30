@@ -3,6 +3,62 @@ namespace AuraIntegration;
 public partial class Scenarios
 {
     [AtlasScenario]
+    public async Task C_ArrowBreakage()
+    {
+        var inv = a.Player.InventoryManager;
+        var bow = inv.ActiveHotbarSlot!;
+        var ammo = Bar(a, inv.ActiveHotbarSlotNumber == 2 ? 3 : 2);
+        var original = (bow.Itemstack, ammo.Itemstack);
+        var arrows = Item("arrow-flint", 3);
+        var host = a.Entity;
+        var shooter = EffectSpec.Parse("""
+            {"code":"integration:archery","duration":{"type":"permanent"},
+             "operations":[{"type":"aura:modifyStat","stat":"arrowBreakageReduction","value":0.1}]}
+            """);
+        var reinforced = EffectSpec.Parse("""
+            {"code":"integration:reinforced","duration":{"type":"permanent"},
+             "operations":[{"type":"aura:modifyItemStat","stat":"arrowBreakageReduction","value":0.05}]}
+            """);
+        var launched = new List<Entity>();
+        void Observe(Entity entity)
+        {
+            if (entity is IProjectile p && p.FiredBy == host && p.ProjectileStack?.Collectible.Code.Path == "arrow-flint")
+                launched.Add(entity);
+        }
+        async Task Shoot(float expected)
+        {
+            int before = launched.Count;
+            bow.Itemstack!.Collectible.OnHeldInteractStop(1f, bow, host, null!, null!);
+            await World.Until(() => launched.Count > before, 30);
+            var shot = launched[before];
+            Close(expected, ((IProjectile)shot).DropOnImpactChance);
+            if (shot.Alive) shot.Die(EnumDespawnReason.Removed);
+        }
+        World.Api.Event.OnEntitySpawn += Observe;
+        try
+        {
+            Put(bow, Item("bow-simple"));
+            Put(ammo, arrows);
+            await Shoot(.75f);
+            Aura.Storage(ammo).Add("fletching", reinforced);
+            Assert.True(Aura.ApplyDirect(host, shooter, Source).Success);
+            await Shoot(.90f);
+            Assert.Equal(1, ammo.StackSize);
+            Aura.RemoveBySource(host, Source);
+            await Shoot(.80f);
+            Assert.True(ammo.Empty);
+        }
+        finally
+        {
+            World.Api.Event.OnEntitySpawn -= Observe;
+            foreach (var shot in launched) if (shot.Alive) shot.Die(EnumDespawnReason.Removed);
+            Aura.RemoveBySource(host, Source);
+            Put(bow, original.Item1);
+            Put(ammo, original.Item2);
+        }
+    }
+
+    [AtlasScenario]
     public async Task D_Areas()
     {
         var site=World.Spawn.AddCopy(0,1,0);
@@ -54,12 +110,15 @@ public partial class Scenarios
         var rule=EffectSpec.Parse("""
             {"code":"integration:monster-kill","duration":{"type":"permanent"},"charges":3,
              "trigger":{"type":"onKill","spawnGroups":["hostile"],"excludedTags":["animal"],
+                        "conditions":[{"source":"watchedAttribute","key":"atlasMarked","equals":true}],
                         "cooldown":{"value":15,"unit":"seconds"}},
              "operations":[{"type":"aura:modifyHealth","value":2}]}
             """);
         var bird=World.SpawnEntity("game:chicken-rooster",site.AddCopy(-1,0,0));
         var wolf=World.SpawnEntity("game:wolf-eurasian-adult-male",site.AddCopy(1,0,0));
         var drifter=World.SpawnEntity("game:drifter-normal",site.AddCopy(0,0,1));
+        var unmarked=World.SpawnEntity("game:drifter-normal",site.AddCopy(0,0,-1));
+        foreach (var marked in new[]{bird,wolf,drifter}) marked.WatchedAttributes.SetBool("atlasMarked",true);
         EffectStatus Status()=>Assert.Single(Aura.GetActiveEffects(a.Entity),e=>e.Code==reward);
         bool Slowed(Entity e)=>Aura.HasEffect(e,"aurafixture:slowed");
         var source=new DamageSource {Source=EnumDamageSource.Player,SourceEntity=a.Entity,Type=EnumDamageType.BluntAttack};
@@ -69,9 +128,15 @@ public partial class Scenarios
             await World.Until(()=>Slowed(drifter),180);
             Assert.False(Slowed(bird));
             Assert.False(Slowed(wolf));
+            Assert.False(Slowed(unmarked));
+            drifter.WatchedAttributes.SetBool("atlasMarked",false);
+            await World.Until(()=>!Slowed(drifter),180);
+            drifter.WatchedAttributes.SetBool("atlasMarked",true);
+            await World.Until(()=>Slowed(drifter),180);
             Assert.True(Aura.ApplyDirect(a.Entity,rule,Source).Success);
             bird.Die(EnumDespawnReason.Death,source);
             wolf.Die(EnumDespawnReason.Death,source);
+            unmarked.Die(EnumDespawnReason.Death,source);
             Assert.Equal(3,Status().RemainingCharges);
             drifter.Die(EnumDespawnReason.Death,source);
             Assert.Equal(2,Status().RemainingCharges);
@@ -81,7 +146,7 @@ public partial class Scenarios
         {
             Aura.RemoveBySource(a.Entity,Source);
             World.SetBlock("game:air",site);
-            foreach (var e in new[]{bird,wolf,drifter})
+            foreach (var e in new[]{bird,wolf,drifter,unmarked})
                 if (e.Alive) e.Die(EnumDespawnReason.Removed);
         }
     }

@@ -1,10 +1,10 @@
 # Recording Aura for ModDB
 
-Use the optional **Aura Showcase 0.1.4** with **Aura 1.0.0-rc.8**. Each scene applies real effects to the player running the command. The add-on plays the scene and leaves recording to your usual capture software.
+Use the optional **Aura Showcase 0.1.5** with **Aura 1.0.0-rc.9**. Each scene applies real effects to the player running the command. The add-on plays the scene and leaves recording to your usual capture software.
 
 ## First recording
 
-1. Extract `aura-showcase-kit_0.1.4.zip` once. With the game and server stopped, put `aura_1.0.0-rc.8.zip` and `aurashowcase_0.1.4.zip` in the Mods folder on the server and each client. Keep these two ZIPs intact and remove duplicate versions. An existing RC.8 installation needs only the showcase ZIP.
+1. Extract `aura-showcase-kit_0.1.5.zip` once. With the game and server stopped, put `aura_1.0.0-rc.9.zip` and `aurashowcase_0.1.5.zip` in the Mods folder on the server and each client. Keep these two ZIPs intact and remove duplicate versions. An existing RC.8 installation needs only the showcase ZIP.
 2. Use a test world and a character with `auraadmin`. Single-player works for the solo scenes. AuraTestProvider, Simple Alchemy, IMM and Aura's testing switch are optional.
 3. At dusk, stand on level ground with a stone or wooden wall behind you. Switch to a front-facing third-person view. Leave room around the whole body, keep both hands free and start recording.
 4. Type `/aurashow reel`, close chat and hide the HUD. Stay still for the first cast. The three shots play automatically. With a fixed camera, each clean gap gives you a matching frame for a loop.

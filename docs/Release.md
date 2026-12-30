@@ -43,13 +43,13 @@ The [release script](../tests/release.py) runs the source checks and builds Aura
 | `aura-showcase-kit_<version>.zip` | Runtime, recording add-on and guide. Extract once. |
 | `SHA256SUMS` | SHA-256 digests of the ZIPs produced in this run. The GitHub manifest also covers the offline HTML. |
 
-On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_1.0.0-rc.8.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
+On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_1.0.0-rc.9.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
 
 ## Release candidate
 
-For 1.0.0-rc.8, upload only `dist/aura_1.0.0-rc.8.zip` to the Aura listing. The version in `Aura.csproj` and `modinfo.json` must match, including the `-rc.8` suffix. The sample, test provider and showcase declare that same Aura dependency.
+For 1.0.0-rc.9, upload only `dist/aura_1.0.0-rc.9.zip` to the Aura listing. The version in `Aura.csproj` and `modinfo.json` must match, including the `-rc.9` suffix. The sample, test provider and showcase declare that same Aura dependency.
 
-The RC.8 runtime ZIP used for verification has SHA-256 `67c07aaa045b2e8df0b66a25561858798a24fce74e9e772627074d6eb6796a0a`. Rebuilding can change ZIP metadata. Use the checksum from your own build when distributing a new archive.
+The verified RC.9 runtime ZIP has SHA-256 `dd624a59ad5a4253fa954f0b869f2c7dce2aa3d579efc0e06d7ba3539c2e5b21`. Rebuilding can change ZIP metadata. Use the checksum from your own `dist/SHA256SUMS` when distributing a new archive.
 
 The [showcase](AuraShowcase.md) is optional. Build it separately with `python3 -B showcase/build.py` after packaging Aura. The four mod archives have independent version numbers. The release script lists six ZIPs in `SHA256SUMS`. When distributing both showcase ZIPs too, add their SHA-256 digests to the same file.
 

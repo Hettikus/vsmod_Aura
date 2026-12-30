@@ -53,6 +53,8 @@ internal sealed record ActiveLayer(VisualLayer Visual, int Interval, ToolEmitter
             o["delay"]!=null || (string?)o["attachment"]=="cast")
             throw new ArgumentException("Invalid continuous timing or attachment");
         var visual = (string?)o["type"]=="aura:animation" ? AnimationLayer.Read(o,true,interval) : VisualLayer.Parse(o);
+        if (visual is VoiceLayer && !interval.HasValue)
+            throw AuraValidationException.ForField(o,"interval","Scheduled voice needs an interval");
         if (visual is ScreenLayer or ShaderLayer && interval.HasValue) throw new ArgumentException("Continuous screens have no interval");
         float seconds = interval ?? (visual is ParticleLayer p ? p.Shape=="twinStreams" ? .05f : .25f : 0);
         if (block && o["radius"] != null) throw new ArgumentException("Block particles use the anchor distribution");
@@ -68,7 +70,7 @@ internal sealed record ActiveLayer(VisualLayer Visual, int Interval, ToolEmitter
         {
             var layer=layers[i];
             if (layer.Visual.Audience==(self ? "others" : "self")) continue;
-            if (layer.Visual is AnimationLayer)
+            if (layer.Visual is AnimationLayer or VoiceLayer)
             {
                 if (e.Presentation?.Loops.TryGetValue(i,out string? json)==true) yield return json;
             }

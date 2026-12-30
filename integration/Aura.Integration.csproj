@@ -6,6 +6,12 @@
     <Nullable>enable</Nullable>
     <IsPackable>false</IsPackable>
     <DefaultItemExcludes>$(DefaultItemExcludes);bin/**;obj/**</DefaultItemExcludes>
+    <Stage>obj/staged</Stage>
+    <Stage Condition="'$(Compatibility)' != ''">obj/compat/$(Compatibility)</Stage>
+    <WithArl Condition="'$(Compatibility)' == 'arl' or '$(Compatibility)' == 'both'">true</WithArl>
+    <WithPml Condition="'$(Compatibility)' == 'pml' or '$(Compatibility)' == 'both'">true</WithPml>
+    <DefineConstants Condition="'$(WithArl)' == 'true'">$(DefineConstants);WITH_ARL</DefineConstants>
+    <DefineConstants Condition="'$(WithPml)' == 'true'">$(DefineConstants);WITH_PML</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup>
@@ -29,10 +35,19 @@
     <Reference Include="VSEssentials" HintPath="$(VINTAGE_STORY)/Mods/VSEssentials.dll" Private="false" />
     <Reference Include="VintagestoryAPI" HintPath="$(VINTAGE_STORY)/VintagestoryAPI.dll" />
     <Reference Include="Newtonsoft.Json" HintPath="$(VINTAGE_STORY)/Lib/Newtonsoft.Json.dll" />
-    <Reference Include="Aura" HintPath="obj/staged/Aura.dll" />
-    <None Include="obj/staged/*.zip" Link="%(Filename)%(Extension)" CopyToOutputDirectory="Always" />
+    <Reference Include="Aura" HintPath="$(Stage)/Aura.dll" />
+    <None Include="$(Stage)/*.zip" Link="%(Filename)%(Extension)" CopyToOutputDirectory="Always" />
     <None Update="fixtures/**/*" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="../examples/specs/last-chance.json" LogicalName="last-chance.json" />
     <EmbeddedResource Include="../examples/specs/last-chance-charm.json" LogicalName="last-chance-charm.json" />
+  </ItemGroup>
+  <!-- The optional scenarios boot their own mod set in a fresh test process. -->
+  <ItemGroup Condition="'$(Compatibility)' == ''">
+    <Compile Remove="compat/*.cs" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(Compatibility)' != ''">
+    <Compile Remove="*.cs" />
+    <Reference Condition="'$(WithArl)' == 'true'" Include="AttributeRenderingLibrary" HintPath="$(Stage)/AttributeRenderingLibrary.dll" />
+    <Reference Condition="'$(WithPml)' == 'true'" Include="0Harmony" HintPath="$(VINTAGE_STORY)/Lib/0Harmony.dll" Private="false" />
   </ItemGroup>
 </Project>

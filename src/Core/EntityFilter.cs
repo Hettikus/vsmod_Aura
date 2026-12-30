@@ -12,11 +12,13 @@ namespace Aura;
 internal sealed class EntityFilter
 {
     internal static bool IsField(string name) => name is "spawnGroups" or "excludedSpawnGroups"
-        or "tags" or "excludedTags" or "codes" or "excludedCodes" or "minGeneration" or "maxGeneration";
+        or "tags" or "excludedTags" or "codes" or "excludedCodes" or "minGeneration" or "maxGeneration" or "conditions";
 
     internal readonly GenerationRange? Generation;
     internal readonly string[] Tags;
     private readonly string[] excludedTags, groups, excludedGroups, codes, excludedCodes;
+    private readonly Condition[] conditions;
+    internal bool HasConditions => conditions.Length != 0;
     private ITagRegistry<TagSetFast>? registry;
     private TagSetFast required, excluded;
     private Dictionary<AssetLocation,bool>? codeMatches;
@@ -25,6 +27,7 @@ internal sealed class EntityFilter
     private EntityFilter(JObject data)
     {
         Generation=GenerationRange.Read(data);
+        conditions=Condition.Read(data["conditions"], [], watchedOnly:true);
         Tags=Definition.TagsOf(data["tags"]);
         excludedTags=Definition.TagsOf(data["excludedTags"]);
         groups=Groups(data["spawnGroups"]);
@@ -37,7 +40,7 @@ internal sealed class EntityFilter
     {
         if (!data.Properties().Any(p=>IsField(p.Name))) return null;
         var filter=new EntityFilter(data);
-        return filter.Generation!=null || filter.UsesGroups ||
+        return filter.Generation!=null || filter.UsesGroups || filter.HasConditions ||
             filter.Tags.Length+filter.excludedTags.Length+filter.codes.Length+filter.excludedCodes.Length>0 ? filter : null;
     }
 
@@ -117,10 +120,15 @@ internal sealed class EntityFilter
             }
             if (Tags.Length!=0 && !entity.Tags.Overlaps(required) || entity.Tags.Overlaps(excluded)) return false;
         }
-        if (codes.Length+excludedCodes.Length==0) return true;
-        if (entity.Code is not {} code) return false;
-        codeMatches??=new();
-        if (!codeMatches.TryGetValue(code,out bool match)) codeMatches[code]=match=MatchesCode(code.ToString());
-        return match;
+        if (codes.Length+excludedCodes.Length!=0)
+        {
+            if (entity.Code is not {} code) return false;
+            codeMatches??=new();
+            if (!codeMatches.TryGetValue(code,out bool match)) codeMatches[code]=match=MatchesCode(code.ToString());
+            if (!match) return false;
+        }
+        foreach (var condition in conditions)
+            if (!condition.Test(entity,null)) return false;
+        return true;
     }
 }

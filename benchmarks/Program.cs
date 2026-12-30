@@ -128,7 +128,8 @@ internal static partial class Bench
 #else
             ("reactions",ReactionCases),("application",Application),("scaling",ScalingCases),("equipment",Equipment),("area",Areas),("emitter",EmitterRemoval),
             ("statcost", StatControls), ("population", ResistancePopulation), ("tagmatch", TagMatchCases), ("mix", MixCases), ("single", SingleCases),
-            ("network",Network),("resistance",()=>Resistance(false)),("stress",()=>Resistance(true)),("scheduler",Scheduler)
+            ("network",Network),("resistance",()=>Resistance(false)),("stress",()=>Resistance(true)),("scheduler",Scheduler),
+            ("highlights",Highlights),("filters",FilterCases)
 #endif
         };
         foreach(var suite in suites)

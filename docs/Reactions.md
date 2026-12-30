@@ -108,6 +108,7 @@ All supplied filters must pass. Within each inclusion list any one match is enou
 | `tags`, `excludedTags` | Game entity tags such as `animal`, `ferocious` and `rust-creature`. The top-level effect's `tags` still control Aura stacking and classification. |
 | `codes`, `excludedCodes` | Case-insensitive `domain:code` patterns. Use `*` for any sequence and `?` for one character, for example `["game:drifter-*","othermod:guard-?"]`. |
 | `minGeneration`, `maxGeneration` | Inclusive generation bounds. |
+| `conditions` | [Watched values](#watched-entity-conditions) on the other participant. Each entry must pass. |
 
 The server reads the type's `server.spawnConditions.runtime.group`. The [vanilla group](https://apidocs.vintagestory.at/api/Vintagestory.API.Common.Entities.BaseSpawnConditions.html) describes spawning. A wolf still counts as hostile while idle and a provoked boar still counts as neutral. A missing or nonstandard group counts as `unknown`, including for most players and many modded creatures. Use tags or codes for exceptions. Aura never queries AI targets for these filters.
 
@@ -123,6 +124,39 @@ The [hostile kill example](../examples/specs/hostile-kills.json) heals the kille
   "operations": [{ "type": "aura:modifyHealth", "value": 2 }]
 }
 ```
+
+### Watched entity conditions
+
+Place `conditions` on the object that selects an entity. The following example heals the attacker by 1 HP on a hit against a target that has at most half its health and carries a mod's tracking mark. The event reads the victim's values at the time Aura handles the event. They can already reflect the hit.
+
+```json
+{
+  "code": "example:marked-prey",
+  "duration": { "type": "permanent" },
+  "trigger": {
+    "type": "onDamageDealt",
+    "conditions": [
+      { "source": "healthPercent", "max": 50 },
+      { "source": "watchedAttribute", "key": "tracker.marked", "equals": true }
+    ]
+  },
+  "operations": [{ "type": "aura:modifyHealth", "value": 1 }]
+}
+```
+
+| Where to put `conditions` | Entity checked | When |
+| --- | --- | --- |
+| Effect root | Effect recipient, with the [full condition set](EffectTypes.md#numerical-activation-conditions) | Usual effect activation and suspension rules |
+| `trigger` or `reactions[].trigger` on the events above | Other participant | Once per event, before spending an attempt |
+| [Highlight layer](VisualsandSound.md#creature-highlights) in `presentation.whileActive` | Each candidate seen by the client | Cached until the next nearby scan, normally 250 ms |
+| [AuraEmitter properties](AreaEmitters.md#choose-recipients-and-effects) | Each player or creature inside the area | Player samples every 250 ms and creature scans every second |
+
+The last three locations accept a nonempty array. All entries must pass. Nest `any` and `all` groups to combine alternatives. A leaf can use `negate`. Existing tag, code, generation and spawn group restrictions still apply.
+
+- Use `healthPercent` or `saturationPercent` for percentages, `bodyTemperature` for °C, `temporalStability` for the 0–1 fraction, and `generation` for the breeding generation. Bounds are inclusive. Missing generation counts as zero.
+- Use `watchedAttribute` with a case-sensitive [dotted path](EffectTypes.md#nested-attribute-paths). Numeric `min` and `max` accept an optional `relativeTo` divisor in the same tree. A health ratio of `0.5` equals `healthPercent` of `50`. A missing, nonnumeric or nonpositive divisor fails the check.
+- For other comparisons use one of `exists`, `equals`, `oneOf`, `contains`, `containsAny` or `containsAll`. Missing or incompatible values fail ordinary comparisons even with `negate`. Use `"exists": false` for an absent path. A missing participant always fails.
+- Use values the entity actually publishes. `tracker.marked` above is an example key a provider would supply. Private attributes, item data, stats, external getters, effect counts and environmental queries are unavailable in these filters. Existing restrictions on watched paths such as `stats` apply.
 
 ### Generation filters
 

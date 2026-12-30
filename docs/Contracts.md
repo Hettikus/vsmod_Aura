@@ -1,6 +1,6 @@
 # Aura v1 contracts
 
-Aura 0.5.76 established the provider API, effect JSON and save format baselines for 1.0. Aura 1.0.0-rc.8 keeps the version 1 contracts. The three contracts can evolve independently. Version 1 of the save format does not require adding a version to provider JSON.
+Aura 0.5.76 established the provider API, effect JSON and save format baselines for 1.0. Aura 1.0.0-rc.9 keeps the version 1 contracts. The three contracts can evolve independently. Version 1 of the save format does not require adding a version to provider JSON.
 
 ## First stable release
 
@@ -25,6 +25,18 @@ Internal classes, Harmony hooks, HUD packets, localized display strings and comp
 Use the [effect schema](../schema/aura-effect.schema.json) and [validation guide](Validation.md). Preserve names, accepted values, units, defaults and operation order. The editor schema covers standalone specifications. Aura validates the same specifications at runtime, including provider-specific checks and combinations that depend on the target. [Area emitters](AreaEmitters.md) embed effects inside their block behavior. [HUD configuration](../examples/hud/aura-hud.json) is a separate document.
 
 A compatible addition is optional and leaves the behavior of existing input unchanged. A renamed field, different default, newly required field or reinterpretation of an existing value needs a breaking-change review. Set the minimum Aura dependency when using newly added functionality. Older libraries can reject unknown fields.
+
+### Player voices in RC.9
+
+The optional [voice presentation](VisualsandSound.md#player-voices) adds a named response or a note sequence to entity casts, triggers and periodic layers. The internal cast packet can include a shared voice seed. Existing layers, public API and save format are unchanged. Use matching voice-capable builds on both ends. RC.8 itself predates this layer.
+
+### Arrow breakage in RC.9
+
+[`arrowBreakageReduction`](EffectTypes.md#arrow-breakage-reduction) is an additive stat for `modifyStat` on shooters and `modifyItemStat` on ammunition. The item schema adds one permitted stat with an optional `add` operation. The entity schema suggests the same key. Providers that already wrote this exact custom entity stat should check for unintended arrow bonuses. The public API and save format are unchanged.
+
+### Watched entity filters in RC.9
+
+The optional [entity filter conditions](Reactions.md#watched-entity-conditions) extend v1. The schema adds a recursive `entityCondition` definition and an optional `conditions` field on highlight layers and participant triggers. Emitter properties accept the same field in their block behavior. Omitting it preserves existing selection rules. The public API and save format are unchanged. Use matching builds on the server and client. RC.8 predates these fields.
 
 ### Combat and presentation APIs in RC.8
 

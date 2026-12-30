@@ -22,6 +22,7 @@ internal sealed class CastPacket
     [ProtoMember(7)] public int NearbyRange { get; set; }
     [ProtoMember(9)] public bool Periodic { get; set; }
     [ProtoMember(8)] public long EntityId { get; set; }
+    [ProtoMember(10)] public int VoiceSeed { get; set; }
 }
 
 // A mask identifies all layers a particular audience should receive. Only eight
@@ -32,14 +33,19 @@ internal sealed class CastVisuals
     private readonly string[] json;
     private readonly bool needsRoll;
 
-    internal CastVisuals(AnimationLayer animation)
+    internal CastVisuals(ActiveLayer scheduled)
     {
-        layers=[animation];
-        json=[""];
-        needsRoll=true;
-        Self=animation.Audience=="others" ? 0 : 1;
-        MaxMultiplier=animation.Audience=="self" ? 0 : animation.RangeMultiplier;
+        var layer=scheduled.Visual;
+        layers=[layer];
+        var data=JObject.Parse(scheduled.Json);
+        data.Remove("interval");
+        json=[data.ToString(Formatting.None)];
+        needsRoll=layer is AnimationLayer;
+        VoiceMask=layer is VoiceLayer ? 1 : 0;
+        Self=layer.Audience=="others" ? 0 : 1;
+        MaxMultiplier=layer.Audience=="self" ? 0 : layer.RangeMultiplier;
     }
+    internal readonly int VoiceMask;
     internal readonly int Self;
     internal readonly float MaxMultiplier;
 
@@ -51,6 +57,7 @@ internal sealed class CastVisuals
         {
             var layer = layers[i];
             if (layer is SoundLayer or AnimationLayer) needsRoll = true;
+            if (layer is VoiceLayer) VoiceMask |= 1 << i;
             if (layer.Audience != "others") Self |= 1 << i;
             if (layer.Audience != "self") MaxMultiplier = Math.Max(MaxMultiplier,layer.RangeMultiplier);
         }
@@ -157,6 +164,7 @@ internal abstract record VisualLayer(string Audience, int Color)
 
         if ((string?)o["type"]=="aura:shader") return ShaderLayer.Read(o);
         if ((string?)o["type"]=="aura:animation") return AnimationLayer.Read(o,false,null);
+        if ((string?)o["type"]=="aura:voice") return VoiceLayer.ParseVoice(o);
         if (o["type"] == null) throw AuraValidationException.ForField(o, "type", "Missing presentation type");
         string type = Choice("type","aura:tint","aura:screenFlash","aura:texture","aura:vignette","aura:frost","aura:particles","aura:sound");
         bool streams = type == "aura:particles" && (string?)o["shape"] == "twinStreams";
@@ -288,9 +296,13 @@ public sealed partial class AuraSystem
         if (hudChannel==null || disposed) return;
         var pos = host.Pos;
         var roll = visuals.Roll(Random.Shared);
+        int omit=host is EntityPlayer ? 0 : visuals.VoiceMask;
+        if (periodic && omit!=0) return;
+        int seed=visuals.VoiceMask!=0 && omit==0 ? Random.Shared.Next(1,int.MaxValue) : 0;
         if (periodic && roll(1)=="[]") return;
         int baseline = nearbyRange;
-        CastPacket Packet(int mask) => new() { Layers=roll(mask), Periodic=periodic, X=pos.X, Y=pos.InternalY, Z=pos.Z,
+        CastPacket Packet(int mask) => new() { Layers=roll(mask & ~omit), VoiceSeed=(mask & visuals.VoiceMask)!=0 ? seed : 0,
+            Periodic=periodic, X=pos.X, Y=pos.InternalY, Z=pos.Z,
             Dimension=pos.Dimension, Height=host.SelectionBox?.YSize ?? 1, NearbyRange=baseline, EntityId=host.EntityId };
         if (visuals.Self != 0 && host is EntityPlayer { Player: IServerPlayer player })
         {

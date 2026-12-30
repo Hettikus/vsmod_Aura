@@ -24,6 +24,10 @@ internal sealed partial class StatusHud
                     capi.World.GetEntityById(packet.EntityId) is {} host && host.Pos.Dimension==packet.Dimension)
                     RequestAnimation(host,animation,packet.NearbyRange);
                 if (layer is SoundLayer sound) QueueSound(packet,sound);
+                if (layer is VoiceLayer voice && (!packet.Periodic || config.EnableContinuousEffects) &&
+                    config.SoundVolume>0 && voice.Volume>0 && capi.World.GetEntityById(packet.EntityId) is EntityPlayer speaker &&
+                    speaker.Pos.Dimension==packet.Dimension)
+                    voices.Queue(speaker,voice,packet,clock);
                 if (layer is ShaderLayer shader && config.ShowScreenEffects) shaderTimeline.Cast(shader,clock);
                 if (layer is ScreenLayer screen && config.ShowScreenEffects)
                 {

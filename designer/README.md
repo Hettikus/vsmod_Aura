@@ -1,8 +1,14 @@
 # Aura Effect Designer
 
-[Open Aura Designer](https://hettikus.github.io/vsmod_Aura/) in a modern browser. For the RC.8 version, [download the standalone HTML](https://github.com/Hettikus/vsmod_Aura/releases/download/1.0.0-rc.8/aura-designer-1.0.0-rc.8.html) and open the saved file. If you have the source tree, open [index.html](index.html) locally. This single file includes the editor, schema, examples, validator, artwork and third-party notices. You can copy it anywhere or serve it as a static page.
+[Open Aura Designer](https://hettikus.github.io/vsmod_Aura/) in a modern browser. For RC.9, open [index.html](index.html) locally or use the standalone file `aura-designer-1.0.0-rc.9.html`. This single file includes the editor, schema, examples, validator, artwork and third-party notices. You can copy it anywhere or serve it as a static page.
 
 Choose **New** for a starting point or **Examples** to edit a sample from Aura. Use the operation name to change an operation and **Add field** for optional settings. **Import** accepts a file or pasted JSON. **Edit** opens the complete document, including nested effects and custom provider fields.
+
+For [player voices](../docs/VisualsandSound.md#player-voices), open **Visuals** and add **Voice response** for a vanilla phrase or **Voice sequence** for custom notes. Drag an endpoint vertically to change pitch or volume and horizontally to adjust timing. Use the note fields for exact values, pauses, overlaps and vibrato. The timeline shows the authored values before the character’s pitch, speed and other multipliers. Listen in Vintage Story with Aura RC.9 or later.
+
+Choose **Add field** and **Conditions** on a highlight layer or participant trigger to filter the other entity. Try [Wounded animals](../examples/specs/wounded-animals.json) to select animals at or below half health. The separate effect conditions panel checks the recipient. See [watched entity conditions](../docs/Reactions.md#watched-entity-conditions) for the available inputs and timing.
+
+For [arrow breakage reduction](../docs/EffectTypes.md#arrow-breakage-reduction), start with [Arrow recovery](../examples/specs/arrow-recovery.json) for the shooter or [Reinforced arrows](../examples/specs/reinforced-arrows.json) for the ammunition. Both examples use `add`. A value of `0.05` removes five percentage points from the break chance.
 
 Inline notes explain the selected duration, condition, stacking policy, trigger and visual layer. Search the layer picker by name, code or description. These notes stay out of exported JSON.
 

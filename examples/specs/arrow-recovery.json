@@ -1,0 +1,7 @@
+{
+  "code": "example:arrow-recovery",
+  "duration": { "type": "permanent" },
+  "operations": [
+    { "type": "aura:modifyStat", "stat": "arrowBreakageReduction", "operation": "add", "value": 0.10 }
+  ]
+}

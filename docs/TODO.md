@@ -20,7 +20,7 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 
 ## Documentation and localization
 
-- [x] Bundle [Aura Designer](../designer/README.md) with the schema, all 97 examples, JSON export and an optional PNG icon tool. The [Pages workflow](../.github/workflows/designer.yml) publishes only the standalone file.
+- [x] Bundle [Aura Designer](../designer/README.md) with the schema, the current examples, JSON export and an optional PNG icon tool. The [Pages workflow](../.github/workflows/designer.yml) publishes only the standalone file.
 - [x] Add a collapsible reference to the local ModDB description in `aura-desc.txt`. It covers 43 operations, 20 triggers, 28 input sources, seven event values, parameters and [provider localization](DEVELOPERS.md#provider-localization). The file is intentionally excluded from Git.
 - [x] Support translated effect titles, descriptions, operation names, tooltips, notifications and IMM settings. Aura ships [English strings](../assets/aura/lang/en.json).
 - [ ] Verify the [private HUD](Compatibility.md#additional-live-checks) with two client languages. Check a translated provider title and description, a missing title, item counters and gain, loss and stack notifications.
@@ -85,7 +85,7 @@ See [companion mod proposals](CompanionMods.md) for larger gameplay systems outs
 
 ## Enemy AI compatibility
 
-- [ ] Consider live aggression filters separately from [spawn groups](Reactions.md#entity-filters). Investigate reliable pre-death targeting information, custom AI and the cost of synchronizing targets for hunter vision.
+Live aggression filters and behaviour-based highlighting are [deferred ideas](maybe.md#ai-tasks-and-targeting).
 
 - [x] Add [`aura:dropAggro`](EffectTypes.md#drop-aggro) for the vanilla pursuit and melee task families. Keep visibility and detection range independent.
 - [ ] Investigate compatibility with custom AI tasks and threat systems, starting with Opttage IA, Expanded AI Tasks and Outlaw Mod on versions they support. Check target tracking, memory, pack alerts, ranged attacks and reacquisition. Verify that interruption leaves unrelated targets, flee tasks, guards and friendly followers alone. Consider optional integrations only where the vanilla task checks miss a real case.
@@ -114,6 +114,12 @@ The [entity property modifier](EffectTypes.md#entity-property-modifiers) support
 - [x] Start vegetation sight checks at the player’s current eye position. The [downhill tests](../tests/HighlightSightTests.cs) reproduce obstruction at foot height and verify visibility over land and water, crouching and wall occlusion.
 - [x] The maintainer confirmed the [RC.5 downhill outline fix](next.md) in game on Stratum.
 - [ ] Test `hunter-vision` and `hunter-pulse` with two clients. Check generation boundaries, grass, walls, camera movement, resolution changes, shader reload and expiry.
+- [ ] Explore optional color gradients for [creature silhouettes](VisualsandSound.md#highlight-fields). Keep solid color as the default and preserve `distanceFade` as an independent opacity control.
+  - **Vertical** — blend from the creature’s feet to its head.
+  - **Edge to center** — fade from a bright rim toward the interior.
+  - **Distance** — blend between colors as the viewer moves through the layer’s range.
+  - **Watched attribute** — vary the color with health percentage or another synchronized numeric value.
+  - **Thermal** — use a multicolor palette to simulate infrared vision without requiring temperature data.
 - [ ] Verify [fullscreen shaders](VisualsandSound.md#fullscreen-shaders) with other rendering mods and both game versions. Check shader reload, multiple resolutions, scene capture and the client log with missing or invalid shader files.
 - [ ] Verify [animation playback and sound](VisualsandSound.md#character-animations) in both camera modes and multiplayer on 1.22.8 and 1.23.0-pre.5. Check interruption, native and custom audio, alias conflicts, custom models, late joins, and overlapping loop cleanup. See the [rage preset](AuraTestProvider.md#try-a-single-preset).
 - [ ] Check [player visibility](Compatibility.md#player-visibility-and-player-model-lib) with vanilla models and Player Model Lib. Verify overlapping sources and model swaps.

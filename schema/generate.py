@@ -57,7 +57,8 @@ tags = arr(tag, 0)
 path = {"type":"string","pattern":r"^[^.]+(\.[^.]+)*$"}
 sources = "stackAttribute collectibleAttribute entityAttribute watchedAttribute"
 plain = "durability altitude"
-environment = "generation healthPercent saturationPercent temporalStability bodyTemperature light sunlight daylight blockLight maxLight temperature hourOfDay month dayOfYear"
+watched = "healthPercent saturationPercent temporalStability bodyTemperature"
+environment = f"generation {watched} light sunlight daylight blockLight maxLight temperature hourOfDay month dayOfYear"
 keyed = dict(key=path,relativeTo=path)
 external = {"type":"string","pattern":r"^[\w.:-]+:\w+$"}
 def inputs(fields, item=False, condition=False):
@@ -76,8 +77,9 @@ scale = dict(zeroEffectAt=number(default=0,description="Input at zero strength. 
 for name, item in [("scaling",False),("itemScaling",True)]:
     D[name] = dict(oneOf=inputs(scale,item))
 
+bounds = dict(min=number(),max=number(),negate=boolean)
 D["condition"] = dict(oneOf=[
-    *[dict(rule,anyOf=either("min","max")) for rule in inputs(dict(min=number(),max=number(),negate=boolean),condition=True)],
+    *[dict(rule,anyOf=either("min","max")) for rule in inputs(bounds,condition=True)],
     obj(dict(source=const("underwater"),value=boolean,liquids=dict(oneOf=[text,arr(text)]),negate=boolean),"source value"),
     obj(dict(source=const("movement"),key=enum("sneaking sprinting walking moving swimming climbing flying gliding falling onGround mounted sitting"),
              value=boolean,negate=boolean),"source key value"),
@@ -89,6 +91,11 @@ for k in ["oneOf","containsAny","containsAll"]:
     comparison[k] = dict(oneOf=[arr({"type":t}) for t in (["number","string"] if k=="oneOf" else ["number","string","boolean"])])
 D["condition"]["oneOf"].append(obj(dict(source=enum(sources),key=path,negate=boolean,**comparison),
                                       "source key",oneOf=either(*comparison)))
+D["entityCondition"] = dict(oneOf=[
+    obj(dict(source=enum(watched+" generation"),**bounds),"source",anyOf=either("min","max")),
+    obj(dict(source=const("watchedAttribute"),**keyed,**bounds),"source key",anyOf=either("min","max")),
+    obj(dict(source=const("watchedAttribute"),key=path,negate=boolean,**comparison),"source key",oneOf=either(*comparison)),
+    obj({"any":arr(ref("entityCondition"))},"any"),obj({"all":arr(ref("entityCondition"))},"all")])
 period = dict(value=pos,unit=enum("milliseconds seconds minutes hours gameHours gameDays gameMonths gameYears"))
 D["period"] = obj(period,"value unit")
 D["duration"] = dict(oneOf=[
@@ -103,7 +110,8 @@ patterns=arr(codePattern,0)
 spawnGroups=arr(enum("hostile neutral passive unknown"))
 entityFilters=dict(spawnGroups=spawnGroups,excludedSpawnGroups=spawnGroups,
     codes=patterns,excludedCodes=patterns,tags=tags,excludedTags=tags,
-    minGeneration=integer(0),maxGeneration=integer(0))
+    minGeneration=integer(0),maxGeneration=integer(0),
+    conditions=arr(ref("entityCondition"),description="Check watched values on the highlighted entity or the other event participant. All entries must match."))
 consumeHost = dict(boolean,default=False,description="Spend one item from the originating wearer stack after a successful roll. Omit charges.")
 D["trigger"] = dict(oneOf=[
     obj(dict(type=enum("onApply whileEnabled")),"type"),
@@ -132,13 +140,15 @@ stats = """walkspeed jumpHeightMul gliderSpeedMax gliderLiftMax hungerrate maxhe
 fallDamageThreshold fallDamageFactor meleeWeaponsDamage rangedWeaponsDamage mechanicalsDamage rangedWeaponsAcc
 rangedWeaponsSpeed bowDrawingStrength armorDurabilityLoss armorWalkSpeedAffectedness miningSpeedMul oreDropRate
 forageDropRate wildCropDropRate animalSeekingRange animalHarvestingTime animalLootDropRate vesselContentsDropRate
-wholeVesselLootChance rustyGearDropRate temporalGearTLRepairCost"""
-op("modifyStat",dict(stat=dict(anyOf=[enum(stats),text],description="Vanilla suggestions or a custom stat key."),
+wholeVesselLootChance rustyGearDropRate temporalGearTLRepairCost arrowBreakageReduction"""
+op("modifyStat",dict(stat=dict(anyOf=[enum(stats),text],description="Vanilla and Aura suggestions or a custom stat key."),
                      operation=enum("add",default="add"),scaling=ref("scaling"),**values(number())),"stat",**onlyValue)
-itemStats = "attackPower attackRange miningSpeed toolTier knockbackStrength maxDurability durabilityLoss walkSpeed warmth rangedWeaponsSpeed rangedWeaponsAcc healingeffectivness hungerrate"
+itemStats = "attackPower attackRange miningSpeed toolTier knockbackStrength maxDurability durabilityLoss walkSpeed warmth rangedWeaponsSpeed rangedWeaponsAcc healingeffectivness hungerrate arrowBreakageReduction"
 op("modifyItemStat",dict(stat=enum(itemStats),operation=enum("add multiply",default="add"),value=number(),
     scaling=ref("itemScaling")),"stat value",allOf=[
     when(has("stat","durabilityLoss"),dict(properties=dict(operation=const("multiply"),value=number(0)),required=["operation"])),
+    when({**has("stat","arrowBreakageReduction"),**require("stat","operation")},
+         dict(properties=dict(operation=const("add")),required=["operation"])),
     when(has("stat","maxDurability"),dict(properties=dict(scaling={"not":has("source","durability")})))])
 op("modifyStackLimit",dict(scope=enum("sameEffect sameType",default="sameEffect"),effect=code,tag=tag,**values(integer())),
    **onlyValue,**when(has("scope","sameType"),{**require("tag"),**forbid("effect")},{**require("effect"),**forbid("tag")}))
@@ -226,6 +236,11 @@ D["animationCue"] = obj(dict(frame=integer(0),sound=dict(oneOf=[sound,arr(sound)
     pitch=span(number(.1,4)),position=enum("head body center feet"),rangeMultiplier=number(.01,10)),"sound")
 animation = dict(type=const("aura:animation"),animation=anchor,speed=number(.1,4,default=1),
     skipWhileBusy=boolean,sounds=arr(ref("animationCue"),maxItems=8),**audience)
+D["voiceNote"] = obj(dict(start=number(0,60),duration=number(.01,10,default=.2),pitch=span(number(.1,4)),
+    volume=span(unit),vibrato=obj(dict(frequency=number(.1,30,default=5),amplitude=unit))),"duration")
+voice = dict(type=const("aura:voice"),volume=number(0,1,default=1),pitch=number(.1,4,default=1),
+    speed=number(.1,4,default=1),pitchVariation=unit,**audience)
+responses = enum("Meet Idle Hurt Hurt2 Smallhurt Death Purchase Complain Goodbye IdleShort Laugh Thrust Shrug",default="Laugh")
 common = dict(type=const("aura:particles"),color=color,
     model=enum("quad cube",default="quad"),quantity=span(integer(1,128)),size=span(number(.01,8)),
     lifetime=span(number(.01,10)),velocity=axes(span(number(-20,20))),offset=axes(span(number(-8,8))),
@@ -255,6 +270,9 @@ for active in [False, True]:
     layer("Sound",dict(type=const("aura:sound"),sound=dict(oneOf=[sound,arr(sound)]),volume=span(unit),
           pitch=span(number(.1,4)),position=enum("center feet head"),**audience,
           **(timing if active else dict(delay=number(0,60)))),"sound")
+    voiceFields = dict(voice,**(timing if active else dict(delay=number(0,60))))
+    layer("VoiceResponse",dict(voiceFields,response=responses),"response interval" if active else "response")
+    layer("VoiceSequence",dict(voiceFields,notes=arr(ref("voiceNote"),maxItems=32)),"notes interval" if active else "notes")
     if active:
         layer("PeriodicAnimation",dict(animation,mode=const("periodic"),chance=unit,**timing),"animation interval")
         layer("ContinuousAnimation",dict(animation,mode=const("continuous")),"animation")
@@ -357,7 +375,8 @@ D["effectBody"] = obj(fields,"code",dependencies={"iconUV":["icon"],"activation"
          duration={"not":has("type","instant")},trigger=has("type","whileEnabled")),**forbid("reactions")),
          dict(anyOf=[require("reactions"),visualOnly,dict(required=["operations"],properties=dict(operations=dict(minItems=1)))])),
     when(itemHost,dict(properties=dict(presentation=dict(properties=dict(
-         whileActive=dict(items={"not":dict(anyOf=[ref("activeHighlightEntities"),ref("entityPresentation")])})))))),
+         whileActive=dict(items={"not":dict(anyOf=[ref("activeHighlightEntities"),ref("entityPresentation"),
+             ref("activeVoiceResponse"),ref("activeVoiceSequence")])})))))),
     when(instant,dict(required=["operations"],properties=dict(operations=dict(maxItems=1),trigger=has("type","onApply"),
             stacking=obj(dict(sameEffect=const(0))),presentation=forbid("whileActive")),**forbid("overflow","wearerEffects","reactions")),
          dict(properties=dict(trigger={"not":has("type","onApply")}))),

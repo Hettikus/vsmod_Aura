@@ -25,10 +25,12 @@ internal static class HudTests
             hover.Contains("25%") && hover.Contains("Stacks 2/3") && hover.Contains("00:01:00") &&
             hover.Contains("test:sword") && !tooltip.Preview.Contains("particles"),"hover shows conditional attack, counters and source");
         tooltip.Preview=ItemTooltips.Preview(JObject.Parse("""
-            {trigger:{type:'onHitReceived',spawnGroups:['hostile'],excludedTags:['animal'],codes:['game:*']}}
+            {trigger:{type:'onHitReceived',spawnGroups:['hostile'],excludedTags:['animal'],codes:['game:*'],
+                conditions:[{any:[{source:'healthPercent',max:50},{source:'watchedAttribute',key:'mark',equals:true}]}]}}
             """));
         hover=format.Hover(tooltip,0);
-        check(hover.Contains("Attacker spawn groups hostile") && hover.Contains("Excluded attacker tags animal") &&
+        check(hover.Contains("Attacker must satisfy") && hover.Contains("50%") && hover.Contains("mark") &&
+            hover.Contains("Attacker spawn groups hostile") && hover.Contains("Excluded attacker tags animal") &&
             hover.Contains("Attacker codes game:*"),"filtered deflection hover names the incoming restrictions");
         tooltip.Preview=ItemTooltips.Preview(JObject.Parse("""
             {operations:[{type:'aura:modifyStat',stat:'walkspeed',valueByTier:{'1':0.1,'2':0.25},scaling:{source:'altitude'}},

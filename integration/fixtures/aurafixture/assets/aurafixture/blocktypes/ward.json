@@ -6,6 +6,7 @@
     "properties": {
       "area": { "shape": "cuboid", "radius": [6, 4, 6] },
       "targets": ["creatures"],
+      "conditions": [{ "source": "watchedAttribute", "key": "atlasMarked", "equals": true }],
       "spawnGroups": ["hostile"],
       "excludedTags": ["animal"],
       "codes": ["game:drifter-*", "game:wolf-*", "game:chicken-*"],

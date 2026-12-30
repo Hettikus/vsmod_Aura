@@ -168,3 +168,12 @@ dialog::backdrop {background:#070611ba;backdrop-filter:blur(4px)}
 .field-label {min-height:20px}
 .required>.field-label>label::after {content:"*";color:var(--gold)}
 .fixed {display:flex;align-items:center;background:var(--field);color:var(--muted);padding:9px 12px;border-radius:7px;min-height:41px;overflow-wrap:anywhere}
+
+.voice-editor {min-width:0;margin-block:12px}
+.voice-editor svg {display:block;width:100%;height:auto;background:var(--field);border-radius:8px;touch-action:none;user-select:none}
+.voice-editor text {font:11px system-ui;stroke:none}
+.voice-editor text:not([fill]) {fill:var(--muted)}
+.voice-editor .gridline {stroke:var(--line);stroke-width:1}
+.voice-editor circle {cursor:grab}
+.voice-editor circle:hover {stroke:#fff;stroke-width:2}
+.voice-editor .help {margin-top:7px}

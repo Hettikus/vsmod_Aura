@@ -44,7 +44,7 @@ def render():
     for marker, file in [("CSS", "styles.css"), ("SCENE", "scene.js"), ("HELP", "help.js"), ("EDITOR", "editor.js"),
                          ("LICENSES", "vendor/licenses.txt"), ("AJV", "vendor/ajv.min.js")]:
         html = html.replace(f"/*{marker}*/", read(HERE / file))
-    return html.replace("/*DATA*/", data)
+    return html.replace("/*DATA*/", data).replace("/*VOICE*/", read(HERE / "voice.js"))
 
 
 if __name__ == "__main__":

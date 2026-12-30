@@ -18,6 +18,18 @@ py -3 integration/run.py 'D:\VS\1.22.8' 'D:\VS\Stratum\server' 'D:\VS\1.23.0-pre
 
 A single installation is also sufficient. Each directory must contain the game binaries, libraries, Mods and assets. For Stratum, select the prepared server containing the patched libraries. Keep mod and game assets separate. Vintage Story may use an unrelated assets directory two levels above the installation. Use a clean test installation with no extra mods.
 
+### Stratum metrics pipe on Linux
+
+Run Stratum tests where the test process can create local Unix stream sockets. In a restricted runner, allow those sockets for the test job or run that job in an approved environment with socket access. The [Stratum startup code](https://github.com/StratumServer/Stratum/blob/v1.22.8-stratum.1/sources/VintagestoryLib/Vintagestory.Server/ServerSystemStratum.cs#L102-L109) starts its dashboard pipe independently of `ServerStats.Enabled`. The [publisher](https://github.com/StratumServer/Stratum/blob/v1.22.8-stratum.1/sources/VintagestoryLib/Vintagestory.Server/StratumMetricsPublisher.cs#L86-L129) retries every 500 ms after a permission failure.
+
+The runner warns before boot if Linux denies socket creation. This probe checks the same permission without creating a socket file or opening a network port.
+
+```sh
+python3 -c 'import socket; socket.socket(socket.AF_UNIX, socket.SOCK_STREAM).close()'
+```
+
+If this fails with a permission error, changing `TMPDIR` or file permissions cannot fix it. The failure occurs before binding a path. If it succeeds and Stratum still reports errors, check that the user running the tests can write to the temporary directory used by .NET. Verify that `metrics pipe ready` appears and `metrics pipe accept failed` stays absent. Stratum logs the ready message before its background thread confirms the pipe is usable.
+
 ### Running the Windows pre.5 server on Linux x64
 
 The Windows 1.23.0-pre.5 package includes `e_sqlite3.dll`. The Linux process needs `libe_sqlite3.so`. For this test combination, keep the preview's managed assemblies, mods and assets together and supply the native libraries from the stock Linux 1.22.8 server for this invocation. Replace both installation paths below.
@@ -32,6 +44,58 @@ If `Microsoft.Data.Sqlite.SqliteConnection` fails during startup with a missing 
 ### What the runner does
 
 The runner stages the versioned archives from dist, compiles the same test sources separately for each game API, runs each target sequentially in a separate process and writes TRX results under `integration/obj/results` in argument order. Run the entire `Scenarios` class together. Its scenarios share two connections and carry a world across restarts. The separate `TemporalStability` class boots a survival world and can run independently. A failure during setup can cause subsequent failures, so inspect the first failure and the server log path Atlas prints. Atlas seeds a scratch Stratum configuration with update checks and statistics reporting disabled. It leaves existing worlds and configuration files alone.
+
+## Optional mod compatibility tests
+
+The [compatibility scenarios](../integration/compat/Compatibility.cs) run separately from the ordinary suite. Only the matching Aura ZIP in `dist` is required from this project. Supply the other mods as local ZIPs in a separate directory. Keep one version per requested mod. The runner reads each root `modinfo.json`, stages only the requested mods and checks that Atlas loaded the staged assemblies. It downloads no mods and adds nothing to the Aura package.
+
+| Profile | Extra mods | Checks |
+| --- | --- | --- |
+| `control` | None | Empty hotbar, full stack and collectible JSON replies and an empty effect list |
+| `arl` | [Attribute Rendering Library](https://mods.vintagestory.at/attributerenderinglibrary) | Control plus ARL variants on a modified stack, independent copies, attack power and removal |
+| `pml` | [Player Model Lib](https://mods.vintagestory.at/playermodellib), [JSON Patches Lib](https://mods.vintagestory.at/jsonpatcheslib), [Overhaul Lib](https://mods.vintagestory.at/overhaullib) | Control plus body faces, armor, worn clothing, backpack, overlapping sources and restoration |
+| `both` | All four | All three scenarios together |
+
+Start with the combined run. Use the other profiles to isolate failures. Example paths for 1.22.8 follow.
+
+```sh
+python3 -B integration/run.py --compat both --mods /srv/aura-mods/1.22.8 /srv/vs/stratum/server
+python3 -B integration/run.py --compat control /srv/vs/stratum/server
+python3 -B integration/run.py --compat arl --mods /srv/aura-mods/1.22.8 /srv/vs/stratum/server
+python3 -B integration/run.py --compat pml --mods /srv/aura-mods/1.22.8 /srv/vs/stratum/server
+```
+
+```powershell
+py -3 integration/run.py --compat both --mods 'D:\AuraMods\1.22.8' 'D:\VS\Stratum\server'
+```
+
+Use a separate mod directory for pre.5 and the [Linux native library setting](#running-the-windows-pre5-server-on-linux-x64) when needed. The runner saves each profile and game API combination in `integration/obj/results/compat-<profile>-<api hash>.trx`. Rerunning that combination replaces its report.
+
+The [report check](../integration/compatibility.py) requires all selected scenarios and assembly checks to pass. Unexpected server errors, fatal messages, an abandoned Atlas game thread and new ARL simulation failures in Aura or Player Model Lib fail the run. It reports the following known issues even on successful runs. Add `--strict` to fail on those findings too.
+
+- ARL 3.2.0 logs `Stack empty` while scanning `Aura.AuraSystem.HeldCommand` at startup. The test verifies both JSON replies against their actual source data.
+- The server can pass JSON braces to `TranslationService.TryFormat` when replying to `/aura held attributes` and `/aura held collectible`. This also occurs in the control run. Only formatting errors during these commands count as known findings.
+- The vanilla pre.5 stack randomizer references the missing `claytile-fired-plainaged-grey` item. This exception in the report check applies only to this exact item on pre.5.
+- Repeated Stratum metrics pipe permission warnings are counted together. See [Stratum metrics pipe on Linux](#stratum-metrics-pipe-on-linux) to correct the test environment.
+
+[ModelVisibility](../integration/compat/ModelVisibility.cs) invokes Aura’s client hooks on the installed PML wearable class in a disposable Atlas world. It uses a small shape and empty slots to avoid the texture atlas. The test removes its own Harmony patches and listener afterward. Check the rendered result with the [two-client procedure](Compatibility.md#live-arl-and-player-model-lib-checks).
+
+### RC.8 compatibility results
+
+The Linux checks on December 28 used the released `aura_1.0.0-rc.8.zip`, ARL 3.2.0, JSON Patches Lib 1.5.9 and Overhaul Lib 2.0.10. The results count functional scenarios. The log findings above remain visible.
+
+| Server | Profile | Player Model Lib | Result |
+| --- | --- | --- | --- |
+| Stock 1.22.8 | `both` | 1.26.4 | 3/3 |
+| Stratum 1.22.8-stratum.1 | `both` | 1.26.4 | 3/3 |
+| Stratum 1.22.8-stratum.1 | `arl` | None | 2/2 |
+| Stratum 1.22.8-stratum.1 | `control` | None | 1/1 |
+| Stock 1.23.0-pre.5 | `pml` | 1.26.5-pre.3 | 2/2 |
+| Stock 1.23.0-pre.5 | `both` | 1.26.5-pre.3 | 2/3. ARL failed to load |
+
+With [local socket access](#stratum-metrics-pipe-on-linux) enabled, the three combined checks and six separate Prosequor Classes scenarios passed on Stratum 1.22.8-stratum.1. Both runs created the metrics socket with zero permission warnings. Shutdown took about 13 and 18 seconds respectively. The earlier Prosequor Classes shutdown timeout has no confirmed cause.
+
+Use `pml` on pre.5 until ARL supplies a compatible build. The [pre.5 wearable interface](https://github.com/anegostudios/vsessentialsmod/blob/f6e1a5bc38fb1e47d8a6c4ff264d81939e910dc1/Entity/Behavior/BehaviorContainer.cs#L45-L54) adds an entity parameter to `GetAttachedShape`. The [container interface](https://github.com/anegostudios/vssurvivalmod/blob/5578d8619c3f73e36997086bff26ca1b722c5c6e/BlockEntity/BEContainerDisplay.cs#L19) takes `BlockEntity` in `OnContainedInteractStart`. ARL 3.2.0 uses the older signatures. A test can call its variant helper directly even when the game cannot load the mod, so the suite checks the mod loader and Atlas assembly verification as well.
 
 ## Coverage checklist
 
@@ -56,13 +120,45 @@ The [effect count scenario](../integration/Scenarios.cs) gives two players indep
 
 The [combat scenario](../integration/WorldCases.cs) loads the [Last chance example](../examples/specs/last-chance.json) directly. It deals ten more points of damage than the player's remaining HP and checks survival at 1 HP and removal of the spent effect.
 
-The [host operation scenario](../integration/Scenarios.cs) runs the [sample provider operations](../examples/HostOperations.cs) under the `auratestprovider` domain. It checks per-stack inputs, cloning and independent removal, then places a station and verifies that a timed rate multiplier returns to baseline. Use Aura RC.8 and AuraTestProvider 0.1.19 together for this scenario.
+[`C_ArrowBreakage`](../integration/WorldCases.cs) fires a vanilla simple bow using three flint arrows. It checks the actual projectile's `DropOnImpactChance` after launch. Survival starts at 75%, reaches 90% with the shooter and stack bonuses, then drops to 80% after the shooter bonus is removed. This catches lost stack data when taking one arrow from a stack and repeated application across server spawn and load events.
+
+The [host operation scenario](../integration/Scenarios.cs) runs the [sample provider operations](../examples/HostOperations.cs) under the `auratestprovider` domain. It checks per-stack inputs, cloning and independent removal, then places a station and verifies that a timed rate multiplier returns to baseline. Use Aura RC.9 and AuraTestProvider 0.1.20 together for this scenario.
 
 The [provider event scenario](../integration/Network.cs) delivers lethal damage from a hacked bronze locust to a rooster. It verifies the owner's UID, capped HP loss, one global hit, the same scoped hit and one death. It then checks a private entity layer, a different public layer and a timed custom layer on a placed block. These tests exercise Aura's API. They do not load Prosequor Classes or award XP.
 
 The [presentation tests](../tests/PresentationProviderTests.cs) exercise handler lifetime, value changes, faults and range using a simulated client context. Atlas can check server packets and storage. Confirm actual rendering and audio in a graphics client.
 
 ## Results
+
+### RC.9
+
+On December 30, 2026, the remote Linux x64 host ran the portable checks, the offline Designer test and five focused Atlas scenarios per server. All three staged copies of `aura_1.0.0-rc.9.zip` matched the [release checksum](Release.md#release-candidate). Each Atlas run used AuraTestProvider 0.1.20.
+
+| Server | Portable checks passed | Focused Atlas scenarios passed |
+|---|---:|---:|
+| Stock 1.22.8 | 2,199 | 5/5 |
+| Stratum 1.22.8-stratum.1 | 2,199 | 5/5 |
+| Stock 1.23.0-pre.5 | 2,207 | 5/5 |
+
+The scenarios covered the 11 automatic provider cases, arrow breakage on launch, private highlights and voice packets, area membership and filtered kill credit. The offline Designer passed with 102 examples, 149 invalid fixtures and 43 operations. Listening to the voices and inspecting the rendered highlights still require a game client.
+
+An earlier preview run timed out during player login, and an earlier Stratum run passed its assertions but exceeded the shutdown timeout. All three servers stopped cleanly in the sequential reruns. The logs still showed slow ticks, Stratum's existing movement transpiler warnings and the preview's unresolved `claytile-fired-plainaged-grey` asset.
+
+### Arrow breakage after RC.8
+
+On December 28, 2026, the same development ZIP (SHA-256 prefix `4747101c9c5c`) passed the portable checks and two focused Atlas scenarios on Linux x64. `A_BootAndProviderAutomatic` ran all 11 provider cases. `C_ArrowBreakage` verified the launch probabilities directly, without estimating the result from random hits.
+
+| Server | Portable checks passed | Focused Atlas scenarios passed |
+|---|---:|---:|
+| Stock 1.22.8 | 2,154 | 2/2 |
+| Stratum 1.22.8-stratum.1 | 2,154 | 2/2 |
+| Stock 1.23.0-pre.5 | 2,162 | 2/2 |
+
+All three runs reported slow ticks during startup or the test sequence. Stratum also logged the restricted metrics pipe and existing movement transpiler warnings. The preview logged the unresolved `claytile-fired-plainaged-grey` asset. The tooltip text passed its formatting test. Visual inspection in a game client remains open.
+
+### Watched entity filters after RC.8
+
+On December 28, 2026, the development build passed all 17 scenarios on Stratum 1.22.8-stratum.1 and stock 1.23.0-pre.5. Stock 1.22.8 initially passed 16 of 17. The private snapshot test attached the health condition to the silhouette layer and expected it on the vegetation layer. After selecting the vegetation layer explicitly, all four stock reruns passed, covering startup, private snapshots, areas and filtered kill credit. The mod binary was unchanged. These checks cover packet contents and server behavior. Actual outlines still require a graphical client.
 
 ### RC.8
 
@@ -174,6 +270,7 @@ The pre.5 server logged an unresolved `claytile-fired-plainaged-grey` item from 
 | --- | --- |
 | [A and B](../integration/Scenarios.cs) | Join two players, run the automatic group through player chat and test gear transfer and hand changes. |
 | [C host operations](../integration/Scenarios.cs) | Query custom values on two independent stacks and a placed workstation with a timed modifier. |
+| [C arrow breakage](../integration/WorldCases.cs) | Fire a bow and compare ordinary arrows with crafted arrows, with and without a shooter bonus. |
 | [C provider events](../integration/Network.cs) | Check hacked locust damage and death attribution, scoped callbacks, presentation audience separation and expiry on a station. |
 | [C](../integration/Network.cs) | Compare the actual private and nearby packets, verify a cleared snapshot on removal and check vanilla map tracking from both players' perspectives. |
 | [D to G](../integration/WorldCases.cs) | Run area, room, filtered kill, damage, disconnect and death scenarios. Verify that time advances for the server while the offline player's timer pauses. |
@@ -182,7 +279,9 @@ The pre.5 server logged an unresolved `claytile-fired-plainaged-grey` item from 
 
 The [map visibility scenario](../integration/Network.cs) reads vanilla `remoteplayertracker` packets on two connections. It checks that `tag` leaves the marker visible, two `map` sources keep it hidden until the last removal, and the wearer keeps receiving position updates. It also checks that the server's `mapHideOtherPlayers` setting can prevent the marker from returning.
 
-The [ward fixture](../integration/fixtures/aurafixture/assets/aurafixture/blocktypes/ward.json) selects hostile creatures and excludes the `animal` tag. The server spawns a rooster, wolf and drifter. Only the drifter should receive the grant. Killing the rooster and wolf must leave three charges on the player's `onKill` effect and allow an immediate reward for killing the drifter. That kill should spend one charge and revoke the area grant.
+The [ward fixture](../integration/fixtures/aurafixture/assets/aurafixture/blocktypes/ward.json) selects hostile creatures and excludes the `animal` tag. The server spawns a marked rooster, wolf and drifter plus an unmarked drifter. Only the marked drifter should receive the grant. Clearing and restoring its watched `atlasMarked` flag must withdraw and restore the grant. Killing the rooster, wolf and unmarked drifter must leave three charges on the player's `onKill` effect. Killing the marked drifter should immediately spend one charge and revoke the grant.
+
+The [private snapshot scenario](../integration/Network.cs) checks that the hunter receives a vegetation layer with a health condition and the observer receives no highlights. Verify the actual outline in a graphical client using [wounded animals](../examples/specs/wounded-animals.json). Damage one of two nearby animals of the same type to half health, leave the other healthy, then heal the first above half. Only the injured animal should gain an outline, which should clear after the update reaches the client and the next scan runs.
 
 The storage block belongs to a small [content fixture](../integration/fixtures/aurafixture/modinfo.json). The uninstall scenario runs only inside an Atlas world. It uses the real uninstall command and keeps the library installed so the next boot can verify that the disabled state survived. Removing the ZIP and trying the saved world without Aura remains a separate release check.
 

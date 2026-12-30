@@ -1,4 +1,5 @@
 """Assemble the portable benchmark ZIP from existing Release and Profile builds."""
+import argparse
 import ast
 import json
 from pathlib import Path
@@ -11,9 +12,12 @@ BINARY_FILES = ("Aura.dll", "Aura.Benchmarks.dll", "Aura.Benchmarks.deps.json",
                 "Aura.Benchmarks.runtimeconfig.json")
 
 
-def package():
+def package(artifacts=None):
     version = json.loads((ROOT / "modinfo.json").read_text(encoding="utf-8"))["version"]
     dist = ROOT / "dist"
+    dist.mkdir(exist_ok=True)
+    suffix = "-dev" if artifacts else ""
+    artifacts = artifacts or dist
     paths = [Path(p) for p in ("modinfo.json", "LICENSE", "benchmarks/run.py",
                                "docs/Performance.md", "docs/WindowsTests.md", "docs/PerfOpt.md",
                                "docs/Reactions.md", "docs/benchmarks/aura-0.5.68.md",
@@ -23,14 +27,15 @@ def package():
     for mode in ("Release", "Profile"):
         paths.extend(BIN / mode / "net10.0" / file for file in BINARY_FILES)
     with tempfile.TemporaryDirectory(dir=dist) as temp:
-        path = Path(temp) / f"aura-benchmarks-{version}.zip"
+        path = Path(temp) / f"aura-benchmarks-{version}{suffix}.zip"
         with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.write(ROOT / "benchmarks/README.md", "README.md")
             for entry in paths:
                 archive.write(ROOT / entry, entry.as_posix())
         with (zipfile.ZipFile(path) as archive,
-              zipfile.ZipFile(dist / f"aura_{version}.zip") as mod,
-              zipfile.ZipFile(dist / f"aura-tests-{version}.zip") as tests):
-            if archive.testzip() or len(set(archive.namelist())) != len(paths):
+              zipfile.ZipFile(artifacts / f"aura_{version}.zip") as mod,
+              zipfile.ZipFile(artifacts / f"aura-tests-{version}.zip") as tests):
+            if archive.testzip() or len(set(archive.namelist())) != len(paths)+1:
                 raise ValueError("Invalid benchmark archive")
             ast.parse(archive.read("benchmarks/run.py"))
             if archive.read("modinfo.json") != mod.read("modinfo.json"):
@@ -53,4 +58,6 @@ def package():
 
 
 if __name__ == "__main__":
-    package()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--artifacts", type=Path, help="Verify against an isolated mod and test ZIP pair and label the output -dev")
+    package(parser.parse_args().artifacts)

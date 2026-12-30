@@ -28,11 +28,27 @@ Keep a spear's coating, charges and deadline on its persistent `ItemStack.Attrib
 
 Providers handle outgoing weapon identification and on-hit application. A provider that waits for `DidAttack` can miss the weapon if it breaks during that hit. Aura handles [incoming deflection](EffectTypes.md#hit-deflection) separately.
 
+## Attribute Rendering Library
+
+ARL stores per-stack variants in the `types` subtree. On 1.22.8 the [Atlas compatibility tests](Atlas.md#optional-mod-compatibility-tests) set a wood variant, add attack power to that stack, clone it and change the copy's wood. Removing the copy's modifier leaves both variants intact. `collectibleAttribute` reads the [shared definition](../src/Scaling/NumericInput.cs). Use the provider's API for a resolved variant value.
+
+With ARL 3.2.0, startup can log `Stack empty` while scanning [HeldCommand](../src/Administration/Commands.cs). ARL's [attribute scanner](https://github.com/Craluminum-Mods/AttributeRenderingLibrary/blob/6f81b8182a4c1a2bf80a0faff120b7e527322a00/AttributeRenderingLibrary/HarmonyPatches/AttributeRedirectionPatch.cs#L28-L106) examines the command because it reads the collectible's attributes. The command dumps a complete JSON token. It needs none of ARL's per-key substitutions. Both inspection commands returned the expected JSON in the 1.22.8 runs. Treat other scanner warnings separately.
+
+ARL 3.2.0 cannot load on 1.23.0-pre.5. See the [version results](Atlas.md#rc8-compatibility-results) for the affected interfaces.
+
 ## Player visibility and Player Model Lib
 
-[Player model visibility](EffectTypes.md#player-visibility) is observer-side. The optional `map` part uses the vanilla server tracker independently of the model. Vanilla builds the skin and then attaches equipment. The client hides body faces before gear is attached, skips hidden slots during assembly, and applies named subtree filters to the final shape. A separate client patch group handles [Player Model Lib wearable assembly](https://github.com/Drathonix/vsmod_PlayerModelLib/blob/087d89e6bde6bb1999165f9c5dce3f5718140fdb/source/VanillaReplacementClass/WearablesTesselator.cs). PML is optional. Headless checks exercise a matching wearable fixture. Live testing with the mod is pending.
+[Player model visibility](EffectTypes.md#player-visibility) is observer-side. The optional `map` part uses the vanilla server tracker independently of the model. Vanilla builds the skin and then attaches equipment. The client hides body faces before gear is attached, skips hidden slots during assembly, and applies named subtree filters to the final shape. A separate client patch group handles [Player Model Lib wearable assembly](https://github.com/Drathonix/vsmod_PlayerModelLib/blob/087d89e6bde6bb1999165f9c5dce3f5718140fdb/source/VanillaReplacementClass/WearablesTesselator.cs). PML is optional. The default functional checks use a wearable fixture. The [optional Atlas suite](Atlas.md#optional-mod-compatibility-tests) also exercises the installed PML wearable methods. Live rendering still needs a client.
 
 Keep unknown slots visible. A model that combines clothing and skin in one texture cannot show those pixels independently of the skin. Mod authors can [register named subtrees](DEVELOPERS.md#registering-player-shape-parts) on the player shape. Independent renderers need separate integration.
+
+## Live ARL and Player Model Lib checks
+
+Use a disposable world, two clients, the same mod versions as the [Atlas run](Atlas.md#optional-mod-compatibility-tests) and [AuraTestProvider](AuraTestProvider.md) on the server. Record both client versions and keep their `client-main.log` files.
+
+1. With an ARL content mod, prepare two items of the same type with different visible material variants. Put an Aura modifier on only one. Compare `/aura held attributes`, tooltips and appearance before and after swapping hands, dropping and picking up the items. Removing the modifier should leave each item's original variant intact. `/aura held collectible` reads the shared definition. Per-stack variants live on the stack.
+2. Equip player A with armor, clothing, a visible backpack and a tool. Run `/auratest preset ghost-armor` as A. For 30 seconds B should see animated armor alone, without a name. A's own view should stay unchanged.
+3. Change helmets, switch hands and move out of tracking range and back. On expiry B should see A's current outfit. Check for missing faces, shared textures changing on other players, duplicate meshes and thread errors. Repeat with a custom PML model and compare with the vanilla model.
 
 ## Additional live checks
 

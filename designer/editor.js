@@ -448,7 +448,8 @@ function control(s,owner,key,parent){
     if(choices.some(c=>ref(c).type==='object'))return control(active,owner,key,parent)
     const titles=choices.map((v,i)=>{
       const t=ref(v)
-      const label=t.const|| (t.enum?'Built-in':t.type==='array'?(t.maxItems===2?'Range':human(t.items.type)+' list'):human(t.type))
+      const label=t.const|| (t.enum?'Built-in':t.type==='array'?(t.maxItems===2?
+        (parent===defs.voiceNote?'Start → end':'Range'):human(t.items.type)+' list'):human(t.type))
       return [i,label]
     })
     return div('row',control(active,owner,key,parent),select(titles,choices.indexOf(active),index=>set(defaultFor(choices[index],key),true),'compact'))
@@ -471,10 +472,13 @@ function control(s,owner,key,parent){
   if(s.type==='boolean')return select([['true','True'],['false','False']],String(value),v=>set(v==='true',true))
   if(s.type==='number'||s.type==='integer')return numberInput(s,value,set)
   if(s.type==='array'){
-    if(ref(s.items)?.type==='object'||s.items?.$ref?.endsWith('/condition')){
+    const item=ref(s.items)
+    const conditions=item===defs.condition||item===defs.entityCondition
+    if(item?.type==='object'||conditions){
       const list=div('stack')
       value.forEach((v,i)=>{
-        const child=s.items.$ref?.endsWith('/condition')?conditionCard(value,i):div('card',arrayTools(value,i),objectFields(ref(s.items),v))
+        const after=item===defs.entityCondition&&key==='conditions'?()=>delete owner[key]:null
+        const child=conditions?conditionCard(value,i,after,item):div('card',arrayTools(value,i),objectFields(item,v))
         list.append(child)
       })
       list.append(button('Add entry',()=>{value.push(defaultFor(s.items));commit()},'small','plus'))
@@ -530,7 +534,8 @@ function objectFields(s,obj,skip=[]){
     }
     const remove=required.has(key)?null:tool('x','Remove '+human(key),()=>{delete obj[key];commit()})
     const current=required.get(key)||rule
-    const item=field(human(key),control(current,obj,key,s),remove,obj===effect?settingNotes[key]:'')
+    const hint=key==='conditions'&&obj!==effect?rule.description:obj===effect?settingNotes[key]:''
+    const item=field(human(key),control(current,obj,key,s),remove,hint)
     if(required.has(key)){
       item.classList.add('required')
       item.querySelector('label').title='Required'
@@ -674,7 +679,9 @@ function operations(owner,isReaction=false){
     }
     const grid=objectFields(s,op,['type','effect'])
     if(grid.children.length){
-      if(op.type==='aura:modifyStat'&&own(catalog.statHints,op.stat)){
+      if(op.stat==='arrowBreakageReduction'&&['aura:modifyStat','aura:modifyItemStat'].includes(op.type)){
+        grid.append(div('help full','Use add. A value of 0.05 reduces arrow breakage by 5 percentage points. Shooter and arrow bonuses add together at launch.'))
+      }else if(op.type==='aura:modifyStat'&&own(catalog.statHints,op.stat)){
         grid.append(div('help full',catalog.statHints[op.stat]))
       }
       card.append(grid)
@@ -785,21 +792,27 @@ function sourceControl(s,value,change){
     change(next)
   }),null,sourceNotes[value.source]),objectFields(branch,value,['source']))
 }
-const conditionOptions=variants(defs.condition,'source').map(({v,entry})=>{
-  const compare=own(entry.properties,'equals')
-  return {title:human(v)+(compare?' · Compare':''),entry,make:()=>{
-    return newObject(entry,compare?{source:v,equals:true}:{source:v})
-  }}
-})
-for(const key of ['any','all']){
-  conditionOptions.push({title:key==='any'?'Any of':'All of',entry:defs.condition.oneOf.find(s=>s.properties[key]),
-    make:()=>({[key]:[{source:'movement',key:'sneaking',value:true}]})})
+function makeConditionOptions(schema,initial){
+  const options=variants(schema,'source').map(({v,entry})=>{
+    const compare=own(entry.properties,'equals')
+    return {title:human(v)+(compare?' · Compare':''),entry,make:()=>{
+      return newObject(entry,compare?{source:v,equals:true}:{source:v})
+    }}
+  })
+  for(const key of ['any','all']){
+    options.push({title:key==='any'?'Any of':'All of',entry:schema.oneOf.find(s=>s.properties[key]),
+      make:()=>({[key]:[clone(initial)]})})
+  }
+  return options
 }
-function conditionCard(list,i,after){
+const conditionOptions=makeConditionOptions(defs.condition,{source:'movement',key:'sneaking',value:true})
+const entityConditionOptions=makeConditionOptions(defs.entityCondition,{source:'healthPercent',max:50})
+function conditionCard(list,i,after,schema=defs.condition){
   const obj=list[i]
-  const shape=unionBranch(defs.condition.oneOf,obj)
-  const idx=conditionOptions.findIndex(o=>o.entry===shape&&(!obj.source||o.make().source===obj.source))
-  const sel=select(conditionOptions.map((o,i)=>[i,o.title]),idx,n=>{list[i]=conditionOptions[n].make();commit()})
+  const options=schema===defs.entityCondition?entityConditionOptions:conditionOptions
+  const shape=unionBranch(schema.oneOf,obj)
+  const idx=options.findIndex(o=>o.entry===shape&&(!obj.source||o.make().source===obj.source))
+  const sel=select(options.map((o,i)=>[i,o.title]),idx,n=>{list[i]=options[n].make();commit()})
   sel.setAttribute('aria-label','Condition')
   const hint=div('help',conditionHelp(obj))
   hint.id='hint'+(++serial)
@@ -920,6 +933,11 @@ function layerOptions(group){
         const obj={type:t}
         const props=entry.properties
         if(props.mode?.const)obj.mode=props.mode.const
+        if(t==='aura:voice'){
+          if(props.notes)obj.notes=[{duration:.15,pitch:[.8,1.2],volume:[.3,.8]},
+            {duration:.65,pitch:[1.2,.65],volume:[.8,.1]}]
+          if(props.interval)obj.interval=10
+        }
         if(t.endsWith('Appearance'))obj.glow=120
         if(t==='aura:particles'){
           obj.color=props.shape.const==='twinStreams'?'#35DDAC32':'#FFCA79'
@@ -959,10 +977,13 @@ function visualsPanel(){
       const option=matching.find(o=>o.entry===best)
       const title=option?.title||human(layer.type)
       const hint=option&&layerHelp(option.id,layer.type,key,layer)
-      part.append(div('card',div('op-head',el('h3','',title),arrayTools(list,i,()=>{
+      const chart=layer.type==='aura:voice'&&layer.notes?voiceTimeline(layer):null
+      const card=div('card',div('op-head',el('h3','',title),arrayTools(list,i,()=>{
         delete effect.presentation[key]
         if(!Object.keys(effect.presentation).length)delete effect.presentation
-      })),hint?div('help',hint):null,objectFields(best,layer)))
+      })),hint?div('help',hint):null,chart,objectFields(best,layer))
+      if(chart)card.addEventListener('input',()=>chart.redraw())
+      part.append(card)
     })
     return part
   })

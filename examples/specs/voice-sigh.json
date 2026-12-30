@@ -1,0 +1,16 @@
+{
+  "code": "example:relief",
+  "operations": [{ "type": "aura:modifyHealth", "value": 1 }],
+  "presentation": {
+    "onCast": [{
+      "type": "aura:voice",
+      "volume": 0.8,
+      "delay": 0.2,
+      "notes": [
+        { "duration": 0.15, "pitch": [0.8, 1.2], "volume": [0.3, 0.8] },
+        { "duration": 0.65, "pitch": [1.2, 0.65], "volume": [0.8, 0.1],
+          "vibrato": { "frequency": 5, "amplitude": 0.03 } }
+      ]
+    }]
+  }
+}

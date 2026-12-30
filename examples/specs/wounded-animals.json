@@ -1,0 +1,19 @@
+{
+  "code": "example:wounded-animals",
+  "tags": ["buff"],
+  "duration": { "type": "permanent" },
+  "presentation": {
+    "whileActive": [
+      {
+        "type": "aura:highlightEntities",
+        "tags": ["animal"],
+        "color": "#FF4040",
+        "maxRange": 50,
+        "occlusion": "vegetation",
+        "conditions": [
+          { "source": "healthPercent", "max": 50 }
+        ]
+      }
+    ]
+  }
+}

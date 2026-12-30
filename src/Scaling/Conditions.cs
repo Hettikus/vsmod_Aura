@@ -66,11 +66,12 @@ internal sealed class Condition
         return false;
     }
 
-    internal static Condition[] Read(JToken? token, IAuraOperation[] ops)
+    internal static Condition[] Read(JToken? token, IAuraOperation[] ops, bool watchedOnly = false)
     {
         if (token == null) return [];
         if (token is not JArray rows) throw AuraValidationException.At(token, "A conditions array");
-        return rows.Select(row => Parse(row, ops, 0)).ToArray();
+        if (watchedOnly && rows.Count == 0) throw AuraValidationException.At(token, "At least one entity filter condition");
+        return rows.Select(row => Parse(row, ops, 0, watchedOnly)).ToArray();
     }
 
     private static double Bound(JToken? value, double fallback) => value == null ? fallback :
@@ -86,27 +87,31 @@ internal sealed class Condition
         return list.Select(t => (string)t!).Distinct().ToArray();
     }
 
-    private static Condition Parse(JToken row, IAuraOperation[] ops, int depth)
+    private static Condition Parse(JToken row, IAuraOperation[] ops, int depth, bool watchedOnly)
     {
-        try { return ParseCore(row, ops, depth); }
+        try { return ParseCore(row, ops, depth, watchedOnly); }
         catch (Exception ex) when (AuraValidationException.IsInput(ex) && ex is not AuraValidationException)
         { throw AuraValidationException.At(row, ex.Message, ex); }
     }
 
-    private static Condition ParseCore(JToken row, IAuraOperation[] ops, int depth)
+    private static Condition ParseCore(JToken row, IAuraOperation[] ops, int depth, bool watchedOnly)
     {
         if (row is not JObject obj || depth > 16) throw new ArgumentException("Invalid or overly nested condition");
         if (obj["any"] != null || obj["all"] != null)
         {
             if (obj.Count != 1 || (obj["any"] ?? obj["all"]) is not JArray { Count: > 0 } items)
                 throw new ArgumentException("Use one nonempty any or all array");
-            var parts = items.Select(t => Parse(t, ops, depth + 1)).ToArray();
+            var parts = items.Select(t => Parse(t, ops, depth + 1, watchedOnly)).ToArray();
             return new() { children = parts, any = obj["any"] != null, FromStack = parts.Any(c => c.FromStack),
                 MovementMask = MovementConditions.Mask(parts),
                 Polled = parts.Any(c => c.Polled), WatchKeys = parts.SelectMany(c => c.WatchKeys).Distinct().ToArray() };
         }
         if (obj["source"]?.Type != JTokenType.String) throw AuraValidationException.ForField(obj, "source", "Expected a condition source");
         string source = (string)obj["source"]!;
+        // Entity filters also run on remote creatures in the viewing client.
+        if (watchedOnly && source is not ("watchedAttribute" or "healthPercent" or "saturationPercent" or
+            "bodyTemperature" or "temporalStability" or "generation"))
+            throw AuraValidationException.ForField(obj, "source", "A watched attribute or watched entity shortcut");
         if (obj["negate"] is { Type: not JTokenType.Boolean }) throw AuraValidationException.ForField(obj, "negate", "Expected boolean negate");
         bool negate = (bool?)obj["negate"] ?? false;
         if (source == "movement")
@@ -145,7 +150,7 @@ internal sealed class Condition
             WatchKeys = input.WatchKeys, min = Bound(obj["min"], double.NegativeInfinity),
             max = Bound(obj["max"], double.PositiveInfinity) };
         if (c.min > c.max) throw AuraValidationException.ForField(obj, "max", "A maximum greater than or equal to min");
-        if ((ops.Length == 0 || ops[0] is IAuraItemOperation) && (!c.FromStack || (input.Source == "durability" &&
+        if (!watchedOnly && (ops.Length == 0 || ops[0] is IAuraItemOperation) && (!c.FromStack || (input.Source == "durability" &&
             ops.OfType<ModifyItemStat>().Any(op => op.Stat == "maxDurability"))))
             throw new ArgumentException("Item conditions require item inputs and cannot depend on their own max durability");
         return c;

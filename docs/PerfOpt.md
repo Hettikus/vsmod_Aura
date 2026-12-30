@@ -17,6 +17,43 @@ Track optimization priorities, workload definitions and findings here. See [Perf
 | 9 | [Mass area-effect removal](#mass-area-effect-removal) | ✅ [Batch removal measured in 0.5.74](#batch-removal-results) |
 | 10 | [Stack selection and resistance caching](#stack-selection-and-resistance-caching) | ✅ [Measured in 0.5.72](#single-effect-results) |
 | 11 | [Event reactions](#event-reactions) | ✅ [Measured in 0.5.79 on both versions](#reaction-results) |
+| 12 | [Watched entity filters](#watched-entity-filters) | Prepared for measurement after RC.8 |
+
+## Watched entity filters
+
+Use the [Windows setup](WindowsTests.md#performance-benchmarks) and run `py -3 .\benchmarks\run.py highlights filters`. Both versions use the same release DLL. These cases measure the implementation after RC.8. The development kit retains the RC.8 version string. Identify builds by the two hashes in the report.
+
+### Animal highlights
+
+The [63 highlight cases](../benchmarks/HighlightBenchmarks.cs) use one viewer and 20, 200 or 1,000 candidate animals, plus a separate ray test. Candidates share a type code, a passive spawn group and wild generation. Half have 40 HP and half have 80 HP out of 100. They are already inside the view and range. The 1,000-animal scene deliberately stresses filters that reject every candidate before the target limit fills.
+
+| Rows under `highlights/` | What one timed batch includes |
+| --- | --- |
+| `distance-sort` | Measure squared distances and sort a deterministically shuffled list nearest first. Once per nearby scan for all layers. |
+| `scan-plain`, `scan-all` | Select up to 24 animals with identical group, code and generation checks. Only the second also tests health. |
+| `scan-wounded-24`, `scan-wounded-64` | Only animals at or below 50% health match. Filling the two caps takes up to 48 or 128 candidates. |
+| `scan-flipped-24` | Swap healthy and wounded animals before every scan. Check that the selected half changes. Health writes and dirty notifications occur outside the timer. |
+| `scan-triage` | Apply three layers in order at ≤10%, ≤50% and ≥51%. Each creature takes the first matching layer. Stop after 24 selections. |
+| `scan-group-miss`, `scan-none`, `scan-three-misses` | Reject every animal by spawn group, by one health rule or by three health rules. Even a low target cap permits scanning the entire list when nothing matches. |
+| `scan-nested-array-miss` | Try a missing boolean mark, then a two-value `containsAll` on a nested string array, followed by a failing health check. Look for allocations from array comparisons. |
+| `frame-*` | Repeat selection with cached positive and negative results between nearby scans. Compare with the corresponding `scan-*` row, which clears the cache first. |
+| `sight-clear`, `sight-foliage`, `sight-wall` | Four uncached creature checks at 10, 50 or 128 blocks, the current budget for one frame. Clear air and ignored grass and leaves need one ray each. A wall two blocks before the animal forces all three samples, up to 12 rays per frame. |
+
+The report models 60 frames with four sorts and fresh selections plus 56 cached selections. It sums mean times and allocations. P95 columns remain individual measurements. Ray tests have a separate budget and use Vintage Story's intersection code with synthetic block lookups. The selection driver uses Aura's actual layer gain, compiled filters and match cache. It omits the live world partition query, frustum culling, model drawing, post-processing and GPU costs. These figures cannot predict FPS.
+
+### Server filters
+
+The [24 server cases](../benchmarks/FilterBenchmarks.cs) separate the cost of checking eligibility from the cost of changing actual grants.
+
+| Rows under `filters/` | What to compare |
+| --- | --- |
+| `players-*`, `creatures-*` | One position sample for 200 stationary players every 250 ms, or one local scan for 200 creatures every second. Creature candidates are already partitioned. |
+| `static`, `steady` | A code filter and a watched health filter each keep the same 100 recipients eligible. Compare the cost of checking unchanged values. |
+| `change-10pct`, `change-all` | Flip 20 or 200 recipients across half health, half in each direction. Time the check, grant creation, removal and walking speed updates. Health writes happen before timing. Each batch verifies membership and final speed. |
+| `miss-1`, `miss-10` | Every candidate is inside one or ten overlapping emitters and fails every health check. This isolates repeated checking with zero grants. |
+| `hit-plain`, `hit-match`, `hit-miss`, `hit-array` | One incoming hit with 1, 10 or 50 listeners. The attacker has exactly half health. Compare no filter, a passing health test, a failing health test and a passing array check. Each accepted listener increments a counter. The runner averages 64 hits per sample. |
+
+Use the per-batch P95 to look for spikes. For steady cost per second, multiply player sample means by four and creature means by one. The mass-change case models a single burst. It is unlikely to repeat every sample. `Units/s` counts candidates visited for selection, full scans for `scan-flipped-24`, individual sight checks for rays, candidate and emitter pairs for areas, and individual hits for combat.
 
 ## Event reactions
 

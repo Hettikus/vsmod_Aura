@@ -49,7 +49,7 @@ internal sealed class ModifyItemStat : IAuraItemOperation
     {
         Stat = (string?)settings["stat"] ?? "";
         if (!Wearable(Stat) && Stat is not ("attackPower" or "warmth" or "durabilityLoss" or "attackRange" or
-            "miningSpeed" or "toolTier" or "knockbackStrength" or "maxDurability"))
+            "miningSpeed" or "toolTier" or "knockbackStrength" or "maxDurability" or Effects.ArrowBreakageStat))
             throw AuraValidationException.ForField(settings, "stat", "A supported item stat");
         if (periodic || settings.Properties().Any(p => p.Name is not ("type" or "stat" or "operation" or "value" or "scaling")))
             throw new ArgumentException("Invalid continuous item modifier");
@@ -61,6 +61,8 @@ internal sealed class ModifyItemStat : IAuraItemOperation
         value = (double)settings["value"]!;
         if (Stat == "durabilityLoss" && (!multiply || value < 0))
             throw AuraValidationException.ForField(settings, multiply ? "value" : "operation", "durabilityLoss requires a nonnegative multiplier");
+        if (Stat == Effects.ArrowBreakageStat && multiply)
+            throw AuraValidationException.ForField(settings, "operation", "arrowBreakageReduction requires add");
         scale = Scaling.Read(settings["scaling"]);
         if (scale is { FromStack: false } || (Stat == "maxDurability" && scale?.Source == "durability"))
             throw AuraValidationException.ForField((JObject)settings["scaling"]!, "source", "An item source independent of the modified maximum durability");

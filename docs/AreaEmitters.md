@@ -61,13 +61,24 @@ Put [entity filters](Reactions.md#entity-filters) directly in the behavior's `pr
 }
 ```
 
-You can also use `excludedSpawnGroups`, `tags`, `codes`, `excludedCodes`, `minGeneration` and `maxGeneration`. The filters apply to players too. A typical player has group `unknown`. Use `hostTags` to describe the emitter itself. Changes to tags or generation take effect at the next membership check. For a stationary player that can require moving to another block or a room refresh. Creature eligibility is checked on the existing one-second scan.
+You can also use `excludedSpawnGroups`, `tags`, `codes`, `excludedCodes`, `minGeneration` and `maxGeneration`. The filters apply to players too. A typical player has group `unknown`. Use `hostTags` to describe the emitter itself. Changes to tags or generation take effect at the next membership check. With only these filters, a stationary player may need to change blocks or wait for a room refresh.
+
+Add [watched entity conditions](Reactions.md#watched-entity-conditions) beside `targets` to control membership for all grants. For example, a healing station could admit injured players and creatures with these fields.
+
+```json
+{
+  "targets": ["players", "creatures"],
+  "conditions": [{ "source": "healthPercent", "max": 50 }]
+}
+```
+
+Crossing above 50% withdraws the grants. Returning to 50% or below creates fresh grants. To keep the grant and its stacking slot while suspending its operations, put `conditions` inside the individual effect instead. Avoid membership rules based on a value the grant itself reversibly changes. For example, raising maximum HP can change `healthPercent` and make a grant repeatedly switch on and off.
 
 `effects` takes one or more complete entity effect specifications. Use `duration.type: "permanent"` with the default `whileEnabled` trigger. Grants use tier 1. Instant actions, interval triggers, timed effects, item modifiers, wear and inputs requiring a stack are unsupported. Optional `properties.hostTags` describes the source for `excludedHostTags`. An incompatible entry rejects the emitter and logs an error.
 
 ## Timing and lifetime
 
-- **Players** share Aura's position tracker. While any player emitter is loaded, Aura samples online players every 250 ms. On a block or dimension change it checks previous memberships and emitters indexed in the destination chunk column. A brief crossing between samples can be missed.
+- **Players** share Aura's position tracker. While any player emitter is loaded, Aura samples online players every 250 ms. On a block or dimension change it checks previous memberships and emitters indexed in the destination chunk column. For emitters with `properties.conditions`, players inside the geometry also get checked on each sample while stationary, including those currently failing the conditions. A brief crossing between samples can be missed.
 - **Creatures** use local cuboid queries once per second per eligible emitter. Only emitters targeting creatures run these queries. Large areas and overlapping creature emitters increase the work. The server checks previously affected creatures for departures even when they leave the query bounds.
 - **Grants** use separate sources per dimension, block position and effect index. Normal stacking, suppression, immunity and resistance apply. Aura grants once on entry. Removing a grant manually while standing inside does not trigger continuous reapplication. Leave and reenter to request it again.
 - **Cleanup** happens on exit, death, despawn, block removal or source chunk unload. Grants are transient and membership is rebuilt on reload or rejoin. A custom block entity must forward initialization, removal and unload callbacks to its base class.

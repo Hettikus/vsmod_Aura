@@ -87,14 +87,15 @@ internal sealed partial class Effects
         for (int i=0;i<layers.Length;i++)
         {
             var layer=layers[i];
-            if (layer.Visual is not AnimationLayer anim) continue;
+            if (layer.Visual is not (AnimationLayer or VoiceLayer)) continue;
+            if (layer.Visual is VoiceLayer && effect.Host is not Vintagestory.API.Common.EntityPlayer) continue;
             var state=effect.Presentation ??= new();
-            if (anim.Mode=="continuous")
+            if (layer.Visual is AnimationLayer { Mode:"continuous" } anim)
             {
                 state.Loops[i]=anim.Roll(Random.Shared)!;
                 continue;
             }
-            var plan=new CastVisuals(anim);
+            var plan=new CastVisuals(layer);
             long due=now;
             void Repeat(long time)
             {

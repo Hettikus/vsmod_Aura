@@ -84,8 +84,9 @@ internal sealed class PatchGroups
 
     private static readonly bool hasKnockback = typeof(Vintagestory.API.Common.CollectibleObject)
         .GetMethod("GetKnockbackStrength", [typeof(Vintagestory.API.Common.ItemStack)]) != null;
-    private static string ItemGroup(string stat) => stat switch
+    private static string? ItemGroup(string stat) => stat switch
     {
+        Effects.ArrowBreakageStat => null, // Server spawn event, independent of Harmony.
         "durabilityLoss" => "durability",
         "warmth" => "wearablestats",
         _ => ModifyItemStat.Wearable(stat) ? "wearablestats" : "itemstats"
@@ -126,7 +127,7 @@ internal sealed class PatchGroups
             return new(code,OperationState.PartiallyAvailable,failureReason);
         if (code == "aura:modifyItemStat" && feature == null)
         {
-            var reasons = new[] { "attackPower","knockbackStrength","walkSpeed","durabilityLoss" }
+            var reasons = new[] { "attackPower","knockbackStrength","walkSpeed","durabilityLoss",Effects.ArrowBreakageStat }
                 .Select(s => Blocker(code,s)).ToArray();
             if (reasons.All(r => r == null)) return null;
             return new(code, reasons.All(r => r != null) ? OperationState.Unavailable : OperationState.PartiallyAvailable,

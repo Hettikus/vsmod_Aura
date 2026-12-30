@@ -21,6 +21,39 @@ internal static class ItemTests
         EffectSpec Sample(string name) => EffectSpec.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "specs", name+".json")));
         EffectStorage Store(ItemStack item) => new(effects, item.Attributes, new("item","example:gear"), () => {}, _ => {}, null, item);
         bool Near(double a, double b) => Math.Abs(a - b) < 0.00001;
+        var arrows = new ItemStack(new ItemArrow { Code = new("game:arrow-flint") }, 3);
+        EntityProjectile Shoot(ItemStack ammo, float survival = .75f)
+        {
+            var shot = new EntityProjectile { FiredBy = host, ProjectileStack = ammo, DropOnImpactChance = survival };
+            effects.ApplyArrowBreakage(shot);
+            return shot;
+        }
+        check(Shoot(arrows).DropOnImpactChance == .75f, "plain arrow preserves launch chance");
+        Store(arrows).Add("fletching", Sample("reinforced-arrows"));
+        var split = new DummySlot(arrows).TakeOut(1);
+        check(split.StackSize == 1 && arrows.StackSize == 2 &&
+            Near(Shoot(split).DropOnImpactChance,.8) && Near(Shoot(arrows).DropOnImpactChance,.8),
+            "arrow craft bonus survives splitting the ammunition stack");
+        effects.Apply(host,catalog.Compile(Sample("arrow-recovery")),"archery",1,false);
+        var flying = Shoot(split);
+        check(Near(flying.DropOnImpactChance,.9) && Near(Shoot(arrows,.5f).DropOnImpactChance,.65),
+            "shooter and arrow bonuses add percentage points to the launcher's actual chance");
+        check(Shoot(arrows,.95f).DropOnImpactChance == 1, "arrow survival capped at one");
+        var spear = new ItemStack(new Item { Code = new("game:spear-flint") });
+        Store(spear).Add("fletching", Sample("reinforced-arrows"));
+        check(Shoot(spear).DropOnImpactChance == .75f, "spears ignore both arrow bonuses");
+        effects.Remove(host,"archery");
+        check(Near(flying.DropOnImpactChance,.9) && Near(Shoot(split).DropOnImpactChance,.8),
+            "removing shooter bonus only affects subsequent shots");
+        var fragile = Sample("reinforced-arrows").ToJson();
+        fragile["code"] = "example:fragile";
+        fragile["operations"]![0]!["value"] = -.2;
+        Store(arrows).Add("fragile",new EffectSpec(fragile));
+        check(Near(Shoot(arrows).DropOnImpactChance,.6) && Shoot(arrows,.1f).DropOnImpactChance == 0,
+            "negative item bonuses stack and arrow survival cannot fall below zero");
+        effects.InitializeWorld(1,false);
+        check(Shoot(arrows).DropOnImpactChance == .75f, "uninstalled arrow bonus ignored");
+        effects.InitializeWorld(0,false);
         var sword = new Item { Code = new("example:sword"), Durability = 1000, AttackPower = 5 };
         var stack = new ItemStack(sword);
         var slot = new DummySlot(stack);

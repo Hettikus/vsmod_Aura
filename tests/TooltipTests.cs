@@ -29,6 +29,9 @@ internal static class TooltipTests
         var root = stack.Attributes.GetTreeAttribute(EffectStorage.Key)!;
         var rows = root.GetTreeAttribute("effects")!;
         string Show(long generation=0) => ItemTooltips.Append("Vanilla",root,generation,now,config,new(30,24,30,360),Localize);
+        storage.Add("fletching",EffectSpec.Parse(Sample("reinforced-arrows")));
+        check(Show().Contains("Arrow breakage reduction +5 percentage points"),"arrow bonus tooltip uses percentage points");
+        storage.Remove("fletching");
         storage.Add("light",EffectSpec.Parse(Sample("default-light")));
         check(Show().Contains("HSV 0, 0, 10"),"tooltip includes default light");
         storage.Set(new("light",EffectSpec.Parse(Sample("stacking-light"))));

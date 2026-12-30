@@ -1,0 +1,8 @@
+{
+  "code": "example:good-humor",
+  "duration": { "type": "time", "unit": "seconds", "value": 25 },
+  "presentation": {
+    "onCast": [{ "type": "aura:voice", "response": "Laugh", "pitchVariation": 0.04 }],
+    "whileActive": [{ "type": "aura:voice", "response": "IdleShort", "interval": 10, "audience": "self" }]
+  }
+}

@@ -129,19 +129,30 @@ public partial class Scenarios
         Assert.True(observer>0);
         // Keep the private hunter outline and add a cast visible to nearby players.
         var data=Preset("hunter-vision").ToJson();
-        data["presentation"]!["whileActive"]![0]!["spawnGroups"]=new JArray("hostile");
+        var layer=data["presentation"]!["whileActive"]!.Single(l=>(string?)l["occlusion"]=="vegetation");
+        layer["spawnGroups"]=new JArray("hostile");
+        layer["conditions"]=JArray.Parse("""[{"source":"healthPercent","max":50}]""");
         static IEnumerable<Dictionary<string,string>> Tables(ITestPlayer player) =>
             Messages<Dictionary<string,string>>(player,"HudSnapshot","SpawnGroups").Where(table=>table is { Count:>0 });
         data["presentation"]!["onCast"]=JArray.Parse("""
             [{"type":"aura:particles","shape":"burst","color":"#CAF4FF","quantity":12},
-             {"type":"aura:vignette","color":"#4488FF"}]
+             {"type":"aura:vignette","color":"#4488FF"},
+             {"type":"aura:voice","response":"Laugh","pitchVariation":0.1},
+             {"type":"aura:voice","notes":[{"duration":0.2,"pitch":[1.2,0.9]}],"audience":"self"}]
             """);
         var result=Aura.ApplyDirect(a.Entity,new EffectSpec(data),Source);
         try
         {
             Assert.True(result.Success,result.Failure.ToString());
-            await World.Until(()=>Snapshots(a).Length>before && Casts(b).Length>0,150);
-            Assert.Contains(Snapshots(a).Last(),s=>s.Contains("highlightEntities") && s.Contains("vegetation"));
+            await World.Until(()=>Snapshots(a).Length>before && Casts(b).Any(x=>x.Contains("Laugh")) &&
+                Casts(a).Any(x=>x.Contains("Laugh")),150);
+            int VoiceSeed(ITestPlayer player) => Messages<int>(player,"CastPacket","VoiceSeed")
+                .Zip(Casts(player)).Last(row=>row.Second.Contains("Laugh")).First;
+            Assert.True(VoiceSeed(a)>0);
+            Assert.Equal(VoiceSeed(a),VoiceSeed(b));
+            Assert.Contains(Casts(a),s=>s.Contains("Laugh") && s.Contains("notes"));
+            Assert.DoesNotContain(Casts(b),s=>s.Contains("Laugh") && s.Contains("notes"));
+            Assert.Contains(Snapshots(a).Last(),s=>s.Contains("highlightEntities") && s.Contains("vegetation") && s.Contains("healthPercent"));
             var groups=Assert.Single(Tables(a));
             Assert.Equal("hostile",groups["game:drifter-normal"]);
             Assert.Equal("hostile",groups["game:wolf-eurasian-adult-male"]);

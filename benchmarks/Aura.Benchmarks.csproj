@@ -14,6 +14,7 @@
     <Compile Remove="PhaseProbe.cs" />
     <Compile Include="../tests/SimulatedServer.cs" Link="SimulatedServer.cs" />
     <Compile Include="../tests/SimulatedPlayer.cs" Link="SimulatedPlayer.cs" />
+    <Compile Include="../tests/SightTerrain.cs" Link="SightTerrain.cs" />
     <ProjectReference Include="../Aura.csproj" />
     <Reference Include="VintagestoryAPI" HintPath="$(GameDir)/VintagestoryAPI.dll" />
     <Reference Include="VSEssentials" HintPath="$(GameDir)/Mods/VSEssentials.dll" />

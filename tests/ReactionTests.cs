@@ -62,13 +62,31 @@ internal static class ReactionTests
         check(Give(slayer,"custom",Rule("test:drink",",excludedSpawnGroups:['hostile']")) &&
             runtime.Fire(slayer,"test:drink",default)==0 && runtime.Fire(slayer,"test:drink",new(wild))==0 &&
             runtime.Fire(slayer,"test:drink",new(new Fighter()))==1,"exclusion requires an actual participant");
-        check(runtime.Apply(slayer,Build("{code:'test:monsterdefense',duration:{type:'permanent'},trigger:{type:'onHitReceived',spawnGroups:['hostile'],codes:['game:drifter-*']},operations:[{type:'aura:deflect'}]}"),"ward",1,false),
+        check(runtime.Apply(slayer,Build("{code:'test:monsterdefense',duration:{type:'permanent'},trigger:{type:'onHitReceived',spawnGroups:['hostile'],codes:['game:drifter-*'],conditions:[{source:'healthPercent',max:50}]},operations:[{type:'aura:deflect'}]}"),"ward",1,false),
             "register filtered deflection");
         var incoming=new DamageSource { SourceEntity=wild,Source=EnumDamageSource.Entity,Type=EnumDamageType.BluntAttack };
         check(runtime.BeginHit(slayer,incoming,1)==null,"deflection ignores excluded attacker");
         incoming.SourceEntity=monster;
-        check(runtime.BeginHit(slayer,incoming,1)!=null,"deflection uses the attacker");
+        monster.Hp.Health=21;
+        check(runtime.BeginHit(slayer,incoming,1)==null,"healthy attacker bypasses deflection");
+        monster.Hp.Health=20;
+        check(runtime.BeginHit(slayer,incoming,1)!=null,"deflection uses the attacker's live health");
         runtime.Detach(slayer);
+
+        var watcher=new Fighter();
+        var other=new Fighter();
+        watcher.WatchedAttributes.SetBool("ready",true);
+        check(Give(watcher,"observe",Rule("test:drink",",conditions:[{source:'watchedAttribute',key:'ready',equals:true}],cooldown:{value:1,unit:'seconds'}"),"charges:2,") &&
+            runtime.Fire(watcher,"test:drink",default)==0 && runtime.Fire(watcher,"test:drink",new(other))==0 &&
+            runtime.List(watcher,true).Single().RemainingCharges==2,"read the participant, never the owner's ready flag");
+        other.WatchedAttributes.SetBool("ready",true);
+        check(runtime.Fire(watcher,"test:drink",new(other))==1 && runtime.List(watcher,true).Single().RemainingCharges==1,
+            "a rejected participant leaves the cooldown and charges untouched");
+        check(Give(watcher,"medic",Rule("onHealReceived",",conditions:[{source:'watchedAttribute',key:'roles',containsAll:['healer','ally']}]")) &&
+            runtime.Fire(watcher,"onHealReceived",new(other))==0,"healing filter rejects an absent array");
+        other.WatchedAttributes.SetStringArray("roles",["ally","healer"]);
+        check(runtime.Fire(watcher,"onHealReceived",new(other))==1,"healing filter reads the healer's watched array");
+        runtime.Detach(watcher);
 
         var hunter=new Fighter();
         var prey=new Fighter();

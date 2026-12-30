@@ -10,7 +10,17 @@ internal sealed class AreaTracker(Effects runtime, Func<long> clock, Action arm,
     Action<Exception> error)
 {
     private readonly Dictionary<BlockPosition,AreaEmitter> sources = new();
-    private readonly Dictionary<(int,int),HashSet<AreaEmitter>> cells = new();
+    // Grant callbacks can unregister emitters. Reuse an immutable snapshot between
+    // changes instead of copying a cell on each stationary filter check.
+    private sealed class Cell
+    {
+        private readonly HashSet<AreaEmitter> areas = new();
+        private AreaEmitter[]? snapshot;
+        internal AreaEmitter[] Areas => snapshot ??= areas.ToArray();
+        internal void Add(AreaEmitter area) { areas.Add(area); snapshot=null; }
+        internal bool RemoveLast(AreaEmitter area) { areas.Remove(area); snapshot=null; return areas.Count==0; }
+    }
+    private readonly Dictionary<(int,int),Cell> cells = new();
     private readonly Dictionary<EntityPlayer,PositionTracker.Subscription?> players = new();
     private readonly Dictionary<Entity,HashSet<AreaEmitter>> memberships = new();
     private readonly HashSet<AreaEmitter> creatureAreas = new(), pendingRooms = new();
@@ -79,8 +89,7 @@ internal sealed class AreaTracker(Effects runtime, Func<long> clock, Action arm,
         foreach (var cell in area.Cells())
         {
             var set = cells[cell];
-            set.Remove(area);
-            if (set.Count == 0) cells.Remove(cell);
+            if (set.RemoveLast(area)) cells.Remove(cell);
         }
         if (area.UsesRoom)
         {
@@ -114,7 +123,7 @@ internal sealed class AreaTracker(Effects runtime, Func<long> clock, Action arm,
     {
         players[player] = runtime.Positions.Subscribe(player,clock(),250,
             PositionChange.Vertical | PositionChange.Horizontal | PositionChange.Dimension,
-            (_,pos,_) => Move(player,pos));
+            (_,pos,changes) => Move(player,pos,changes==PositionChange.None));
     }
 
     internal void Exit(Entity host)
@@ -125,24 +134,30 @@ internal sealed class AreaTracker(Effects runtime, Func<long> clock, Action arm,
         if (host is EntityPlayer) arm();
     }
 
-    private void Move(EntityPlayer player, BlockPosition pos)
+    private void Move(EntityPlayer player, BlockPosition pos, bool stationary=false)
     {
+        if (players.GetValueOrDefault(player) is {} listener) listener.EverySample=false;
         // Check old memberships even if the destination has no emitters at all.
-        if (memberships.TryGetValue(player,out var previous))
+        if (!stationary && memberships.TryGetValue(player,out var previous))
             foreach (var area in previous.ToArray())
-                if (!player.Alive || !area.Contains(pos) || area.Filter?.Matches(player)==false) Leave(area,player);
+                if (!player.Alive || !area.Contains(pos)) Leave(area,player);
         if (!player.Alive || !cells.TryGetValue((AreaEmitter.Chunk(pos.X),AreaEmitter.Chunk(pos.Z)),out var local)) return;
-        foreach (var area in local.ToArray())
-            if (area.Players && !area.Members.Contains(player)) Check(area,player,pos);
+        foreach (var area in local.Areas)
+            if (area.Players && (!stationary || area.Filter?.HasConditions==true)) Check(area,player,pos);
     }
 
     private void Check(AreaEmitter area, Entity host, BlockPosition pos)
     {
         // An emitter or room can change between movement samples. If the player
         // returns to their previous block before the next sample, reconcile anyway.
-        if (host is EntityPlayer player && players.GetValueOrDefault(player) is {} listener && listener.Last != pos)
-            listener.Invalidated = true;
-        if (!area.Registered || !host.Alive || !area.Contains(pos) || area.Filter?.Matches(host)==false)
+        bool inside=area.Registered && host.Alive && area.Contains(pos);
+        if (host is EntityPlayer player && players.GetValueOrDefault(player) is {} listener)
+        {
+            if (listener.Last != pos) listener.Invalidated = true;
+            // Keep checking while inside even when a watched condition currently fails.
+            if (inside && area.Filter?.HasConditions==true) listener.EverySample=true;
+        }
+        if (!inside || area.Filter?.Matches(host)==false)
         {
             Leave(area,host);
             return;
@@ -192,7 +207,7 @@ internal sealed class AreaTracker(Effects runtime, Func<long> clock, Action arm,
     internal void Invalidate(int x,int z)
     {
         if (!cells.TryGetValue((x,z),out var local)) return;
-        foreach (var area in local)
+        foreach (var area in local.Areas)
             if (area.UsesRoom) QueueRoom(area);
         arm();
     }

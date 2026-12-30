@@ -47,7 +47,7 @@ internal static partial class Bench
                 }
                 var def=Registry.Compile(new(spec));
                 return new Effect{Id=i.ToString(),Source=def.Code,Host=host,Definition=def,Tier=1,
-                    Grant=true,Enabled=true,MeetsConditions=true,Timer=new(null,null,null,null),Wake=null!};
+                    Grant=true,Enabled=true,Timer=new(null,null,null,null),Wake=null!};
             }).ToArray();
             Run("graph/"+kind,n,()=>{
                 var graph=new DefenseGraph(nodes,false);

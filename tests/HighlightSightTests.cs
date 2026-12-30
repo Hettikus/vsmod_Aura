@@ -37,6 +37,19 @@ internal static class HighlightSightTests
         check(Visible(),"configured leaves allow the outline");
         terrain.Obstacle=null;
         check(Visible(),"animal stays visible after leaving vegetation");
+
+        var lane=new SightTerrain();
+        var rays=new AABBIntersectionTest(lane);
+        var visual=HighlightLayer.Read(Newtonsoft.Json.Linq.JObject.Parse(
+            "{occlusion:'vegetation',ignoreMaterials:['Leaves']}"));
+        var entry=new HighlightTargets.Entry(visual,"",0);
+        viewer.LocalEyePos.Set(0,1.7,0);
+        animal.Pos.SetPos(X+50.5,Y,Z+.5);
+        check(HighlightTargets.ClearSight(rays,entry.Blocks,viewer,animal),"empty fluid layer allows a clear ray");
+        lane.Foliage=true;
+        check(HighlightTargets.ClearSight(rays,entry.Blocks,viewer,animal),"ignore interleaved grass and leaves");
+        lane.WallX=X+48;
+        check(!HighlightTargets.ClearSight(rays,entry.Blocks,viewer,animal),"a distant stone wall blocks all three samples");
     }
 
     private sealed class Hill:IWorldIntersectionSupplier

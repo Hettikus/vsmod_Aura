@@ -78,7 +78,12 @@ internal sealed partial class ItemTooltips
                     if (trigger["damageTypes"] is JArray types) lines.Add(string.Join(", ",types.Values<string>()));
                     foreach (var field in trigger.Properties())
                         if (EntityFilter.IsField(field.Name) && field.Value is JArray { Count:>0 } values)
-                            lines.Add(T("attacker-"+field.Name,string.Join(", ",values.Values<string>())));
+                        {
+                            if (field.Name=="conditions")
+                                foreach (var condition in values.OfType<JObject>())
+                                    lines.Add(T("attacker-condition",ConditionText(condition)));
+                            else lines.Add(T("attacker-"+field.Name,string.Join(", ",values.Values<string>())));
+                        }
                     if (trigger["minGeneration"] != null || trigger["maxGeneration"] != null)
                         lines.Add(T("attacker-generation",trigger["minGeneration"]?.ToString() ?? "0",trigger["maxGeneration"]?.ToString() ?? "∞"));
                     if (trigger["minimumDamage"] != null || trigger["maximumDamage"] != null)

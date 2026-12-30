@@ -856,6 +856,261 @@
         }
       ]
     },
+    "entityCondition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "type": "string",
+              "enum": [
+                "healthPercent",
+                "saturationPercent",
+                "temporalStability",
+                "bodyTemperature",
+                "generation"
+              ]
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "negate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ],
+          "required": [
+            "source"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "const": "watchedAttribute"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[^.]+(\\.[^.]+)*$"
+            },
+            "relativeTo": {
+              "type": "string",
+              "pattern": "^[^.]+(\\.[^.]+)*$"
+            },
+            "min": {
+              "type": "number"
+            },
+            "max": {
+              "type": "number"
+            },
+            "negate": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "anyOf": [
+            {
+              "required": [
+                "min"
+              ]
+            },
+            {
+              "required": [
+                "max"
+              ]
+            }
+          ],
+          "required": [
+            "source",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "source": {
+              "const": "watchedAttribute"
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[^.]+(\\.[^.]+)*$"
+            },
+            "negate": {
+              "type": "boolean"
+            },
+            "exists": {
+              "type": "boolean"
+            },
+            "equals": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "contains": {
+              "type": [
+                "string",
+                "number",
+                "boolean"
+              ]
+            },
+            "oneOf": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "containsAny": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "boolean"
+                  },
+                  "minItems": 1
+                }
+              ]
+            },
+            "containsAll": {
+              "oneOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "minItems": 1
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "boolean"
+                  },
+                  "minItems": 1
+                }
+              ]
+            }
+          },
+          "additionalProperties": false,
+          "oneOf": [
+            {
+              "required": [
+                "exists"
+              ]
+            },
+            {
+              "required": [
+                "equals"
+              ]
+            },
+            {
+              "required": [
+                "contains"
+              ]
+            },
+            {
+              "required": [
+                "oneOf"
+              ]
+            },
+            {
+              "required": [
+                "containsAny"
+              ]
+            },
+            {
+              "required": [
+                "containsAll"
+              ]
+            }
+          ],
+          "required": [
+            "source",
+            "key"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "any": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/entityCondition"
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "any"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "all": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/entityCondition"
+              },
+              "minItems": 1
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "all"
+          ]
+        }
+      ]
+    },
     "period": {
       "type": "object",
       "properties": {
@@ -1158,6 +1413,14 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 2147483647
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/entityCondition"
+              },
+              "minItems": 1,
+              "description": "Check watched values on the highlighted entity or the other event participant. All entries must match."
             }
           },
           "additionalProperties": false,
@@ -1314,7 +1577,8 @@
                 "vesselContentsDropRate",
                 "wholeVesselLootChance",
                 "rustyGearDropRate",
-                "temporalGearTLRepairCost"
+                "temporalGearTLRepairCost",
+                "arrowBreakageReduction"
               ]
             },
             {
@@ -1322,7 +1586,7 @@
               "pattern": "\\S"
             }
           ],
-          "description": "Vanilla suggestions or a custom stat key."
+          "description": "Vanilla and Aura suggestions or a custom stat key."
         },
         "operation": {
           "type": "string",
@@ -1388,7 +1652,8 @@
             "rangedWeaponsSpeed",
             "rangedWeaponsAcc",
             "healingeffectivness",
-            "hungerrate"
+            "hungerrate",
+            "arrowBreakageReduction"
           ]
         },
         "operation": {
@@ -1428,6 +1693,29 @@
               "value": {
                 "type": "number",
                 "minimum": 0
+              }
+            },
+            "required": [
+              "operation"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "stat": {
+                "const": "arrowBreakageReduction"
+              }
+            },
+            "required": [
+              "stat",
+              "operation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "operation": {
+                "const": "add"
               }
             },
             "required": [
@@ -3249,6 +3537,81 @@
         "sound"
       ]
     },
+    "voiceNote": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "duration": {
+          "type": "number",
+          "default": 0.2,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "pitch": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0.1,
+              "maximum": 4
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0.1,
+                "maximum": 4
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "volume": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          ]
+        },
+        "vibrato": {
+          "type": "object",
+          "properties": {
+            "frequency": {
+              "type": "number",
+              "default": 5,
+              "minimum": 0.1,
+              "maximum": 30
+            },
+            "amplitude": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "duration"
+      ]
+    },
     "castNativeShader": {
       "type": "object",
       "properties": {
@@ -3583,6 +3946,145 @@
       "required": [
         "type",
         "sound"
+      ]
+    },
+    "castVoiceResponse": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:voice"
+        },
+        "volume": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1
+        },
+        "pitch": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "speed": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "pitchVariation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "delay": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "response": {
+          "type": "string",
+          "enum": [
+            "Meet",
+            "Idle",
+            "Hurt",
+            "Hurt2",
+            "Smallhurt",
+            "Death",
+            "Purchase",
+            "Complain",
+            "Goodbye",
+            "IdleShort",
+            "Laugh",
+            "Thrust",
+            "Shrug"
+          ],
+          "default": "Laugh"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "response"
+      ]
+    },
+    "castVoiceSequence": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:voice"
+        },
+        "volume": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1
+        },
+        "pitch": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "speed": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "pitchVariation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "delay": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/voiceNote"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "notes"
       ]
     },
     "castAnimation": {
@@ -4621,6 +5123,12 @@
             "$ref": "#/definitions/castSound"
           },
           {
+            "$ref": "#/definitions/castVoiceResponse"
+          },
+          {
+            "$ref": "#/definitions/castVoiceSequence"
+          },
+          {
             "$ref": "#/definitions/castAnimation"
           },
           {
@@ -4921,6 +5429,147 @@
       "required": [
         "type",
         "sound"
+      ]
+    },
+    "activeVoiceResponse": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:voice"
+        },
+        "volume": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1
+        },
+        "pitch": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "speed": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "pitchVariation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 60
+        },
+        "response": {
+          "type": "string",
+          "enum": [
+            "Meet",
+            "Idle",
+            "Hurt",
+            "Hurt2",
+            "Smallhurt",
+            "Death",
+            "Purchase",
+            "Complain",
+            "Goodbye",
+            "IdleShort",
+            "Laugh",
+            "Thrust",
+            "Shrug"
+          ],
+          "default": "Laugh"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "response",
+        "interval"
+      ]
+    },
+    "activeVoiceSequence": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "const": "aura:voice"
+        },
+        "volume": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0,
+          "maximum": 1
+        },
+        "pitch": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "speed": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.1,
+          "maximum": 4
+        },
+        "pitchVariation": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "audience": {
+          "type": "string",
+          "enum": [
+            "nearby",
+            "self",
+            "others"
+          ],
+          "default": "nearby"
+        },
+        "rangeMultiplier": {
+          "type": "number",
+          "default": 1,
+          "minimum": 0.01,
+          "maximum": 10
+        },
+        "interval": {
+          "type": "number",
+          "minimum": 0.05,
+          "maximum": 60
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/voiceNote"
+          },
+          "minItems": 1,
+          "maxItems": 32
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "notes",
+        "interval"
       ]
     },
     "activePeriodicAnimation": {
@@ -6145,6 +6794,14 @@
           "minimum": 0,
           "maximum": 2147483647
         },
+        "conditions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/entityCondition"
+          },
+          "minItems": 1,
+          "description": "Check watched values on the highlighted entity or the other event participant. All entries must match."
+        },
         "ignoreBlocks": {
           "type": "array",
           "items": {
@@ -6644,6 +7301,12 @@
             "$ref": "#/definitions/activeSound"
           },
           {
+            "$ref": "#/definitions/activeVoiceResponse"
+          },
+          {
+            "$ref": "#/definitions/activeVoiceSequence"
+          },
+          {
             "$ref": "#/definitions/activePeriodicAnimation"
           },
           {
@@ -6817,6 +7480,14 @@
               "minimum": 0,
               "maximum": 2147483647
             },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/entityCondition"
+              },
+              "minItems": 1,
+              "description": "Check watched values on the highlighted entity or the other event participant. All entries must match."
+            },
             "chance": {
               "type": "number",
               "minimum": 0,
@@ -6925,6 +7596,14 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 2147483647
+            },
+            "conditions": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/entityCondition"
+              },
+              "minItems": 1,
+              "description": "Check watched values on the highlighted entity or the other event participant. All entries must match."
             },
             "chance": {
               "type": "number",
@@ -8139,6 +8818,12 @@
                           },
                           {
                             "$ref": "#/definitions/entityPresentation"
+                          },
+                          {
+                            "$ref": "#/definitions/activeVoiceResponse"
+                          },
+                          {
+                            "$ref": "#/definitions/activeVoiceSequence"
                           }
                         ]
                       }
