@@ -157,7 +157,8 @@ function layerHelp(id,type,group,layer){
   if(kind==='VoiceResponse'||kind==='VoiceSequence'){
     const text=kind==='VoiceResponse'?'Play a vanilla response using the player’s voice and pitch.':
       'Compose notes in the player’s voice. Pitch and volume pairs glide from start to end. Omit Start to follow the previous note.'
-    return text+(group==='whileActive'?' Interval sets seconds between phrases.':' Delay sets seconds before the phrase.')
+    return text+(group==='whileActive'?' Interval sets seconds between phrases.':' Delay sets seconds before the phrase.')+
+      (layer?' Preview plays one phrase immediately. Instrument and character pitch apply only here.':'')
   }
   if(kind==='Screen')return screenNotes[type]+' Opacity ranges from 0 to 1. Fade times are in seconds.'
   if(kind==='Sound')return 'Use a sound path without its extension. '+(group==='whileActive'

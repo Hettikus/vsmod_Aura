@@ -1,0 +1,32 @@
+Vintage Story player voices
+
+The eight OGG files come from assets/game/sounds/voice in Vintage Story 1.22.8
+by Anego Studios SIA. Aura Designer is an unofficial tool for Vintage Story.
+The game's audio and third-party recordings are excluded from Aura's MIT
+license. Please retain these credits and license links with the samples.
+https://www.vintagestory.at/faq.html/
+
+The game credits identify the following source recordings. The Vintage Story
+team may have edited them. Aura Designer embeds the game files unchanged and
+varies timing, pitch and volume during playback.
+
+accordion.ogg — “Accordion C minor chord.wav” by juskiddink
+https://freesound.org/people/juskiddink/sounds/120690/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+oboe.ogg — “Oboe - B3” by MTG
+Good-sounds project, Music Technology Group, Universitat Pompeu Fabra, Barcelona
+https://freesound.org/people/MTG/sounds/355077/
+Creative Commons Attribution 3.0 Unported
+https://creativecommons.org/licenses/by/3.0/
+
+trumpet.ogg — “trumpet-e3.wav” by decadenizen, MTG Trumpet Notes trimmed
+Good-sounds project, Music Technology Group, Universitat Pompeu Fabra, Barcelona
+https://freesound.org/people/decadenizen/sounds/487488/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The Vintage Story credits give no separate license for altoflute.ogg,
+clarinet.ogg, harmonica.ogg, sax.ogg or tuba.ogg. The Creative Commons
+licenses above apply only to the listed source recordings.

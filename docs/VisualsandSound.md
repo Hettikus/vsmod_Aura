@@ -73,6 +73,8 @@ Cast layers use the recipient as their origin. The server selects listeners at c
 
 ## Player voices
 
+To hear a phrase while editing, open **Visuals** in the [Designer with voice preview](../designer/README.md#preview-a-player-voice) and press **Play**. The instrument, character pitch and preview volume are local listening controls. Use the layer’s `pitch`, `volume` and `speed` fields to change playback in the game.
+
 `aura:voice` uses the recipient’s current instrument and pitch. Choose one vanilla `response` or supply `notes`. A voice can play in `onCast`, `onTrigger` or on a `whileActive` interval. The speaker must be a loaded player with a standard single-sample voice. Other recipients skip the voice and still receive the other layers. Use [sound](#sound) for a fixed OGG or an animation sound cue.
 
 ```json

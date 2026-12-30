@@ -129,6 +129,7 @@ async function test(page){
     await valid()
   }
   const active=async()=>(await get()).presentation.whileActive.at(-1)
+  await require('./audio.test.cjs')(page)
   await layer('Voice response')
   assert.equal((await active()).response,'Laugh')
   await layer('Voice sequence')

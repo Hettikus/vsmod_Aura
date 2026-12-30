@@ -8,6 +8,8 @@ Aura is a library for mods that add status effects, equipment bonuses, [placed b
 
 [Open Aura Designer](https://hettikus.github.io/vsmod_Aura/) to build an effect in the browser. Choose **Examples**, select a sample and edit its settings, then use **Export JSON**. Your work stays in the current tab. Save it before closing or reloading. The [offline version and guide](../designer/README.md) also work without a running game.
 
+You can [preview a player voice](../designer/README.md#preview-a-player-voice) under **Visuals**. The [voice samples](../designer/voices/NOTICE.txt) have separate licensing from Aura’s code.
+
 A mod still has to apply the effect. The editor checks the JSON structure. Test the result in Vintage Story with the required assets and provider mods installed.
 
 ## Installation

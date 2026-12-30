@@ -1,5 +1,6 @@
 """Bundle Aura's current schema, reference material and editor into one offline file."""
 from pathlib import Path
+import base64
 import json
 import re
 
@@ -40,11 +41,15 @@ def catalogue():
 
 def render():
     data = json.dumps(catalogue(), ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
+    voices = {path.stem: base64.b64encode(path.read_bytes()).decode("ascii")
+              for path in sorted((HERE / "voices").glob("*.ogg"))}
     html = read(HERE / "template.html").replace("/*LICENSES*/", read(AURA / "LICENSE") + "\n/*LICENSES*/")
     for marker, file in [("CSS", "styles.css"), ("SCENE", "scene.js"), ("HELP", "help.js"), ("EDITOR", "editor.js"),
-                         ("LICENSES", "vendor/licenses.txt"), ("AJV", "vendor/ajv.min.js")]:
+                         ("LICENSES", "vendor/licenses.txt"), ("AJV", "vendor/ajv.min.js"),
+                         ("VOICE_CREDITS", "voices/NOTICE.txt"), ("AUDIO", "audio.js")]:
         html = html.replace(f"/*{marker}*/", read(HERE / file))
-    return html.replace("/*DATA*/", data).replace("/*VOICE*/", read(HERE / "voice.js"))
+    return (html.replace("/*DATA*/", data).replace("/*VOICE*/", read(HERE / "voice.js"))
+            .replace("/*SAMPLES*/", json.dumps(voices)))
 
 
 if __name__ == "__main__":

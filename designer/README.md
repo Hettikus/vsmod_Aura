@@ -1,10 +1,20 @@
 # Aura Effect Designer
 
-[Open Aura Designer](https://hettikus.github.io/vsmod_Aura/) in a modern browser. For RC.9, open [index.html](index.html) locally or use the standalone file `aura-designer-1.0.0-rc.9.html`. This single file includes the editor, schema, examples, validator, artwork and third-party notices. You can copy it anywhere or serve it as a static page.
+[Open Aura Designer](https://hettikus.github.io/vsmod_Aura/) in a modern browser or open [index.html](index.html) locally. This single file includes the editor, schema, examples, validator, artwork, voice samples and third-party notices. You can copy it anywhere or serve it as a static page. The original RC.9 release download predates audio preview.
 
 Choose **New** for a starting point or **Examples** to edit a sample from Aura. Use the operation name to change an operation and **Add field** for optional settings. **Import** accepts a file or pasted JSON. **Edit** opens the complete document, including nested effects and custom provider fields.
 
-For [player voices](../docs/VisualsandSound.md#player-voices), open **Visuals** and add **Voice response** for a vanilla phrase or **Voice sequence** for custom notes. Drag an endpoint vertically to change pitch or volume and horizontally to adjust timing. Use the note fields for exact values, pauses, overlaps and vibrato. The timeline shows the authored values before the character’s pitch, speed and other multipliers. Listen in Vintage Story with Aura RC.9 or later.
+## Preview a player voice
+
+1. Choose **Examples** → **Voice sigh** or **Voice laugh**, then open **Visuals**. To start from scratch, add **Voice response** for a vanilla phrase or **Voice sequence** for custom notes.
+2. Choose a player instrument and character pitch, then press **Play**. **Loop** repeats the same take. **New take** rolls fresh randomness for responses and pitch variation. The preview starts one phrase immediately and skips game delays, interval waits, distance and audience filters.
+3. Drag a note endpoint vertically to adjust pitch or volume and horizontally to adjust timing. The playhead follows the authored timeline at the layer’s speed. Use the note fields for exact values, pauses, overlaps and vibrato.
+
+The eight player instruments work offline in browsers that decode OGG Vorbis. **Instrument** → **Choose local file…** lets you try your own OGG or WAV sample. The file stays in this tab. The selected sample, character pitch, preview volume and take stay out of exported JSON. In game, [Aura uses the recipient’s voice](../docs/VisualsandSound.md#player-voices) and a server-provided random seed.
+
+**Voice credits** opens the [sample credits and license links](voices/NOTICE.txt) included in the standalone file. Retain the notice when distributing the Designer. The audio files have separate rights from the MIT-licensed code.
+
+## Editing effects
 
 Choose **Add field** and **Conditions** on a highlight layer or participant trigger to filter the other entity. Try [Wounded animals](../examples/specs/wounded-animals.json) to select animals at or below half health. The separate effect conditions panel checks the recipient. See [watched entity conditions](../docs/Reactions.md#watched-entity-conditions) for the available inputs and timing.
 

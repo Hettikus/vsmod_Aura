@@ -2,7 +2,8 @@ const $ = id => document.getElementById(id)
 const {schema, modes, descriptions, examples, version} = catalog
 const defs = schema.definitions
 const ajv = new Ajv({strict:false, verbose:true, strictNumbers:true, allErrors:true, inlineRefs:false, ownProperties:true})
-const validate = ajv.compile(schema)
+// Keep a stable root for layer validators when Ajv also compiles anonymous conditions.
+const validate = ajv.compile({...schema,$id:'aura-effect.json'})
 const ref = s => s?.$ref ? defs[s.$ref.split('/').pop()] : s
 const own = (o,k) => Object.prototype.hasOwnProperty.call(o,k)
 const clone = o => JSON.parse(JSON.stringify(o))
@@ -978,11 +979,13 @@ function visualsPanel(){
       const title=option?.title||human(layer.type)
       const hint=option&&layerHelp(option.id,layer.type,key,layer)
       const chart=layer.type==='aura:voice'&&layer.notes?voiceTimeline(layer):null
+      const player=layer.type==='aura:voice'&&option?voicePlayer(layer,option.id,chart):null
+      const fields=objectFields(best,layer)
       const card=div('card',div('op-head',el('h3','',title),arrayTools(list,i,()=>{
         delete effect.presentation[key]
         if(!Object.keys(effect.presentation).length)delete effect.presentation
-      })),hint?div('help',hint):null,chart,objectFields(best,layer))
-      if(chart)card.addEventListener('input',()=>chart.redraw())
+      })),hint?div('help',hint):null,player,chart,fields)
+      if(player)fields.addEventListener('input',()=>{stopVoice();chart?.redraw()})
       part.append(card)
     })
     return part
@@ -1055,6 +1058,7 @@ function iconPanel(){
 const panels={Effect:['spark',effectPanel],Rules:['rules',rulesPanel],Reactions:['bolt',reactionsPanel],Visuals:['eye',visualsPanel],Icon:['image',iconPanel]}
 function switchTab(name){tab=name;render()}
 function render(){
+  stopVoice()
   $('tabs').replaceChildren()
   for(const [name,[symbol]] of Object.entries(panels)){
     const b=button(name,()=>switchTab(name),'',symbol)

@@ -9,6 +9,14 @@ function voiceTimeline(layer){
     return node
   }
   const plot=shape('svg',{viewBox:'0 0 540 238',role:'group','aria-label':'Voice timeline'})
+  const cursor=shape('line',{y1:19,y2:210,stroke:'#fff','stroke-width':1.5,'pointer-events':'none'})
+  area.seek=time=>{
+    if(time==null)return cursor.remove()
+    const x=62+460*time/extent
+    cursor.setAttribute('x1',x)
+    cursor.setAttribute('x2',x)
+    if(!cursor.parentNode)plot.append(cursor)
+  }
   const readout=div('help','Drag the circles to adjust time and pitch or volume. Use the note fields below for exact values.')
   area.append(plot,readout)
   let extent,high,drag
@@ -53,6 +61,7 @@ function voiceTimeline(layer){
           handle.append(shape('title',{},title+' · '+round(offsets[i][k])+'s · '+values[k]))
           handle.onpointerdown=e=>{
             if(drag||e.button!==0)return
+            stopVoice()
             e.preventDefault()
             plot.setPointerCapture(e.pointerId)
             drag={id:e.pointerId,i,k,key,y0,max,low,a,b,values,original:clone(note)}
