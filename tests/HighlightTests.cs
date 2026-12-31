@@ -1,6 +1,7 @@
 using Aura;
 using Newtonsoft.Json.Linq;
 using ProtoBuf;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
 
@@ -20,6 +21,7 @@ internal static class HighlightTests
             player.WatchedAttributes.GetString(ActiveLayer.Key) is null or "[]",
             "visual-only effect uses one deadline and no public presentation");
         var snapshot=Serializer.DeepClone(effects.ClientSnapshot(player));
+        MissingPartitions(check, player, ActiveLayer.ReadOne(JObject.Parse(snapshot.Active.First())));
         var bands=snapshot.Active.Select(s=>(HighlightLayer)ActiveLayer.ReadOne(JObject.Parse(s)).Visual).ToArray();
         check(bands.Length==3 && bands.All(h=>h.Audience=="self" && h.Filter?.Tags.SequenceEqual(["animal"])==true &&
             !h.IncludeMount && !h.IncludePlayers && h.Life=="alive"),"hunter filters survive private sync");
@@ -143,5 +145,22 @@ internal static class HighlightTests
         check(effects.ClientSnapshot(player).Active.Length==0,"host generation can suppress vision");
         player.WatchedAttributes.SetInt("generation",0);
         check(effects.ClientSnapshot(player).Active.Length==3,"host generation can restore vision");
+    }
+
+    private static void MissingPartitions(Action<bool,string> check, EntityPlayer player, ActiveLayer layer)
+    {
+        int lookups=0;
+        var loader=GameProxy.Make<IModLoader>((name,_)=>{ if(name=="GetModSystem") lookups++; return null; });
+        var client=FixedReply.Factory<IClientPlayer,EntityPlayer>("get_Entity")(player);
+        var world=GameProxy.Make<IClientWorldAccessor>((name,_)=>name=="get_Player"?client:null);
+        var api=GameProxy.Make<ICoreClientAPI>((name,_)=>name switch {
+            "get_World"=>world, "get_ModLoader"=>loader, _=>null });
+        var targets=new HighlightTargets(api);
+        targets.SetActive([layer],0,null);
+        targets.Collect(0,8);
+        targets.Collect(249,8);
+        check(lookups==1 && targets.Selected.Count==0,"missing entity partitions skip highlights without a per-frame retry");
+        targets.Collect(250,8);
+        check(lookups==2 && targets.Active,"missing entity partitions retry at the next scan");
     }
 }

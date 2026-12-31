@@ -3,6 +3,7 @@ using Newtonsoft.Json.Linq;
 using ProtoBuf;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using Vintagestory.API.Client;
 using Vintagestory.API.Common;
 using static Prosequor.Ability.CatEyesStation;
 
@@ -25,6 +26,7 @@ internal static class NightVisionTests
         HudSnapshot Packet() => Serializer.DeepClone(effects.ClientSnapshot(host));
         var packet = Packet();
         check(packet.Items.Length == 2 && packet.PerceptionBonus == 2 && packet.Strength == .6f, "vision sync");
+        MissingProsequor(check,packet);
         var ward=catalog.Compile(EffectSpec.Parse("""
         {code:'test:ward',duration:{type:'permanent'},operations:[
          {type:'aura:effectResistance',tags:['buff'],magnitude:0.5,duration:0.5}]}
@@ -86,6 +88,25 @@ internal static class NightVisionTests
             ProgressStub.Score = 15;
         }
         check(ResolveCapacity(player)==.1f,"unpatch");
+    }
+    private static void MissingProsequor(Action<bool,string> check,HudSnapshot packet)
+    {
+        var loader=GameProxy.Make<IModLoader>((name,_)=>name=="IsModEnabled" ? true : null);
+        var events=GameProxy.Make<IClientEventAPI>((_,_)=>null);
+        var uniforms=new DefaultShaderUniforms();
+        var render=GameProxy.Make<IRenderAPI>((name,_)=>name=="get_ShaderUniforms" ? uniforms : null);
+        var warnings=new List<string>();
+        var logger=GameProxy.Make<ILogger>((name,args)=>{
+            if(name=="Warning") warnings.Add((string)args![0]!);
+            return null;
+        });
+        var api=GameProxy.Make<ICoreClientAPI>((name,_)=>name switch {
+            "get_ModLoader"=>loader, "get_Event"=>events, "get_Render"=>render, "get_Logger"=>logger, _=>null });
+        using var renderer=new VisionRenderer(api);
+        renderer.Receive(packet);
+        renderer.OnRenderFrame(.01f,EnumRenderStage.Before);
+        check(uniforms.NightVisionStrength==.6f && warnings.Count==1 && warnings[0].Contains("ProsequorModSystem"),
+            "enabled Prosequor without its system leaves ordinary night vision active");
     }
 }
 

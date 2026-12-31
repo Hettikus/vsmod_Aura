@@ -65,7 +65,7 @@ internal static class ContinuousTests
         var def=catalog.Compile(new(json));
         bool Visible()=>host.WatchedAttributes.GetString(ActiveLayer.Key) is string s && s.Contains("aura:particles");
         check(runtime.Apply(host,def,"halo",1,false) && Visible() &&
-            !host.WatchedAttributes.GetString(ActiveLayer.Key).Contains("vignette"),"active visible particles, private overlay");
+            host.WatchedAttributes.GetString(ActiveLayer.Key)?.Contains("vignette")==false,"active visible particles, private overlay");
         hp.Health=21;
         check(!Visible(),"active stops on suppression");
         hp.Health=20;

@@ -2,7 +2,7 @@
 
 ## Supported game targets
 
-Use one Aura build on Vintage Story 1.22.8 and 1.23.0-pre.5. The pre-release checks cover that specific build. Repeat gameplay checks before claiming support for a later 1.23 release. The published 1.22.7 and earlier 1.23 source links below explain API differences. See the [release checks](Release.md) for the actual test targets.
+Use one Aura build on Vintage Story 1.22.8 and 1.23.0-rc.1. The [test results](Atlas.md#results) identify the exact game versions used for each release candidate. Repeat gameplay checks before claiming support for a later 1.23 release. The published 1.22.7 and earlier 1.23 source links below explain API differences. See the [release checks](Release.md) for the actual test targets.
 
 ### Server and client synchronization
 

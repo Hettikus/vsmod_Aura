@@ -32,13 +32,13 @@ The unaffected attack getter allocated the same amount as vanilla on each target
 
 ## Running on another PC
 
-Extract the separate `aura-benchmarks-1.0.0-rc.8-dev.zip` into a writable directory. Keep the extracted directory structure intact. Use the .NET 10 SDK and Python 3.9 or newer. Extract the Vintage Story 1.22.8 and 1.23.0-pre.5 dedicated server packages into separate folders. Client installations also work with the same files. Each path below should contain `VintagestoryAPI.dll`, `Lib` and `Mods`. There is no need to start the game or install Aura in either copy.
+Extract the separate `aura-benchmarks-<version>.zip` into a writable directory. Keep the extracted directory structure intact. Use the .NET 10 SDK and Python 3.9 or newer. Extract the Vintage Story 1.22.8 and 1.23.0-rc.1 dedicated server packages into separate folders. Client installations also work with the same files. Each path below should contain `VintagestoryAPI.dll`, `Lib` and `Mods`. There is no need to start the game or install Aura in either copy.
 
 See [Windows tests](WindowsTests.md) for the separate functional test runner and log capture. Open PowerShell in the extracted folder on Windows and substitute the actual installation paths.
 
 ```powershell
 $env:VS_1228 = 'D:\Games\VS-1.22.8'
-$env:VS_PRE5 = 'D:\Games\VS-1.23.0-pre.5'
+$env:VS_123 = 'D:\Games\VS-1.23.0-rc.1'
 py -3 benchmarks/run.py highlights filters
 ```
 
@@ -46,13 +46,13 @@ On Linux, use the following from the extracted folder.
 
 ```sh
 export VS_1228="/games/VS-1.22.8"
-export VS_PRE5="/games/VS-1.23.0-pre.5"
+export VS_123="/games/VS-1.23.0-rc.1"
 python3 benchmarks/run.py highlights filters
 ```
 
-These commands run [87 watched entity cases](PerfOpt.md#watched-entity-filters) per game version. Keep the combined `dist/benchmarks/aura-1.0.0-rc.8-highlights-filters.json` and `.md` reports. The kit marked `-dev` contains the development build after RC.8.
+These commands run [87 watched entity cases](PerfOpt.md#watched-entity-filters) per game version. Keep the combined `dist/benchmarks/aura-<version>-highlights-filters.json` and `.md` reports. Use the Aura version from the kit for `<version>`.
 
-The prebuilt runner uses the same Aura DLL on both machines. For a quick check append `application` to the Python command. Omit it for the full run. Keep the combined `dist/benchmarks/aura-1.0.0-rc.8.json` and `.md` reports. Record the CPU, RAM, operating system and power mode alongside each result. Compare medians across several idle runs and confirm the same DLL hash and case list. CPU timing has different resolution on Windows and Linux. A different machine gives a hardware comparison. Use the same PC and game version to assess a code change.
+The prebuilt runner uses the same Aura DLL on both machines. For a quick check append `application` to the Python command. Omit it for the full run. Keep the combined `dist/benchmarks/aura-<version>.json` and `.md` reports. Record the CPU, RAM, operating system and power mode alongside each result. Compare medians across several idle runs and confirm the same DLL hash and case list. CPU timing has different resolution on Windows and Linux. A different machine gives a hardware comparison. Use the same PC and game version to assess a code change.
 
 ## Building from source
 
@@ -69,7 +69,7 @@ From the Aura directory, run the following on an otherwise idle machine. Use the
 ./benchmark.sh profile
 ```
 
-Set `VS_1228` and `VS_PRE5` to the two game directories if they are outside `.refs/1.22.8/vintagestory` and `.refs/pre5/vintagestory`. The script needs the .NET 10 SDK and Python 3. It builds once against 1.22.8, copies the required dependencies into isolated directories and starts one process per game version. It writes JSON and Markdown under `dist/benchmarks/`. Subsets have their own filenames. The JSON includes the SHA-256 of the tested Aura DLL. Save the reports before repeating a run on the same version.
+Set `VS_1228` and `VS_123` to the two game directories if they are outside `.refs/1.22.8/vintagestory` and `.refs/vs-1.23.0-rc.1/game/vintagestory`. The script needs the .NET 10 SDK and Python 3. It builds once against 1.22.8, copies the required dependencies into isolated directories and starts one process per game version. It writes JSON and Markdown under `dist/benchmarks/`. Subsets have their own filenames. The JSON includes the SHA-256 of the tested Aura DLL. Save the reports before repeating a run on the same version.
 
 ### Packaging without running benchmarks
 

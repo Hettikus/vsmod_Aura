@@ -32,7 +32,7 @@ internal static class DurationTests
         int pulses = Probe.Count;
         runtime.Schedule.Dispatch(now += 1000);
         check(Probe.Count == pulses+2,"preserve pulse phase");
-        host.Attributes.GetTreeAttribute("aura").SetLong("checkpoint",now);
+        host.AuraTree.SetLong("checkpoint",now);
         runtime.Detach(host);
         now += 50000;
         runtime.Restore(host,true);

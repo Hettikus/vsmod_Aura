@@ -57,7 +57,7 @@ def check_archives(folder, versions):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--stable", type=Path, default=Path(".refs/1.22.8/vintagestory"))
-    parser.add_argument("--preview", type=Path, default=Path(".refs/pre5/vintagestory"))
+    parser.add_argument("--preview", type=Path, default=Path(".refs/vs-1.23.0-rc.1/game/vintagestory"))
     args = parser.parse_args()
     games = [args.stable.resolve(), args.preview.resolve()]
     os.chdir(ROOT)
@@ -65,7 +65,7 @@ def main():
         if not (game / "VintagestoryAPI.dll").is_file():
             parser.error(f"Missing VintagestoryAPI.dll under {game}")
     if (games[0] / "VintagestoryAPI.dll").read_bytes() == (games[1] / "VintagestoryAPI.dll").read_bytes():
-        parser.error("Supply separate 1.22.8 and 1.23.0-pre.5 game installations")
+        parser.error("Supply separate 1.22.8 and current 1.23 game installations")
     versions = metadata()
     verify()
     content(versions)

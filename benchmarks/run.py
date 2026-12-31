@@ -38,8 +38,9 @@ profile = suites == ["profile"]
 if "profile" in suites and not profile:
     raise SystemExit("Run profile separately from standard suites")
 runner = Path("benchmarks/bin") / ("Profile" if profile else "Release") / "net10.0"
+preview = "1.23.0-rc.1"
 games = {"1.22.8": Path(os.getenv("VS_1228", ".refs/1.22.8/vintagestory")),
-         "1.23.0-pre.5": Path(os.getenv("VS_PRE5", ".refs/pre5/vintagestory"))}
+         preview: Path(os.getenv("VS_123", f".refs/vs-{preview}/game/vintagestory"))}
 version = json.loads(Path("modinfo.json").read_text())["version"]
 out = Path("dist/benchmarks")
 out.mkdir(parents=True,exist_ok=True)
@@ -94,7 +95,7 @@ for game, root in games.items():
                 metrics.extend(f"{values[k]:.6g}" for k in ("mean","median","p95","allocated"))
                 report.append("| " + " | ".join(map(str,metrics)) + " |")
         report.append("")
-if [(r["name"],r["size"]) for r in results["1.22.8"]] != [(r["name"],r["size"]) for r in results["1.23.0-pre.5"]]:
+if [(r["name"],r["size"]) for r in results["1.22.8"]] != [(r["name"],r["size"]) for r in results[preview]]:
     raise RuntimeError("Mismatched scenario lists")
 (out/f"{name}.json").write_text(json.dumps(dict(metadata=metadata,results=results),indent=2)+"\n")
 (out/f"{name}.md").write_text("\n".join(report)+"\n", encoding="utf-8")

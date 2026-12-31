@@ -4,7 +4,7 @@ Extract **the entire ZIP** into a writable folder. Open PowerShell in that folde
 
 ```powershell
 $env:VS_1228 = 'D:\VS\1.22.8'
-$env:VS_PRE5 = 'D:\VS\1.23.0-pre.5'
+$env:VS_123 = 'D:\VS\1.23.0-rc.1'
 py -3 .\benchmarks\run.py highlights filters
 ```
 
@@ -16,4 +16,4 @@ The two suites produce **87 cases per game version**. Run on an idle machine. Sh
 - `filters` measures stationary players and creatures in emitters, membership changes and per-hit filters.
 - Omit both suite names for the full standard run. Run `profile` separately.
 
-See [workload details](docs/PerfOpt.md#watched-entity-filters) and [measurement notes](docs/Performance.md#reading-the-reports). A kit marked `-dev` uses the working build after RC.8. The report records SHA-256 hashes for the runner and Aura.
+See [workload details](docs/PerfOpt.md#watched-entity-filters) and [measurement notes](docs/Performance.md#reading-the-reports). A kit marked `-dev` uses a development build. The report records SHA-256 hashes for the runner and Aura.

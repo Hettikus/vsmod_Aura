@@ -129,6 +129,7 @@ internal sealed class HighlightTargets(ICoreClientAPI api)
             next=now+250;
             nearby.Clear();
             partitions??=api.ModLoader.GetModSystem<EntityPartitioning>();
+            if (partitions==null) return;
             partitions.WalkEntities(center,radius,Visit,EnumEntitySearchType.Creatures);
             nearby.Sort(static (a,b)=>a.D2.CompareTo(b.D2));
             foreach (var entry in active)

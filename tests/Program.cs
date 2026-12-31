@@ -1,6 +1,7 @@
 using Aura;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Datastructures;
 
 int count = 0;
 void Check(bool ok, string description)
@@ -62,7 +63,7 @@ var runtime = new Effects(catalog, () => now, () => calendar, ex => throw ex, ch
 Check(runtime.Apply(host, pulse, "a", 1, false), "apply custom operation");
 runtime.Schedule.Dispatch(now += 9500);
 Check(Probe.Count == 1 && runtime.Schedule.First == 12100, "skip late pulses and preserve phase");
-host.Attributes.GetTreeAttribute("aura").SetLong("checkpoint", now);
+host.AuraTree.SetLong("checkpoint", now);
 runtime.Detach(host);
 Check(runtime.Schedule.First == null, "detach cancels callback");
 now += 600000;
@@ -179,7 +180,11 @@ DefenseTests.Run(Check);
 CommandTests.Run(Check);
 Console.WriteLine($"{count} checks passed");
 
-sealed class TestHost : Entity { }
+sealed class TestHost : Entity
+{
+    internal ITreeAttribute AuraTree => Attributes.GetTreeAttribute("aura")
+        ?? throw new InvalidOperationException("Expected a persisted Aura tree on the test host");
+}
 sealed class Probe : IAuraOperation
 {
     internal static int Count, Last, Limit;

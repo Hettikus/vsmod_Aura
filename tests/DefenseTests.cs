@@ -54,7 +54,7 @@ internal static class DefenseTests
         check(api.SetDuration(host,id,60000) && api.AddDuration(host,id,30000) && api.MultiplyDuration(host,id,.5)
             && Get("dose") is {RemainingMs:30000,BaseRemainingMs:45000},"base time edits at adjusted speed");
         check(api.SetExpiration(host,id,now+20000) && Get("dose").BaseRemainingMs==30000,"absolute expiration stays exact");
-        host.Attributes.GetTreeAttribute("aura").SetLong("checkpoint",now);
+        host.AuraTree.SetLong("checkpoint",now);
         runtime.Detach(host);
         now+=100000;
         runtime.Restore(host,true);

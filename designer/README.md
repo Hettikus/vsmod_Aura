@@ -1,6 +1,6 @@
 # Aura Effect Designer
 
-[Open Aura Designer](https://hettikus.github.io/vsmod_Aura/) in a modern browser or open [index.html](index.html) locally. This single file includes the editor, schema, examples, validator, artwork, voice samples and third-party notices. You can copy it anywhere or serve it as a static page. The original RC.9 release download predates audio preview.
+[Open Aura Designer](https://hettikus.github.io/vsmod_Aura/) in a modern browser or open [index.html](index.html) locally. This single file includes the editor, schema, examples, validator, artwork, voice samples and third-party notices. You can copy it anywhere or serve it as a static page. The offline download `aura-designer-1.0.0-rc.10.html` includes voice preview. The original RC.9 download predates it.
 
 Choose **New** for a starting point or **Examples** to edit a sample from Aura. Use the operation name to change an operation and **Add field** for optional settings. **Import** accepts a file or pasted JSON. **Edit** opens the complete document, including nested effects and custom provider fields.
 

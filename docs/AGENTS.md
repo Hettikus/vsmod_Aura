@@ -4,7 +4,7 @@ Keep changes and scratch files under the Aura project directory. Use published V
 
 For test results reported by the maintainer, assume Stratum unless another server is specified. Record version numbers only when known for that run.
 
-Leave performance benchmarks to the maintainer. Do not run them locally, including subsets and portable benchmark packages. Continue to run functional, cleanup and compatibility tests locally.
+Leave performance benchmarks to the maintainer. Run Aura tests on the designated remote test host over non-interactive SSH. Redirect long runs to remote logs and check progress with separate SSH commands.
 
 ## Release policy
 
@@ -131,12 +131,12 @@ For Linux Stratum Atlas runs, check [local Unix socket access](Atlas.md#stratum-
 
 For every new or changed function, assess whether [Atlas](Atlas.md) can test it usefully. Add or extend a scenario when the behavior depends on a real server, mod loading, persistence, inventory events, combat or multiplayer packet delivery. Keep isolated math in functional tests and actual rendering or input in the live checklist.
 
-Verify future builds against 1.22.8 and 1.23.0-pre.5 only. Skip pre.3 and pre.4.
+Keep 1.22.8 as the stable build and test target. Until 1.23 becomes stable, pair it with the latest 1.23 release candidate, starting with 1.23.0-rc.1. Skip all pre builds and superseded RCs. Update the preview path and benchmark version label when the next RC arrives.
 
 Run [source and package checks](Release.md) from the project root using .NET 10 and Python 3.10 or later with `jsonschema`. The release command builds the portable functional runner and checks one Aura candidate against both installations. It also builds the minimal sample and the separate test provider. It does not publish or run benchmarks.
 
 ```sh
-python3 -B tests/release.py --stable .refs/1.22.8/vintagestory --preview .refs/pre5/vintagestory
+python3 -B tests/release.py --stable .refs/1.22.8/vintagestory --preview .refs/vs-1.23.0-rc.1/game/vintagestory
 ```
 
 Verify both check counts and the new `dist/SHA256SUMS`. Stale archives can exist after failure. Update the version consistently in Aura.csproj, modinfo.json, provider dependencies and documentation.

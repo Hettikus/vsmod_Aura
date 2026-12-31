@@ -72,7 +72,8 @@ internal static class PresentationProviderTests
         sim.Time=1000;
         var player=sim.Player;
         check(aura.UpsertGrant(player,entity,"test:lamp",1),"custom-only visual grant activates");
-        string Public()=>player.WatchedAttributes.GetString("aura:activeVisuals");
+        string Public()=>player.WatchedAttributes.GetString("aura:activeVisuals")
+            ?? throw new InvalidOperationException("Expected active public visuals");
         PresentationSessions.Layer Decode(string json)
         {
             var layer=ProviderLayer.Decode(JObject.Parse(json));

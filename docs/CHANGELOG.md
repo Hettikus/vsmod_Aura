@@ -10,6 +10,23 @@ The first stable release is in preparation. [Live verification and 1.0 publicati
 - Added [Aura Sample](MinimalProvider.md), a standalone provider with a custom timed operation. AuraTestProvider remains a separate tool for multiplayer testing.
 - Added [source and package checks](Release.md) and a portable functional test archive.
 
+## 1.0.0-rc.10 — Release candidate
+
+### Upgrading from RC.8 or RC.9
+
+Stop the server and exit Vintage Story. Replace the old Aura ZIP on the server and every client with `aura_1.0.0-rc.10.zip`. Use the same ZIP for Vintage Story 1.22.8 and 1.23.0-rc.1. The [public API and save format](Contracts.md) remain unchanged. Existing effects need no migration.
+
+If you're upgrading from RC.8, this release also includes [player voices](#player-voices), [arrow breakage bonuses](#arrow-breakage) and [watched entity filters](#entity-filters). Review any custom stat named `arrowBreakageReduction` in your mods. Aura now uses it when an arrow is fired.
+
+### Changes since RC.9
+
+- Hunter vision skips a scan when the game’s spatial index is unavailable and retries on the next 250 ms scan.
+- A missing room registry leaves room emitters inactive. Block emitters log an error and skip registration if Aura’s system is unavailable.
+- If Prosequor is enabled but its system is unavailable, Aura logs a warning and keeps ordinary night vision working.
+- The [offline Designer](../designer/README.md#preview-a-player-voice) now includes voice playback with eight instruments, looping, randomized takes and local OGG or WAV previews. Preview settings stay out of exported effects.
+- Added five regression checks for missing game and mod systems. Updated the test fixtures for the 1.23.0-rc.1 API while retaining 1.22.8 support.
+- Aura Sample 0.1.7, AuraTestProvider 0.1.21 and Aura Showcase 0.1.6 target RC.10. On 1.23.0-rc.1 the [manual armor presets](AuraTestProvider.md#7-combat) still give components. Aura requires finished armor for coatings.
+
 ## 1.0.0-rc.9 — Release candidate
 
 ### Upgrading from RC.8

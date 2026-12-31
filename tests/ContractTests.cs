@@ -85,7 +85,7 @@ internal static class ContractTests
 
         var future = new TestHost();
         future.Attributes.FromBytes(Bytes("entity"));
-        var root = future.Attributes.GetTreeAttribute("aura");
+        var root = future.AuraTree;
         root.SetInt("schemaVersion",2);
         root.SetLong("generation",8);
         var before = future.Attributes.ToBytes();

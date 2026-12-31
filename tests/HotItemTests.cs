@@ -30,7 +30,7 @@ internal static class HotItemTests
 
     private sealed class Ingot : Item
     {
-        public override float GetTemperature(IWorldAccessor world, ItemStack stack) => 800;
+        public override float GetTemperature(IWorldAccessor world, ItemStack? stack) => 800;
     }
 
     internal static void Run(Action<bool,string> check)

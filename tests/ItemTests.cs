@@ -289,7 +289,7 @@ internal static class ItemTests
         check(Near(mods.walkSpeed,-.05) && Near(mods.rangedWeaponsAcc,-.05) && Near(mods.rangedWeaponsSpeed,-.05)
             && Near(mods.healingeffectivness,-.05) && Near(mods.hungerrate,.15) && plate.GetMaxWarmth(coated)==0,
             "signed addition and multiplication on finished armor without warmth");
-        armor.SetDurability(coated.Itemstack,0);
+        armor.SetDurability(coated.Itemstack ?? throw new InvalidOperationException("Coated armor disappeared"),0);
         check(Near(plate.GetStatModifiers(coated).hungerrate,.2) && Near(plate.GetStatModifiers(coated).walkSpeed,-.2),
             "broken armor retains vanilla penalties");
         garment.Attributes = Vintagestory.API.Datastructures.JsonObject.FromJson("""

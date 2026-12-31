@@ -110,6 +110,11 @@ public sealed class AuraEmitterBehavior(BlockEntity block) : BlockEntityBehavior
         if (api.Side != EnumAppSide.Server) return;
         Stop();
         system = api.ModLoader.GetModSystem<AuraSystem>();
+        if (system == null)
+        {
+            api.Logger.Error("[Aura] Cannot register emitter at {0} because AuraSystem is unavailable", Pos);
+            return;
+        }
         try
         {
             emitter = system.RegisterEmitter(properties?.Token as JObject ??

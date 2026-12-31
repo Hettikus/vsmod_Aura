@@ -23,7 +23,7 @@ public sealed partial class AuraSystem
     private Room? FindRoom(AreaEmitter area)
     {
         if (server.World.BlockAccessor.GetChunkAtBlockPos(area.Center) == null) return null;
-        var room = server.ModLoader.GetModSystem<RoomRegistry>().GetRoomForPosition(area.Center);
+        var room = server.ModLoader.GetModSystem<RoomRegistry>()?.GetRoomForPosition(area.Center);
         if (room == null || room.AnyChunkUnloaded != 0) return null;
         // A cached vanilla room may still span a column that has just unloaded.
         var box = room.Location;

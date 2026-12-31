@@ -21,13 +21,13 @@ Regenerate the [standalone browser editor](../designer/README.md) with `python3 
 
 ## Build and test
 
-Install the .NET 10 SDK. Use separate game folders for **1.22.8** and **1.23.0-pre.5**. Each needs its matching `VintagestoryAPI.dll`, `Lib` and `Mods` assemblies. Do not mix files between releases.
+Install the .NET 10 SDK. Use separate game folders for **1.22.8** and **1.23.0-rc.1**. Each needs its matching `VintagestoryAPI.dll`, `Lib` and `Mods` assemblies. Do not mix files between releases.
 
 ```sh
-python3 -B tests/release.py --stable "/path/to/1.22.8" --preview "/path/to/1.23.0-pre.5"
+python3 -B tests/release.py --stable "/path/to/1.22.8" --preview "/path/to/1.23.0-rc.1"
 ```
 
-On Windows use `py -3` in place of `python3`. With no flags the command uses `.refs/1.22.8/vintagestory` and `.refs/pre5/vintagestory`. The two game folders must have different API binaries.
+On Windows use `py -3` in place of `python3`. The current preview folder defaults to `.refs/vs-1.23.0-rc.1/game/vintagestory`. Until 1.23 is stable, use only its latest release for preview testing. Pass its path with `--preview` when a newer build arrives. Use a clean build directory when changing the API used to compile the test project so its dependency manifest matches the target. The two game folders must have different API binaries.
 
 The [release script](../tests/release.py) runs the source checks and builds Aura and its tests against the stable API. It compiles both example mods against each target. It builds the portable test archive with the candidate Aura files and runs that archive with each game's libraries in a separate process. A failure stops the build. Old files may remain in `dist`. Check the exit status and the new checksum list before using any archive.
 
@@ -43,13 +43,18 @@ The [release script](../tests/release.py) runs the source checks and builds Aura
 | `aura-showcase-kit_<version>.zip` | Runtime, recording add-on and guide. Extract once. |
 | `SHA256SUMS` | SHA-256 digests of the ZIPs produced in this run. The GitHub manifest also covers the offline HTML. |
 
-On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_1.0.0-rc.9.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
+On Linux run `sha256sum -c SHA256SUMS` inside `dist`. On Windows compare `Get-FileHash -Algorithm SHA256 .\\aura_1.0.0-rc.10.zip` with its entry. Never distribute a game installation, local reference assemblies, private worlds or logs.
 
 ## Release candidate
 
-For 1.0.0-rc.9, upload only `dist/aura_1.0.0-rc.9.zip` to the Aura listing. The version in `Aura.csproj` and `modinfo.json` must match, including the `-rc.9` suffix. The sample, test provider and showcase declare that same Aura dependency.
+For 1.0.0-rc.10, upload only `dist/aura_1.0.0-rc.10.zip` to the Aura listing. The version in `Aura.csproj` and `modinfo.json` must match, including the `-rc.10` suffix. The sample, test provider and showcase declare that same Aura dependency.
 
-The verified RC.9 runtime ZIP has SHA-256 `dd624a59ad5a4253fa954f0b869f2c7dce2aa3d579efc0e06d7ba3539c2e5b21`. Rebuilding can change ZIP metadata. Use the checksum from your own `dist/SHA256SUMS` when distributing a new archive.
+| Runtime ZIP | SHA-256 |
+|---|---|
+| `aura_1.0.0-rc.10.zip` | `5a08ac29cc796ceb9a6afb0c3effe3057cf1f2720ff9c8fcd39ace3ba1ddb118` |
+| `aura_1.0.0-rc.9.zip` | `dd624a59ad5a4253fa954f0b869f2c7dce2aa3d579efc0e06d7ba3539c2e5b21` |
+
+Rebuilding can change ZIP metadata. Use the checksum from your own `dist/SHA256SUMS` when distributing a new archive. The RC.10 manifest `dist/aura-rc.10-SHA256SUMS` also covers the standalone Designer and the cumulative changelog `aura-changelog-rc.8-to-rc.10.txt`.
 
 The [showcase](AuraShowcase.md) is optional. Build it separately with `python3 -B showcase/build.py` after packaging Aura. The four mod archives have independent version numbers. The release script lists six ZIPs in `SHA256SUMS`. When distributing both showcase ZIPs too, add their SHA-256 digests to the same file.
 

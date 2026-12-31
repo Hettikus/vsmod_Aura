@@ -7,13 +7,13 @@
 Use .NET 10 SDK, Python 3.10+ and a complete server installation per target. The first run restores NuGet packages. Build the [release archives](Release.md) before testing local changes, including changes made without changing the version. Run from the repository root.
 
 ```sh
-python3 -B integration/run.py /srv/vs/1.22.8 /srv/vs/stratum/server /srv/vs/1.23.0-pre.5
+python3 -B integration/run.py /srv/vs/1.22.8 /srv/vs/stratum/server /srv/vs/1.23.0-rc.1
 ```
 
 On Windows use PowerShell and substitute the installation directories.
 
 ```powershell
-py -3 integration/run.py 'D:\VS\1.22.8' 'D:\VS\Stratum\server' 'D:\VS\1.23.0-pre.5'
+py -3 integration/run.py 'D:\VS\1.22.8' 'D:\VS\Stratum\server' 'D:\VS\1.23.0-rc.1'
 ```
 
 A single installation is also sufficient. Each directory must contain the game binaries, libraries, Mods and assets. For Stratum, select the prepared server containing the patched libraries. Keep mod and game assets separate. Vintage Story may use an unrelated assets directory two levels above the installation. Use a clean test installation with no extra mods.
@@ -122,13 +122,27 @@ The [combat scenario](../integration/WorldCases.cs) loads the [Last chance examp
 
 [`C_ArrowBreakage`](../integration/WorldCases.cs) fires a vanilla simple bow using three flint arrows. It checks the actual projectile's `DropOnImpactChance` after launch. Survival starts at 75%, reaches 90% with the shooter and stack bonuses, then drops to 80% after the shooter bonus is removed. This catches lost stack data when taking one arrow from a stack and repeated application across server spawn and load events.
 
-The [host operation scenario](../integration/Scenarios.cs) runs the [sample provider operations](../examples/HostOperations.cs) under the `auratestprovider` domain. It checks per-stack inputs, cloning and independent removal, then places a station and verifies that a timed rate multiplier returns to baseline. Use Aura RC.9 and AuraTestProvider 0.1.20 together for this scenario.
+The [host operation scenario](../integration/Scenarios.cs) runs the [sample provider operations](../examples/HostOperations.cs) under the `auratestprovider` domain. It checks per-stack inputs, cloning and independent removal, then places a station and verifies that a timed rate multiplier returns to baseline. Use Aura RC.10 and AuraTestProvider 0.1.21 together for this scenario.
 
 The [provider event scenario](../integration/Network.cs) delivers lethal damage from a hacked bronze locust to a rooster. It verifies the owner's UID, capped HP loss, one global hit, the same scoped hit and one death. It then checks a private entity layer, a different public layer and a timed custom layer on a placed block. These tests exercise Aura's API. They do not load Prosequor Classes or award XP.
 
 The [presentation tests](../tests/PresentationProviderTests.cs) exercise handler lifetime, value changes, faults and range using a simulated client context. Atlas can check server packets and storage. Confirm actual rendering and audio in a graphics client.
 
 ## Results
+
+### RC.10
+
+On December 31, 2026, the remote Linux x64 host tested Aura 1.0.0-rc.10 with AuraTestProvider 0.1.21. The Aura ZIP in each Atlas output folder matched the [runtime checksum](Release.md#release-candidate).
+
+| Server | Portable checks passed | Focused Atlas scenarios passed |
+|---|---:|---:|
+| Stock 1.22.8 | 2,204 | 6/6 |
+| Stratum 1.22.8-stratum.1 | 2,204 | 6/6 |
+| Stock 1.23.0-rc.1 | 2,212 | 6/6 |
+
+The six scenarios covered all 11 automatic provider checks, arrow breakage, private highlights and voice packets, area membership, filtered kill credit and room emitters. All three servers stopped cleanly. RC.1 logged two slow ticks. Stratum logged one slow tick and its existing warnings for the climbing, ground movement and stepping transpilers. Its metrics pipe started successfully.
+
+An additional portable run on 1.23.0-pre.5 passed 2,212 checks before that preview was retired. Use the latest 1.23 build for future preview checks. The offline Designer passed with eight instruments, 13 responses, 102 examples, 149 invalid fixtures and 43 operations. These checks do not cover graphics or audio playback in a game client.
 
 ### RC.9
 

@@ -91,6 +91,11 @@ internal sealed class VisionRenderer : IRenderer
         try
         {
             var system = api.ModLoader.GetModSystem("Prosequor.ProsequorModSystem");
+            if (system == null)
+            {
+                api.Logger.Warning("[Aura] Cat Eyes disabled because ProsequorModSystem is unavailable");
+                return;
+            }
             bridge = new CatEyesBridge(system.GetType(), () => api.World?.Player,
                 message => api.Logger.Warning("[Aura] Cat Eyes disabled: {0}", message));
         }

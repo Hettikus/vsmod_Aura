@@ -1,5 +1,6 @@
 using Aura;
 using HarmonyLib;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
@@ -19,8 +20,10 @@ internal static class PlayerVisibilityTests
     {
         public int Count;
         public override string PropertyName() => "test-wearables";
+        // RC.1 accepts a missing list. The 1.22.8 contract requires a non-null result.
         [MethodImpl(MethodImplOptions.NoInlining)]
-        public override void OnTesselation(ref Shape shape, string path, ref bool cloned, ref string[] removed) { }
+        public override void OnTesselation(ref Shape shape, string path, ref bool cloned, [AllowNull] ref string[] removed)
+            => removed ??= [];
         [MethodImpl(MethodImplOptions.NoInlining)]
         public void ProcessSlot(ItemSlot slot, IInventory inventory, ref Shape shape, ref string[] removed) => Count++;
     }

@@ -1,8 +1,11 @@
 using Aura;
+using HarmonyLib;
 using Newtonsoft.Json.Linq;
 using Vintagestory.API.Common;
 using Vintagestory.API.Common.Entities;
+using Vintagestory.API.Datastructures;
 using Vintagestory.API.MathTools;
+using Vintagestory.API.Server;
 using Vintagestory.GameContent;
 
 internal static class AreaTests
@@ -117,6 +120,7 @@ internal static class AreaTests
         check(Bonus(animal,0) && ward.Members.Count==0,"creature losing eligibility exits on the regular area scan");
         tracker.Remove(ward);
         var house=Load("room");
+        MissingSystems(check,house);
         tracker.Add(house);
         tracker.Invalidate(1,0); tracker.Invalidate(0,0);
         Tick(500);
@@ -212,5 +216,31 @@ internal static class AreaTests
         Reject(d=>d["area"]!["shape"]="sphere");
         Reject(d=>d["area"]!["radius"]![1]=-1);
         Reject(d=>d["effects"]![0]!["duration"]=JObject.Parse("{type:'time',value:1,unit:'seconds'}"));
+    }
+
+    private sealed class Station : BlockEntity { }
+
+    private static void MissingSystems(Action<bool,string> check,AreaEmitter area)
+    {
+        var loader=GameProxy.Make<IModLoader>((_,_)=>null);
+        var errors=new List<string>();
+        var logger=GameProxy.Make<ILogger>((name,args)=>{
+            if(name=="Error") errors.Add((string)args![0]!);
+            return null;
+        });
+        var chunk=GameProxy.Make<IWorldChunk>((_,_)=>null);
+        var blocks=GameProxy.Make<IBlockAccessor>((name,_)=>name=="GetChunkAtBlockPos"?chunk:null);
+        var world=GameProxy.Make<IServerWorldAccessor>((name,_)=>name=="get_BlockAccessor"?blocks:null);
+        var server=GameProxy.Make<ICoreServerAPI>((name,_)=>name switch {
+            "get_Side"=>EnumAppSide.Server, "get_ModLoader"=>loader, "get_World"=>world, "get_Logger"=>logger, _=>null });
+        var behavior=new AuraEmitterBehavior(new Station { Pos=area.Source });
+        behavior.Initialize(server,JsonObject.FromJson("{}"));
+        behavior.OnBlockUnloaded();
+        check(errors.Count==1 && errors[0].Contains("AuraSystem"),"missing Aura system skips emitter registration and permits unload");
+
+        var system=new AuraSystem();
+        AccessTools.FieldRefAccess<AuraSystem,ICoreServerAPI>("server")(system)=server;
+        var findRoom=AccessTools.Method(typeof(AuraSystem),"FindRoom").CreateDelegate<System.Func<AreaEmitter,Room?>>(system);
+        check(findRoom(area)==null,"missing room registry leaves a loaded room unavailable");
     }
 }

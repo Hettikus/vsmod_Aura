@@ -90,7 +90,7 @@ internal static class ActionSpeedTests
                 ReferenceEquals(manager.ActiveAnimationsByAnimCode["smithingwide"],state.meta) && manager.AnimationsDirty,
                 weld ? "welding starts fresh with no compounding" : "patched smithing preserves combat, configured speed and frame");
         }
-        check(manager.Triggers.Count==4,"vanilla registers exactly two callbacks per strike");
+        check(manager.Triggers?.Count==4,"vanilla registers exactly two callbacks per strike");
         effects.Remove(smith,speed.Code);
         check(Speed()==1 && Math.Abs(state.meta.AnimationSpeed-1.2)<.00001,"removal does not retime current swing");
         foreach(var suffix in new[]{"-fp","-ifp"})
